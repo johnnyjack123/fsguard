@@ -402,8 +402,9 @@ operation's spec name (`read` also for `read_text`, `open` for every mode), the 
 given after resolution (or as given when it is rejected before resolution) and, for `copy` and
 `rename`, the target. `delete_tree`, `copy` and `rename` report one event for the whole call, not one per entry;
 backups and moves into the trash are part of the call and report nothing extra. `code` is
-`allowed` for allowed operations. `explain`, `check`, `safe_join`, `join` and root management
-(`add_root`, `remove_root`, `grant`, revoking) do not call the hook.
+`allowed` for allowed operations. `explain`, `check`, `safe_join`, `join`, `enable_temp`, `close`
+and root management (`add_root`, `remove_root`, `grant`, revoking) do not call the hook;
+`temp_file` and `temp_dir` do.
 
 ### 9.2 Dry run
 
