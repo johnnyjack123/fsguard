@@ -138,6 +138,10 @@ Notes specific to .NET:
 - **Dry run.** Operations that would change the file system report success as soon as the decision
   allows them; `Open` in a writing mode returns a stream on the null device; `DeleteTree` returns
   what it would delete.
+- **Grants** end with `Revoke()` or `Dispose()`. A grant nobody references any more is revoked when
+  the garbage collector finalizes it, at an unpredictable time, so keep it in a `using` or a field for
+  as long as the access is needed. Likewise a guard that is never disposed deletes its temp root
+  only when it is finalized.
 - **Text** is UTF-8 without a byte-order mark; line endings are not changed.
 
 ## Guarantees
