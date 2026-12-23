@@ -1,0 +1,51 @@
+{
+  "name": "fsguard",
+  "version": "0.1.0",
+  "description": "Deny-by-default file-system guard: every file access goes through registered roots with least-privilege permissions.",
+  "license": "MIT OR Apache-2.0",
+  "author": "johnnyjack123 and contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnnyjack123/fsguard.git"
+  },
+  "homepage": "https://github.com/johnnyjack123/fsguard#readme",
+  "keywords": ["filesystem", "sandbox", "guard", "path-traversal", "safety"],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./node/dist/cjs/index.js",
+  "module": "./node/dist/esm/index.js",
+  "types": "./node/dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./node/dist/esm/index.d.ts",
+        "default": "./node/dist/esm/index.js"
+      },
+      "require": {
+        "types": "./node/dist/cjs/index.d.ts",
+        "default": "./node/dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "node/dist/esm",
+    "node/dist/cjs",
+    "node/README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node node/scripts/build.mjs",
+    "typecheck": "tsc -p node/tsconfig.test.json --noEmit",
+    "test": "node node/scripts/build.mjs --tests && node node/scripts/test.mjs",
+    "prepare": "node node/scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "~5.9.3"
+  }
+}
