@@ -1332,13 +1332,16 @@ class Guard:
                 raise FileExistsError(17, "already exists")
             flags = {
                 "r": os.O_RDONLY,
-                "w": os.O_WRONLY | os.O_TRUNC,
+                "w": os.O_WRONLY,
                 "a": os.O_WRONLY | os.O_APPEND,
                 "x": os.O_WRONLY,
                 "r+": os.O_RDWR,
             }[base] | _O_BINARY
             if base == "x" or (base in ("w", "a") and not exists):
                 flags |= os.O_CREAT | os.O_EXCL
+            elif base == "w":
+                # Only existing files are truncated; Landlock checks O_TRUNC as TRUNCATE.
+                flags |= os.O_TRUNC
             d, name = self._open_parent(t)
             with d:
                 fd = d.open(name, flags, 0o666)

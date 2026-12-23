@@ -40,6 +40,10 @@ SCRIPT = textwrap.dedent(
     guard.write(os.path.join(new, "n.txt"), "n")
     guard.write(os.path.join(new, "m.txt"), "m", atomic=False)
     guard.create_dir(os.path.join(new, "d"))
+    with guard.open(os.path.join(new, "o.txt"), "wb") as f:
+        f.write(b"o")
+    with guard.open(os.path.join(rw, "a.txt"), "wb") as f:
+        f.write(b"3")
     assert guard.read_text(os.path.join(ro, "r.txt")) == "r"
 
     # Code that bypasses the guard is stopped by the kernel.
