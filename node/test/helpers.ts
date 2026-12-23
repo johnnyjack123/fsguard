@@ -24,6 +24,10 @@ export function removeTree(target: string): void {
     return;
   }
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    if (stat.isFile() && (stat.mode & 0o200) === 0) {
+      // Clear the read-only attribute or mode that test setups may leave behind.
+      fs.chmodSync(target, 0o644);
+    }
     try {
       fs.unlinkSync(target);
     } catch (error) {
