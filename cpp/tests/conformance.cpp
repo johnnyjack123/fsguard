@@ -326,6 +326,11 @@ private:
             fs::path p = support::below(sandbox_, f->string);
             fs::create_directories(p.parent_path());
             support::write_file(p, str_field(e, "content"));
+            if (bool_opt(&e, "readonly", false)) {
+                // Read-only attribute on Windows, mode 0444 on POSIX; remove_tree clears it.
+                fs::permissions(p, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
+                                fs::perm_options::remove);
+            }
         } else {
             throw Failure("unknown setup entry " + json::dump(e));
         }
