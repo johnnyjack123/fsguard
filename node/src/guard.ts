@@ -994,14 +994,15 @@ export class Guard {
   /** Creates a directory (spec 6.2). */
   createDirSync(path: string, options: CreateDirOptions = {}): void {
     const side = this.decide({ op: 'create_dir', path }).source;
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return;
+    }
     if (side.stat !== undefined) {
       if (options.existOk && isRealDir(side.stat)) {
         return;
       }
       throw new FsGuardError('already-exists', 'create_dir', side.path);
-    }
-    if (this.dryRun) {
-      return;
     }
     this.ensureParentDirs('create_dir', side.path, options.parents ?? false);
     this.makeDirVerified('create_dir', side.path, options.existOk ?? false);
@@ -1114,6 +1115,10 @@ export class Guard {
   renameSync(source: string, target: string, options: OverwriteOptions = {}): void {
     const overwrite = options.overwrite ?? false;
     const evaluation = this.decide({ op: 'rename', path: source, target, overwrite });
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return;
+    }
     const from = evaluation.source;
     const to = evaluation.target as Side;
     const fail = (code: ErrorCode, failing: string): never => {
@@ -1133,9 +1138,6 @@ export class Guard {
       if (isRealDir(from.stat)) {
         fail('already-exists', to.path);
       }
-    }
-    if (this.dryRun) {
-      return;
     }
     this.requireParentDir('rename', to.path, { target: from.path });
     this.verifyParent('rename', from.path);
@@ -1177,15 +1179,16 @@ export class Guard {
   /** Deletes a file or link (also a directory link, as a link). */
   deleteFileSync(path: string, options: DeleteOptions = {}): void {
     const side = this.decide({ op: 'delete_file', path }).source;
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return;
+    }
     const stat = side.stat;
     if (stat === undefined) {
       throw new FsGuardError('not-found', 'delete_file', side.path);
     }
     if (isRealDir(stat)) {
       throw new FsGuardError('is-a-directory', 'delete_file', side.path);
-    }
-    if (this.dryRun) {
-      return;
     }
     if (this.trashActive(side, options.permanent)) {
       this.moveToTrash('delete_file', side);
@@ -1205,6 +1208,10 @@ export class Guard {
   /** Deletes an empty directory; one holding only the ownership marker counts as empty. */
   deleteDirSync(path: string, options: DeleteOptions = {}): void {
     const side = this.decide({ op: 'delete_dir', path, permanent: options.permanent ?? false }).source;
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return;
+    }
     const stat = side.stat;
     if (stat === undefined) {
       throw new FsGuardError('not-found', 'delete_dir', side.path);
@@ -1220,9 +1227,6 @@ export class Guard {
     }
     if (names.some((name) => name !== MARKER_NAME)) {
       throw new FsGuardError('directory-not-empty', 'delete_dir', side.path);
-    }
-    if (this.dryRun) {
-      return;
     }
     if (this.trashActive(side, options.permanent)) {
       this.moveToTrash('delete_dir', side);
@@ -1867,6 +1871,15 @@ export class Guard {
     const side = evaluation.source;
     const root = side.root as RootEntry;
     const stat = side.stat;
+    // An argument error, independent of the file system, so a dry run reports it too.
+    const backup = options.backup ?? root.backup;
+    if (backup && root.isFile) {
+      throw new FsGuardError('unsupported', 'write', side.path, { detail: 'backups need a directory root' });
+    }
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return undefined;
+    }
     if (stat !== undefined) {
       if (stat.isDirectory()) {
         throw new FsGuardError('is-a-directory', 'write', side.path);
@@ -1874,13 +1887,6 @@ export class Guard {
       if (!overwrite) {
         throw new FsGuardError('already-exists', 'write', side.path);
       }
-    }
-    const backup = options.backup ?? root.backup;
-    if (backup && root.isFile) {
-      throw new FsGuardError('unsupported', 'write', side.path, { detail: 'backups need a directory root' });
-    }
-    if (this.dryRun) {
-      return undefined;
     }
     this.ensureParentDirs('write', side.path, options.createParents ?? false);
     if (backup && stat?.isFile()) {
@@ -1903,14 +1909,15 @@ export class Guard {
   ): { side: Side; buffer: Buffer } | undefined {
     const buffer = toBuffer(data);
     const side = this.decide({ op: 'append', path, bytes: buffer.length }).source;
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return undefined;
+    }
     if (side.stat?.isDirectory()) {
       throw new FsGuardError('is-a-directory', 'append', side.path);
     }
     if (side.stat === undefined && options.create === false) {
       throw new FsGuardError('not-found', 'append', side.path);
-    }
-    if (this.dryRun) {
-      return undefined;
     }
     if (side.stat === undefined) {
       this.requireParentDir('append', side.path);
@@ -1925,6 +1932,10 @@ export class Guard {
   ): { from: Side; to: Side; fsync: boolean; delta: number } | undefined {
     const overwrite = options.overwrite ?? false;
     const evaluation = this.decide({ op: 'copy', path: source, target, overwrite });
+    // Spec 9.2: a dry run reports success once the decision allows it.
+    if (this.dryRun) {
+      return undefined;
+    }
     const from = evaluation.source;
     const to = evaluation.target as Side;
     const fail = (code: ErrorCode, failing: string, detail?: string): never => {
@@ -1947,9 +1958,6 @@ export class Guard {
         fail('is-a-directory', to.path);
       }
     }
-    if (this.dryRun) {
-      return undefined;
-    }
     this.requireParentDir('copy', to.path, { target: from.path });
     const replaced = to.stat?.isFile() ? Number(to.stat.size) : 0;
     return { from, to, fsync: true, delta: Number(from.stat.size) - replaced };
@@ -1961,6 +1969,10 @@ export class Guard {
   ): { side: Side; flags: number; truncate: boolean; devNull: boolean } {
     const base = normalizeMode(mode);
     const side = this.decide({ op: 'open', mode: base, path }).source;
+    // Spec 9.2: writing modes report success once the decision allows them.
+    if (this.dryRun && base !== 'r') {
+      return { side, flags: 0, truncate: false, devNull: true };
+    }
     const stat = side.stat;
     if (stat?.isDirectory()) {
       throw new FsGuardError('is-a-directory', 'open', side.path);
@@ -1970,9 +1982,6 @@ export class Guard {
     }
     if (base === 'x' && stat !== undefined) {
       throw new FsGuardError('already-exists', 'open', side.path);
-    }
-    if (this.dryRun && base !== 'r') {
-      return { side, flags: 0, truncate: false, devNull: true };
     }
     if (stat === undefined) {
       this.requireParentDir('open', side.path);

@@ -217,6 +217,60 @@ test('dry-run events carry the flag and nothing changes', () => {
   }
 });
 
+test('dry runs report success after the decision and skip errors only performing would reveal', async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    fs.mkdirSync(path.join(dir, 'full'));
+    fs.writeFileSync(path.join(dir, 'full', 'x.txt'), 'x');
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'a');
+    const guard = new Guard({ dryRun: true, maxDeleteFiles: 0 });
+    guard.addRoot(dir, ['read', 'create', 'modify', 'delete', 'rename']);
+    const missing = path.join(dir, 'missing.txt');
+    const full = path.join(dir, 'full');
+    const a = path.join(dir, 'a.txt');
+    const before = () => JSON.stringify([fs.readdirSync(dir).sort(), fs.readdirSync(full), fs.readFileSync(a, 'utf8')]);
+    const snapshot = before();
+    for (const flavour of ['sync', 'async'] as const) {
+      const run = async (syncCall: () => unknown, asyncCall: () => Promise<unknown>) => {
+        await (flavour === 'sync' ? syncCall() : asyncCall());
+      };
+      await run(() => guard.deleteFileSync(missing), () => guard.deleteFile(missing));
+      await run(() => guard.deleteFileSync(full), () => guard.deleteFile(full));
+      await run(() => guard.deleteDirSync(full), () => guard.deleteDir(full));
+      await run(() => guard.deleteDirSync(missing), () => guard.deleteDir(missing));
+      await run(() => guard.writeSync(full, 'w'), () => guard.write(full, 'w'));
+      await run(() => guard.writeSync(a, 'w', { overwrite: false }), () => guard.write(a, 'w', { overwrite: false }));
+      await run(() => guard.writeSync(path.join(dir, 'no', 'dir.txt'), 'w'), () => guard.write(path.join(dir, 'no', 'dir.txt'), 'w'));
+      await run(() => guard.appendSync(full, 'w'), () => guard.append(full, 'w'));
+      await run(() => guard.appendSync(missing, 'w', { create: false }), () => guard.append(missing, 'w', { create: false }));
+      await run(() => guard.createDirSync(full), () => guard.createDir(full));
+      await run(() => guard.copySync(missing, path.join(dir, 'c.txt')), () => guard.copy(missing, path.join(dir, 'c.txt')));
+      await run(() => guard.copySync(a, path.join(full, 'x.txt')), () => guard.copy(a, path.join(full, 'x.txt')));
+      await run(() => guard.renameSync(missing, path.join(dir, 'r.txt')), () => guard.rename(missing, path.join(dir, 'r.txt')));
+      await run(() => guard.renameSync(a, path.join(full, 'x.txt')), () => guard.rename(a, path.join(full, 'x.txt')));
+      await run(
+        () => fs.closeSync(guard.openSync(missing, 'r+')),
+        async () => (await guard.open(full, 'x')).close(),
+      );
+      // The decision still applies, and so does phase 1 of delete_tree.
+      const outside = path.join(dir, '..', 'outside.txt');
+      assert.equal(
+        flavour === 'sync' ? errorCode(() => guard.deleteFileSync(outside)) : await asyncErrorCode(() => guard.deleteFile(outside)),
+        'outside-roots',
+      );
+      assert.equal(errorCode(() => guard.deleteTreeSync(full)), 'delete-limit-exceeded');
+      assert.equal(await asyncErrorCode(() => guard.deleteTree(missing)), 'not-found');
+      assert.deepEqual(guard.deleteTreeSync(missing, { missingOk: true }), { files: 0, dirs: 0, bytes: 0 });
+      // Reading works normally.
+      assert.equal(errorCode(() => guard.readSync(missing)), 'not-found');
+      assert.equal(errorCode(() => guard.openSync(missing, 'r')), 'not-found');
+    }
+    assert.equal(before(), snapshot);
+  } finally {
+    cleanup();
+  }
+});
+
 test('the temp root is private, idempotent and removed on close', () => {
   const guard = new Guard();
   const temp = guard.enableTemp();
