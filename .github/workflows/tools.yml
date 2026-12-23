@@ -1,0 +1,50 @@
+name: tools
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml"]
+  pull_request:
+    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: install linters
+        shell: bash
+        run: |
+          python -m pip install ruff "clang-tidy>=19"
+          npm install --prefix "$RUNNER_TEMP/eslint" --no-save --no-package-lock eslint@9
+          rustup component add clippy
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "ESLINT_BIN=$RUNNER_TEMP/eslint/node_modules/.bin/eslint.cmd" >> "$GITHUB_ENV"
+          else
+            echo "ESLINT_BIN=$RUNNER_TEMP/eslint/node_modules/.bin/eslint" >> "$GITHUB_ENV"
+          fi
+      - run: python -m unittest discover -s tools/tests -v
+      - name: update check against the live releases
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/check_update.py --current 0.0.0 --no-fail-on-security
