@@ -51,8 +51,17 @@ fn walk_error(e: io::Error) -> io::Error {
 fn openat_dir(dir: &OwnedFd, name: &OsStr) -> io::Result<OwnedFd> {
     let c = cstr(name)?;
     // SAFETY: valid descriptor and C string.
-    own(unsafe { libc::openat(dir.as_raw_fd(), c.as_ptr(), DIR_FLAGS | libc::O_NOFOLLOW) })
-        .map_err(walk_error)
+    match own(unsafe { libc::openat(dir.as_raw_fd(), c.as_ptr(), DIR_FLAGS | libc::O_NOFOLLOW) }) {
+        Ok(fd) => Ok(fd),
+        // Linux reports a link opened with O_NOFOLLOW | O_DIRECTORY as "not a directory".
+        Err(e)
+            if e.raw_os_error() == Some(libc::ENOTDIR)
+                && fstatat(dir, name).is_ok_and(|i| i.kind == Kind::Link) =>
+        {
+            Err(race("a link appeared below the root"))
+        }
+        Err(e) => Err(walk_error(e)),
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -72,8 +81,9 @@ fn openat2_beneath(dir: &OwnedFd, comps: &[OsString]) -> io::Result<OwnedFd> {
         .collect::<Vec<_>>()
         .join(&b'/');
     let c = CString::new(joined).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // Without O_NOFOLLOW, RESOLVE_NO_SYMLINKS also rejects a link in the last component (ELOOP).
     let how = OpenHow {
-        flags: (DIR_FLAGS | libc::O_NOFOLLOW) as u64,
+        flags: DIR_FLAGS as u64,
         mode: 0,
         resolve: RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS,
     };
