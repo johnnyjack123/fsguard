@@ -33,6 +33,45 @@ struct Failure : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// Thrown by the recording hook for vetoed operations; reported as the code "vetoed".
+struct Vetoed : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+fsguard::Perms perms_of(const json::Value* perms) {
+    if (perms == nullptr) {
+        return fsguard::Perms::read_only();
+    }
+    if (perms->is_string()) {
+        return fsguard::Perms::parse(perms->string);
+    }
+    fsguard::Perms out = fsguard::Perms::none();
+    for (const auto& name : perms->array) {
+        out |= fsguard::Perms::parse(name.string);
+    }
+    return out;
+}
+
+// Whether `path`, with backslashes read as '/', ends with '/' + `end`; case-insensitive on Windows.
+bool path_ends_with(std::string path, const std::string& end) {
+#ifdef _WIN32
+    std::replace(path.begin(), path.end(), '\\', '/');
+    auto lower = [](std::string v) {
+        for (auto& c : v) {
+            if (c >= 'A' && c <= 'Z') {
+                c = static_cast<char>(c - 'A' + 'a');
+            }
+        }
+        return v;
+    };
+    path = lower(path);
+    std::string want = "/" + lower(end);
+#else
+    std::string want = "/" + end;
+#endif
+    return path.size() >= want.size() && path.compare(path.size() - want.size(), want.size(), want) == 0;
+}
+
 std::string replace_all(std::string s, const std::string& from, const std::string& to) {
     std::size_t pos = 0;
     while ((pos = s.find(from, pos)) != std::string::npos) {
@@ -151,6 +190,15 @@ public:
         if (const auto* policy = vector_.find("policy")) {
             guard_ = std::make_unique<fsguard::Guard>(load(*policy));
         }
+        if (const auto* hook = vector_.find("hook")) {
+            hooked_ = true;
+            if (const auto* veto = hook->find("veto")) {
+                for (const auto& op : veto->array) {
+                    veto_->insert(op.string);
+                }
+            }
+        }
+        install_hook();
         const auto& steps = member(vector_, "steps").array;
         for (std::size_t i = 0; i < steps.size(); ++i) {
             try {
@@ -165,6 +213,7 @@ public:
                 check_after(a);
             }
         }
+        grants_.clear();
         guard_.reset();
     }
 
@@ -173,6 +222,71 @@ private:
     std::string s_;
     fs::path sandbox_;
     std::unique_ptr<fsguard::Guard> guard_;
+    std::map<std::string, fsguard::Grant> grants_;
+    bool hooked_ = false;
+    std::shared_ptr<std::set<std::string>> veto_ = std::make_shared<std::set<std::string>>();
+    std::shared_ptr<std::vector<fsguard::Event>> events_ = std::make_shared<std::vector<fsguard::Event>>();
+
+    // Records every event; for vetoed operations records and then throws.
+    void install_hook() {
+        if (!hooked_) {
+            return;
+        }
+        auto events = events_;
+        auto veto = veto_;
+        guard_->on_event([events, veto](const fsguard::Event& e) {
+            events->push_back(e);
+            if (veto->count(e.op) != 0) {
+                throw Vetoed("vetoed by the conformance hook");
+            }
+        });
+    }
+
+    void compare_events(const json::Value& expected) {
+        std::vector<fsguard::Event> got = std::move(*events_);
+        events_->clear();
+        auto describe = [&] {
+            std::string out;
+            for (const auto& e : got) {
+                out += std::string(out.empty() ? "" : ", ") + e.op + ":" + fsguard::code_name(e.code);
+            }
+            return "[" + out + "]";
+        };
+        if (got.size() != expected.array.size()) {
+            throw Failure("expected " + std::to_string(expected.array.size()) + " events, got " +
+                          std::to_string(got.size()) + " " + describe());
+        }
+        for (std::size_t i = 0; i < got.size(); ++i) {
+            const fsguard::Event& e = got[i];
+            const json::Value& want = expected.array[i];
+            auto mismatch = [&](const std::string& key) {
+                throw Failure("event " + std::to_string(i + 1) + ": " + key + " differs from " + json::dump(want) +
+                              " (got " + e.op + ", " + fsguard::code_name(e.code) + ", root '" + e.root +
+                              "', path " + fsguard::to_utf8(e.path) + ") in " + describe());
+            };
+            for (const auto& field : want.object) {
+                const std::string& key = field.first;
+                const json::Value& v = field.second;
+                if (key == "op") {
+                    if (e.op != v.string) mismatch(key);
+                } else if (key == "allowed") {
+                    if (e.allowed != v.boolean) mismatch(key);
+                } else if (key == "code") {
+                    if (fsguard::code_name(e.code) != v.string) mismatch(key);
+                } else if (key == "root") {
+                    if (e.root != v.string) mismatch(key);
+                } else if (key == "dry_run") {
+                    if (e.dry_run != v.boolean) mismatch(key);
+                } else if (key == "path_end") {
+                    if (!path_ends_with(fsguard::to_utf8(e.path), v.string)) mismatch(key);
+                } else if (key == "target_end") {
+                    if (!e.target || !path_ends_with(fsguard::to_utf8(*e.target), v.string)) mismatch(key);
+                } else {
+                    throw Failure("unknown event key '" + key + "'");
+                }
+            }
+        }
+    }
 
     std::string sub(const std::string& text) const { return replace_all(text, "${S}", s_); }
     fs::path path_of(const std::string& text) const { return fsguard::u8path(sub(text)); }
@@ -376,17 +490,7 @@ private:
             set("path", string_value(fsguard::to_utf8(fsguard::safe_join(path_of(str_field(step, "base")), parts))));
         } else if (op == "add_root") {
             const json::Value& root = member(step, "root");
-            fsguard::Perms perms = fsguard::Perms::read_only();
-            if (const auto* p = root.find("perms")) {
-                if (p->is_string()) {
-                    perms = fsguard::Perms::parse(p->string);
-                } else {
-                    perms = fsguard::Perms::none();
-                    for (const auto& name : p->array) {
-                        perms |= fsguard::Perms::parse(name.string);
-                    }
-                }
-            }
+            fsguard::Perms perms = perms_of(root.find("perms"));
             fsguard::RootOptions o;
             o.name = str_field(root, "name");
             if (const auto* d = root.find("deny")) {
@@ -403,6 +507,17 @@ private:
         } else if (op == "load_policy") {
             auto fresh = std::make_unique<fsguard::Guard>(load(member(step, "policy")));
             guard_ = std::move(fresh);
+            install_hook();
+        } else if (op == "grant") {
+            grants_[str_field(step, "as")] = g.grant(path, perms_of(step.find("perms")));
+        } else if (op == "revoke") {
+            auto it = grants_.find(str_field(step, "grant"));
+            if (it == grants_.end()) {
+                throw Failure("no grant named '" + str_field(step, "grant") + "'");
+            }
+            it->second.revoke();
+        } else if (op == "events") {
+            compare_events(member(member(step, "expect"), "events"));
         } else {
             throw Failure("unknown op '" + op + "'");
         }
@@ -426,6 +541,9 @@ private:
         } catch (const fsguard::Error& e) {
             error = e.code_name();
             error_message = e.what();
+        } catch (const Vetoed& e) {
+            error = "vetoed";
+            error_message = e.what();
         } catch (const Failure&) {
             throw;
         } catch (const std::exception& e) {
@@ -445,7 +563,7 @@ private:
         }
         for (const auto& field : expect.object) {
             const std::string& key = field.first;
-            if (key == "ok") {
+            if (key == "ok" || (op == "events" && key == "events")) {
                 continue;
             }
             const json::Value* actual = result.find(key.c_str());
