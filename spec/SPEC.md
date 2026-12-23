@@ -181,7 +181,8 @@ For one path the checks run in this order; the first failing check produces the 
 4. `denied-by-pattern` (section 5);
 5. `root-protected`: the operation would delete or rename a directory root itself (`delete_dir`,
    `delete_tree` without `contents_only`, `rename` source or destination), or `delete_tree`/`rename`
-   would take a registered directory root below `C` with it;
+   would take a registered directory root below `C` with it, or a delete would move the trash
+   directory (10.5) into itself;
 6. `link-in-path`: the last component is a link (symlink, junction or any other name-surrogate
    reparse point) and the operation is a content operation, or `write`, `append` or `copy` would
    replace it;
@@ -442,7 +443,9 @@ With the guard option `trash_dir` (a directory inside a root that grants `create
 `invalid-policy` when the policy is loaded; created on first use), `delete_file`, `delete_dir` and `delete_tree` move the entry into the trash directory as
 `<UTC yyyymmddThhmmssZ>-<6 hex digits>-<name>` instead of deleting it, unless the call passes
 `permanent: true`. The source still needs `delete`. All checks of `delete_tree` phase 1 still apply.
-Moving across volumes fails with `cross-device`; nothing is deleted then. The operating system's
+Moving across volumes fails with `cross-device`; nothing is deleted then. If the trash directory
+lies inside the entry being deleted, or is that entry, the call fails with `root-protected` and
+nothing is moved; with `permanent: true` the normal rules apply. The operating system's
 recycle bin is not used: it lies outside the registered roots, and moving data there is not
 reversible for the program.
 
