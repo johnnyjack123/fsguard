@@ -53,7 +53,9 @@ std::uint64_t rights_for(Perms perms, int abi) {
         r |= kReadFile | kReadDir;
     }
     if (perms.contains(Perms::create())) {
-        r |= kMakeReg | kMakeDir;
+        // Opening the new file for writing is checked as WRITE_FILE, and the rename that
+        // completes an atomic write removes the temporary name.
+        r |= kMakeReg | kMakeDir | kWriteFile | kRemoveFile;
     }
     if (perms.contains(Perms::modify())) {
         // An atomic replace creates a temporary sibling and removes the old entry.

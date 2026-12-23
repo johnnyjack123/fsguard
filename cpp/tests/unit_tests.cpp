@@ -605,6 +605,7 @@ TEST(kernel_sandbox) {
     fs::create_directory(sb / "allowed");
     fs::create_directory(sb / "modify");
     support::write_file(sb / "modify/m.txt", "old");
+    fs::create_directory(sb / "create");
     pid_t pid = fork();
     REQUIRE(pid >= 0);
     if (pid == 0) {
@@ -613,6 +614,7 @@ TEST(kernel_sandbox) {
             Guard g;
             g.add_root(sb / "allowed", Perms::read_write());
             g.add_root(sb / "modify", Perms::read() | Perms::modify());
+            g.add_root(sb / "create", Perms::create());
             fsguard::SandboxStatus st = g.apply_kernel_sandbox();
             if (!st.applied) {
                 std::cout << "  Landlock not applied: " << st.reason << std::endl;
@@ -621,6 +623,11 @@ TEST(kernel_sandbox) {
             g.write(sb / "allowed/in.txt", "in");
             // An atomic write in a read+modify root needs a temporary sibling.
             g.write(sb / "modify/m.txt", "new");
+            // A create-only root must allow writing new files, atomically and in place.
+            g.write(sb / "create/c.txt", "c");
+            fsguard::WriteOptions in_place;
+            in_place.atomic = false;
+            g.write(sb / "create/d.txt", "d", in_place);
             FILE* out = std::fopen((sb / "outside.txt").c_str(), "w");
             if (out != nullptr) {
                 std::fclose(out);
@@ -641,6 +648,8 @@ TEST(kernel_sandbox) {
     CHECK_EQ(WEXITSTATUS(status), 0);
     CHECK(support::entry_exists(sb / "allowed/in.txt"));
     CHECK_EQ(support::read_file(sb / "modify/m.txt"), std::string("new"));
+    CHECK_EQ(support::read_file(sb / "create/c.txt"), std::string("c"));
+    CHECK_EQ(support::read_file(sb / "create/d.txt"), std::string("d"));
     CHECK(!support::entry_exists(sb / "outside.txt"));
 #else
     Guard g;
