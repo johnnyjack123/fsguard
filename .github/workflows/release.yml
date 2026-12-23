@@ -27,7 +27,8 @@ jobs:
           m = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
           if not m:
               sys.exit(f"CHANGELOG.md has no section for {version}")
-          print(m.group(1).strip())
+          notes = re.sub(r"^\[[^\]]+\]: \S+\s*$", "", m.group(1), flags=re.M)
+          print(notes.strip())
           PY
           title="fsguard $TAG"
           if grep -qiE '^#{1,6} *security' notes.md; then title="$title [security]"; fi
