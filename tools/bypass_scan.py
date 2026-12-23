@@ -3,10 +3,10 @@
 
 A single, dependency-free file (Python 3.8+) that CI can run on any repository:
 
-    python bypass_scan.py [PATH ...] [--lang rust,python,node,cpp] [--writes-only]
+    python bypass_scan.py [PATH ...] [--lang rust,python,node,cpp,csharp] [--writes-only]
                           [--exclude GLOB ...] [--format text|github|json]
 
-It understands Rust, Python, JavaScript/TypeScript and C/C++. Python is analysed with the `ast`
+It understands Rust, Python, JavaScript/TypeScript, C/C++ and C#. Python is analysed with the `ast`
 module (imports and aliases are resolved); the other languages are scanned with patterns after
 comments and string literals have been blanked out. It is a heuristic safety net next to the
 linter configs in `enforce/`, not a proof: it can miss calls hidden behind other names and it can
@@ -46,6 +46,7 @@ EXTENSIONS = {
     ".ts": "node", ".mts": "node", ".cts": "node", ".tsx": "node",
     ".c": "cpp", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".h": "cpp", ".hh": "cpp",
     ".hpp": "cpp", ".hxx": "cpp", ".ipp": "cpp", ".inl": "cpp",
+    ".cs": "csharp",
 }
 
 ALLOW_RE = re.compile(r"fsguard:\s*allow")
@@ -125,6 +126,31 @@ def blank_c_like(src: str, lang: str) -> Tuple[str, Dict[int, str]]:
                 i = j
             else:
                 i += 1
+        elif lang == "csharp" and c == '"' and src.startswith('"""', i):
+            # Raw string literal: closed by a run of as many quotes as opened it.
+            q = i
+            while q < n and src[q] == '"':
+                q += 1
+            run = q - i
+            j = src.find('"' * run, q)
+            j = n if j < 0 else j
+            strings[i] = src[q:j]
+            blank(q, j)
+            i = j + run
+        elif lang == "csharp" and c == "@" and re.match(r'@\$*"', src[i:i + 12]):
+            # Verbatim string (@"…", also @$"…"): backslashes are literal, "" is a quote.
+            start = src.index('"', i)
+            j = start + 1
+            while j < n:
+                if src[j] == '"':
+                    if src.startswith('""', j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            strings[start] = src[start + 1:j]
+            blank(start + 1, min(j, n))
+            i = j + 1
         elif c in "\"'`" and not (c == "`" and lang != "node"):
             if c == "'" and lang == "rust":
                 # Distinguish char literals from lifetimes ('a).
@@ -230,10 +256,64 @@ NODE_RULES = [
 ]
 
 
+# ---------------------------------------------------------------------------------------------
+# C# rules (System.IO and friends); enforce/csharp/BannedSymbols.txt is the precise counterpart
+
+_CS_IO = r"\b(?:System\.IO\.)?"
+CSHARP_RULES = [
+    _rule("csharp/system-io", "write",
+          _CS_IO + r"((?:File|Directory)\.(?:Write\w*|Append\w*|Create\w*|Delete|Move|Copy|Replace|"
+          r"Encrypt|Decrypt|Set(?!CurrentDirectory\b)\w+|Open|OpenWrite|OpenHandle))\s*\(",
+          "System.IO.{0} bypasses fsguard"),
+    _rule("csharp/system-io", "read",
+          _CS_IO + r"((?:File|Directory)\.(?:Read\w*|OpenRead|OpenText|Exists|ResolveLinkTarget|"
+          r"Enumerate\w+|Get(?!Parent\b|CurrentDirectory\b|DirectoryRoot\b|LogicalDrives\b)\w+))\s*\(",
+          "System.IO.{0} bypasses fsguard"),
+    _rule("csharp/stream-ctor", "write", r"\bnew\s+" + _CS_IO + r"(FileStream)\s*\(",
+          "new {0}(path) bypasses fsguard; use Guard.Open"),
+    # Only literal paths: new StreamWriter(stream) around a guard stream is the intended use.
+    _rule("csharp/stream-ctor", "write", r"\bnew\s+" + _CS_IO + r"(StreamWriter)\s*\(\s*[@$]*\"",
+          "new {0}(path) bypasses fsguard; use Guard.Open"),
+    _rule("csharp/stream-ctor", "read", r"\bnew\s+" + _CS_IO + r"(StreamReader)\s*\(\s*[@$]*\"",
+          "new {0}(path) bypasses fsguard; use Guard.Open"),
+    _rule("csharp/file-info", "read", r"\bnew\s+" + _CS_IO + r"(FileInfo|DirectoryInfo)\s*\(",
+          "{0} bypasses fsguard"),
+    _rule("csharp/file-info", "write",
+          r"\.(MoveTo|CreateSubdirectory|CreateAsSymbolicLink|Encrypt|Decrypt)\s*\(|"
+          r"\.(OpenWrite|AppendText|CreateText)\s*\(\s*\)|"
+          r"\.(Delete)\s*\(\s*(?:(?:recursive\s*:\s*)?(?:true|false))?\s*\)",
+          "FileSystemInfo.{0} bypasses fsguard"),
+    _rule("csharp/temp-path", "write", r"\bPath\.(GetTempFileName)\s*\(",
+          "Path.{0} bypasses fsguard; use Guard.TempFile"),
+    _rule("csharp/temp-path", "read", r"\bPath\.(GetTempPath)\s*\(",
+          "Path.{0} bypasses fsguard; use Guard.EnableTemp"),
+    _rule("csharp/archive", "write",
+          r"\b((?:ZipFile|TarFile)\.(?:ExtractToDirectory|CreateFromDirectory)(?:Async)?|ZipFile\.Open)\s*\(|"
+          r"\.((?:ExtractToFile|ExtractToDirectory|CreateEntryFromFile)(?:Async)?)\s*\(",
+          "{0} bypasses fsguard; extract through the guard"),
+    _rule("csharp/archive", "read", r"\b(ZipFile\.OpenRead)\s*\(", "{0} bypasses fsguard"),
+    _rule("csharp/memory-mapped", "write", r"\b(MemoryMappedFile\.CreateFromFile)\s*\(",
+          "{0} bypasses fsguard"),
+    _rule("csharp/visual-basic", "write",
+          r"\b(FileSystem\.(?:Delete\w*|Copy\w*|Move\w*|CreateDirectory|Rename\w*|WriteAll\w*))\s*\(",
+          "Microsoft.VisualBasic.FileIO.{0} bypasses fsguard"),
+    _rule("csharp/pinvoke", "write",
+          r"(?<![\w.])(DeleteFile[AW]?|RemoveDirectory[AW]?|MoveFile(?:Ex|WithProgress)?[AW]?|"
+          r"CopyFile(?:Ex)?[AW]?|CopyFile2|CreateDirectory(?:Ex)?[AW]?|CreateFile[AW]?|CreateFile2|"
+          r"ReplaceFile[AW]?|CreateHardLink[AW]?|CreateSymbolicLink[AW]?|SetFileAttributes[AW]?|"
+          r"SHFileOperation[AW]?|SetFileInformationByHandle|unlink|unlinkat|rmdir|mkdir|mkdirat|"
+          r"rename|renameat2?|renameatx_np|link|linkat|symlink|symlinkat|truncate|ftruncate)\s*\(",
+          "P/Invoke {0} bypasses fsguard"),
+]
+
+# End of the C# rules.
+# ---------------------------------------------------------------------------------------------
+
+
 def scan_c_like(path: str, src: str, lang: str) -> Iterator[Finding]:
     code, strings = blank_c_like(src, lang)
     line_starts = _line_starts(code)
-    rules = {"rust": RUST_RULES, "cpp": CPP_RULES, "node": NODE_RULES}[lang]
+    rules = {"rust": RUST_RULES, "cpp": CPP_RULES, "node": NODE_RULES, "csharp": CSHARP_RULES}[lang]
     for r in rules:
         for m in r.pattern.finditer(code):
             name = next((g for g in m.groups() if g), m.group(0)) if m.groups() else m.group(0)
@@ -434,7 +514,7 @@ def iter_files(roots: Sequence[str], excludes: Sequence[str], langs: Set[str]) -
                     yield os.path.join(dirpath, fn), lang
 
 
-def scan(roots: Sequence[str], langs: Iterable[str] = ("rust", "python", "node", "cpp"),
+def scan(roots: Sequence[str], langs: Iterable[str] = ("rust", "python", "node", "cpp", "csharp"),
          excludes: Sequence[str] = (), writes_only: bool = False) -> List[Finding]:
     results: List[Finding] = []
     for path, lang in iter_files(roots, excludes, set(langs)):
@@ -466,7 +546,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="bypass_scan",
                                  description="Find file-system access that bypasses fsguard.")
     ap.add_argument("paths", nargs="*", default=["."], help="files or directories (default: .)")
-    ap.add_argument("--lang", default="rust,python,node,cpp",
+    ap.add_argument("--lang", default="rust,python,node,cpp,csharp",
                     help="comma-separated languages to scan (default: all)")
     ap.add_argument("--writes-only", action="store_true",
                     help="report only access that can change the file system")
