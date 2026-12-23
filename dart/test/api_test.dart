@@ -414,6 +414,22 @@ void main() {
       expect(guard.trashDir, isNull);
     });
 
+    test('read-only files go like any other, also into the trash', () {
+      final guard = Guard()..addRoot(root, perms: Perms.readWrite);
+      final kept = file(at(root, 'kept.txt'), 'k');
+      final gone = file(at(root, 'd/gone.txt'), 'g');
+      setReadOnly(kept, readOnly: true);
+      setReadOnly(gone, readOnly: true);
+      guard.trashDir = at(root, '.trash');
+      guard.deleteFile(kept);
+      expect(File(kept).existsSync(), isFalse);
+      expect(Directory(at(root, '.trash')).listSync(), hasLength(1));
+      final stats =
+          guard.deleteTree(at(root, 'd'), contentsOnly: true, permanent: true);
+      expect(stats.files, 1);
+      expect(File(gone).existsSync(), isFalse);
+    });
+
     test('a directory link is removed, never followed', () {
       final outside = at(sandbox, 'outside');
       final victim = file(at(outside, 'keep.txt'), 'keep');

@@ -25,6 +25,11 @@ final class _Win {
       'CreateHardLinkW',
       isLeaf: true,
     );
+    getFileAttributes = k.lookupFunction<Uint32 Function(Pointer<Uint16>),
+        int Function(Pointer<Uint16>)>('GetFileAttributesW', isLeaf: true);
+    setFileAttributes = k.lookupFunction<
+        Int32 Function(Pointer<Uint16>, Uint32),
+        int Function(Pointer<Uint16>, int)>('SetFileAttributesW', isLeaf: true);
     getLastError = k.lookupFunction<Uint32 Function(), int Function()>(
         'GetLastError',
         isLeaf: true);
@@ -43,6 +48,8 @@ final class _Win {
       createSymbolicLink;
   late final int Function(Pointer<Uint16>, Pointer<Uint16>, Pointer<Void>)
       createHardLink;
+  late final int Function(Pointer<Uint16>) getFileAttributes;
+  late final int Function(Pointer<Uint16>, int) setFileAttributes;
   late final int Function() getLastError;
   late final int _heap;
   late final Pointer<Void> Function(int, int, int) _alloc;
@@ -113,6 +120,33 @@ void makeHardlink(String link, String target) {
   }
 }
 
+/// Sets or clears the read-only attribute (Windows) or switches between modes 0444 and 0644.
+void setReadOnly(String path, {required bool readOnly}) {
+  if (!isWindows) {
+    final r = Process.runSync('chmod', [readOnly ? '0444' : '0644', path]);
+    if (r.exitCode != 0) {
+      throw FileSystemException('chmod failed: ${r.stderr}', path);
+    }
+    return;
+  }
+  final win = _Win.instance;
+  final p = win.wide(path);
+  try {
+    final attrs = win.getFileAttributes(p);
+    if (attrs == 0xFFFFFFFF) {
+      throw FileSystemException('cannot read the attributes', path);
+    }
+    var updated = readOnly ? attrs | 0x1 : attrs & ~0x1;
+    // FILE_ATTRIBUTE_NORMAL stands for "no attributes" and must be passed alone.
+    if (updated == 0) updated = 0x80;
+    if (updated != attrs && win.setFileAttributes(p, updated) == 0) {
+      throw FileSystemException('cannot set the attributes', path);
+    }
+  } finally {
+    win.free(p);
+  }
+}
+
 /// Deletes [path] recursively; links (also junctions) are removed, never followed.
 void removeTree(String path) {
   final type = FileSystemEntity.typeSync(path, followLinks: false);
@@ -127,6 +161,8 @@ void removeTree(String path) {
       }
       Directory(path).deleteSync();
     default:
+      // Vectors may leave read-only files behind; Windows refuses to delete those.
+      if (isWindows) setReadOnly(path, readOnly: false);
       File(path).deleteSync();
   }
 }
