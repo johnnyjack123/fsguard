@@ -3,10 +3,10 @@
 
 A single, dependency-free file (Python 3.8+) that CI can run on any repository:
 
-    python bypass_scan.py [PATH ...] [--lang rust,python,node,cpp] [--writes-only]
+    python bypass_scan.py [PATH ...] [--lang rust,python,node,cpp,dart] [--writes-only]
                           [--exclude GLOB ...] [--format text|github|json]
 
-It understands Rust, Python, JavaScript/TypeScript and C/C++. Python is analysed with the `ast`
+It understands Rust, Python, JavaScript/TypeScript, C/C++ and Dart. Python is analysed with the `ast`
 module (imports and aliases are resolved); the other languages are scanned with patterns after
 comments and string literals have been blanked out. It is a heuristic safety net next to the
 linter configs in `enforce/`, not a proof: it can miss calls hidden behind other names and it can
@@ -36,7 +36,7 @@ VERSION = "0.1.0"
 DEFAULT_EXCLUDES = [
     ".git", ".hg", ".svn", "node_modules", "target", ".venv", "venv", "__pycache__", "build",
     "dist", "out", "vendor", "third_party", ".worktrees", ".mypy_cache", ".ruff_cache",
-    ".pytest_cache", ".tox",
+    ".pytest_cache", ".tox", ".dart_tool",
 ]
 
 EXTENSIONS = {
@@ -46,6 +46,7 @@ EXTENSIONS = {
     ".ts": "node", ".mts": "node", ".cts": "node", ".tsx": "node",
     ".c": "cpp", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".h": "cpp", ".hh": "cpp",
     ".hpp": "cpp", ".hxx": "cpp", ".ipp": "cpp", ".inl": "cpp",
+    ".dart": "dart",
 }
 
 ALLOW_RE = re.compile(r"fsguard:\s*allow")
@@ -115,6 +116,14 @@ def blank_c_like(src: str, lang: str) -> Tuple[str, Dict[int, str]]:
             strings[start] = src[start + 1:j - len(end_tok)]
             blank(start + 1, j - len(end_tok))
             i = j
+        elif lang == "dart" and src.startswith(("'''", '"""'), i):
+            # Dart multi-line strings, raw or not, end at the next triple quote.
+            end_tok = src[i:i + 3]
+            j = src.find(end_tok, i + 3)
+            j = n if j < 0 else j + 3
+            strings[i] = src[i + 3:j - 3]
+            blank(i + 3, j - 3)
+            i = j
         elif lang == "cpp" and c == "R" and nxt == '"':
             m = re.match(r'R"([^(\s]{0,16})\(', src[i:])
             if m:
@@ -135,9 +144,12 @@ def blank_c_like(src: str, lang: str) -> Tuple[str, Dict[int, str]]:
                 blank(i + 1, i + m.end() - 1)
                 i += m.end()
                 continue
+            # A Dart raw string (r'C:\') has no escapes.
+            raw = lang == "dart" and i > 0 and src[i - 1] == "r" and (
+                i < 2 or not (src[i - 2].isalnum() or src[i - 2] in "_$"))
             j = i + 1
             while j < n and src[j] != c:
-                if src[j] == "\\":
+                if src[j] == "\\" and not raw:
                     j += 1
                 elif src[j] == "\n" and c != "`":
                     break
@@ -230,10 +242,68 @@ NODE_RULES = [
 ]
 
 
+# ---------------------------------------------------------------------------------------------
+# Dart: dart:io entities, their I/O methods, and file commands run through Process
+
+# Every dart:io file object starts at one of these constructors, so they count as writes, like
+# importing node:fs. Methods on objects of unknown origin are matched by their distinctive names;
+# generic ones such as `.delete()` are left out because Firestore and others use them too.
+DART_RULES = [
+    _rule("dart/io", "write",
+          r"(?<![\w$])(File|Directory|Link)\s*(?:\.\s*(?:fromUri|fromRawPath)\s*)?\(",
+          "dart:io {0} bypasses fsguard"),
+    _rule("dart/io", "read",
+          r"(?<![\w$])(Directory\s*\.\s*(?:systemTemp|current)|FileSystemEntity\s*\.\s*\w+)\b",
+          "dart:io {0} bypasses fsguard"),
+    _rule("dart/io-method", "write",
+          r"\.(writeAsStringSync|writeAsBytesSync|writeAsString|writeAsBytes|openWrite|openSync|"
+          r"createSync|createTempSync|createTemp|deleteSync|renameSync|copySync|"
+          r"setLastModifiedSync|setLastAccessedSync|truncateSync)\s*\(",
+          ".{0}() bypasses fsguard"),
+    _rule("dart/io-method", "read",
+          r"\.(readAsStringSync|readAsBytesSync|readAsLinesSync|readAsString|readAsBytes|"
+          r"readAsLines|openRead|listSync|existsSync|statSync|lengthSync|lastModifiedSync|"
+          r"resolveSymbolicLinksSync|targetSync)\s*\(",
+          ".{0}() bypasses fsguard"),
+    _rule("dart/package", "write",
+          r"(?<![\w$])(LocalFileSystem|extractFileToDisk|extractArchiveToDisk)\s*\(",
+          "{0} bypasses fsguard"),
+]
+DART_PROCESS_RE = re.compile(r"(?<![\w$])Process\s*\.\s*(run|runSync|start)\s*\(")
+DART_FILE_COMMANDS = {
+    "rm", "rmdir", "del", "erase", "rd", "mv", "move", "cp", "copy", "xcopy", "robocopy",
+    "mkdir", "md", "ln", "mklink", "touch", "truncate", "chmod", "chown", "shred",
+    "remove-item", "move-item", "copy-item", "new-item", "rename-item",
+}
+
+
+def _dart_process_findings(path: str, code: str, strings: Dict[int, str],
+                           line_starts: List[int]) -> Iterator[Finding]:
+    """Process.run and friends whose string arguments start with a file command, also behind
+    `cmd /c`, `sh -c` or PowerShell."""
+    for m in DART_PROCESS_RE.finditer(code):
+        depth, end = 1, m.end()
+        while end < len(code) and depth:
+            depth += {"(": 1, ")": -1}.get(code[end], 0)
+            end += 1
+        for offset, text in strings.items():
+            if not m.end() <= offset < end:
+                continue
+            words = text.split()
+            command = words[0].replace("\\", "/").rsplit("/", 1)[-1].lower() if words else ""
+            if command.endswith(".exe"):
+                command = command[:-4]
+            if command in DART_FILE_COMMANDS:
+                line, col = _pos(line_starts, m.start())
+                yield Finding(path, line, col, "dart/process", "write",
+                              f"Process.{m.group(1)} of '{command}' bypasses fsguard")
+                break
+
+
 def scan_c_like(path: str, src: str, lang: str) -> Iterator[Finding]:
     code, strings = blank_c_like(src, lang)
     line_starts = _line_starts(code)
-    rules = {"rust": RUST_RULES, "cpp": CPP_RULES, "node": NODE_RULES}[lang]
+    rules = {"rust": RUST_RULES, "cpp": CPP_RULES, "node": NODE_RULES, "dart": DART_RULES}[lang]
     for r in rules:
         for m in r.pattern.finditer(code):
             name = next((g for g in m.groups() if g), m.group(0)) if m.groups() else m.group(0)
@@ -247,6 +317,8 @@ def scan_c_like(path: str, src: str, lang: str) -> Iterator[Finding]:
                 line, col = _pos(line_starts, m.start())
                 yield Finding(path, line, col, "node/fs-module", "write",
                               f"importing '{module}' bypasses fsguard")
+    if lang == "dart":
+        yield from _dart_process_findings(path, code, strings, line_starts)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -434,7 +506,7 @@ def iter_files(roots: Sequence[str], excludes: Sequence[str], langs: Set[str]) -
                     yield os.path.join(dirpath, fn), lang
 
 
-def scan(roots: Sequence[str], langs: Iterable[str] = ("rust", "python", "node", "cpp"),
+def scan(roots: Sequence[str], langs: Iterable[str] = ("rust", "python", "node", "cpp", "dart"),
          excludes: Sequence[str] = (), writes_only: bool = False) -> List[Finding]:
     results: List[Finding] = []
     for path, lang in iter_files(roots, excludes, set(langs)):
@@ -466,7 +538,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="bypass_scan",
                                  description="Find file-system access that bypasses fsguard.")
     ap.add_argument("paths", nargs="*", default=["."], help="files or directories (default: .)")
-    ap.add_argument("--lang", default="rust,python,node,cpp",
+    ap.add_argument("--lang", default="rust,python,node,cpp,dart",
                     help="comma-separated languages to scan (default: all)")
     ap.add_argument("--writes-only", action="store_true",
                     help="report only access that can change the file system")

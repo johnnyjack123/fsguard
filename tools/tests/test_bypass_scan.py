@@ -99,6 +99,37 @@ class CppTests(unittest.TestCase):
         self.assertEqual(lines(src, "cpp"), [5, 10])
 
 
+class DartTests(unittest.TestCase):
+    def test_strings_comments_and_prefixes(self) -> None:
+        src = (
+            "import 'dart:io' as io;\n"
+            "final a = io.File(p);\n"
+            "// File(p).deleteSync();\n"
+            "final s = 'File(p).deleteSync()';\n"
+            "final t = \"\"\"\nDirectory(p)\n\"\"\";\n"
+            "final r = r'C:\\'; Link(p);\n"
+            "XFile(p); myFile(p); List<File>.empty(); FileSystemEntityType.file;\n"
+            "File(p).deleteSync(); // fsguard: allow(test)\n"
+        )
+        self.assertEqual(lines(src, "dart"), [2, 8])
+
+    def test_kinds(self) -> None:
+        src = "f.readAsStringSync();\nf.writeAsBytesSync(b);\nDirectory.current;\nDirectory(p);\n"
+        found = [(f.line, f.kind) for f in bypass_scan.scan_source("x", src, "dart")]
+        self.assertEqual(found, [(1, "read"), (2, "write"), (3, "read"), (4, "write")])
+
+    def test_process_runs_file_commands(self) -> None:
+        src = (
+            "Process.run('rm', ['-rf', p]);\n"
+            "Process.runSync('cmd', ['/c', 'del', p]);\n"
+            "Process.start('powershell', ['Remove-Item', p]);\n"
+            "Process.run(r'C:\\Windows\\System32\\robocopy.exe', [a, b]);\n"
+            "Process.run('git', ['status']);\n"
+            "Process.run('ls', [\n  'rm.txt',\n]);\n"
+        )
+        self.assertEqual(lines(src, "dart"), [1, 2, 3, 4])
+
+
 class CliTests(unittest.TestCase):
     def test_excludes_and_ignore_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
