@@ -61,6 +61,9 @@ def _setup(sandbox: str, entries: list[dict[str, Any]]) -> None:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(entry.get("content", "").encode("utf-8"))
+            if entry.get("readonly"):
+                # On Windows this sets the read-only attribute; remove_tree clears it again.
+                os.chmod(path, 0o444)
         elif "symlink" in entry:
             link = _native(sandbox, entry["symlink"])
             os.makedirs(os.path.dirname(link), exist_ok=True)
