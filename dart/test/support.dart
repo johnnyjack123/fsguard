@@ -135,6 +135,11 @@ void removeTree(String path) {
 String makeSandbox([String prefix = 'fsguard-conf-']) =>
     Directory.systemTemp.createTempSync(prefix).path;
 
+/// A sandbox under its canonical path, the form the guard reports: the system temp folder can be
+/// an 8.3 alias (`RUNNER~1`) on Windows and sit behind a link (`/var`) on macOS.
+String makeCanonicalSandbox(String prefix) =>
+    Directory(makeSandbox(prefix)).resolveSymbolicLinksSync();
+
 Set<String>? _capabilities;
 
 /// What the sandbox file system supports, probed once per test run.

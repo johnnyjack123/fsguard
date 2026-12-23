@@ -41,7 +41,7 @@ final class StopIt implements Exception {}
 
 void main() {
   setUp(() {
-    sandbox = makeSandbox('fsguard-api-');
+    sandbox = makeCanonicalSandbox('fsguard-api-');
     root = at(sandbox, 'root');
     Directory(root).createSync();
   });

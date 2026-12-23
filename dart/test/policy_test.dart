@@ -25,7 +25,7 @@ Matcher throwsCode(String code) =>
     throwsA(isA<FsGuardError>().having((e) => e.code, 'code', code));
 
 void main() {
-  setUp(() => sandbox = makeSandbox('fsguard-policy-'));
+  setUp(() => sandbox = makeCanonicalSandbox('fsguard-policy-'));
   tearDown(() => removeTree(sandbox));
 
   test('a policy file resolves relative paths, variables and options', () {
