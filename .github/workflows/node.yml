@@ -1,0 +1,51 @@
+name: node
+
+on:
+  push:
+    branches: [main]
+    paths: ["node/**", "package.json", "package-lock.json", "tsconfig*.json", "conformance/**", "spec/**", ".github/workflows/node.yml"]
+  pull_request:
+    paths: ["node/**", "package.json", "package-lock.json", "tsconfig*.json", "conformance/**", "spec/**", ".github/workflows/node.yml"]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run macOS in a private repository (macOS minutes count 10x)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ["20", "24"]
+    runs-on: ${{ matrix.os }}
+    steps: &node-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node || '24' }}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  # macOS minutes are expensive in private repositories.
+  test-macos:
+    if: ${{ !github.event.repository.private || inputs.macos }}
+    runs-on: macos-latest
+    steps: *node-steps
+
+  # Arm64 Windows runners are only offered for public repositories.
+  test-windows-arm:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-11-arm
+    steps: *node-steps
