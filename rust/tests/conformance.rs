@@ -5,11 +5,12 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use fsguard::{
-    AppendOptions, DeleteOptions, DirOptions, Guard, MoveOptions, Op, OpenMode, TreeOptions,
-    WriteOptions,
+    AppendOptions, DeleteOptions, DirOptions, Event, Grant, Guard, MoveOptions, Op, OpenMode,
+    Perms, TreeOptions, WriteOptions,
 };
 use serde_json::{json, Map, Value};
 
@@ -217,12 +218,63 @@ fn str_of<'a>(step: &'a Value, k: &str) -> &'a str {
     step.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
+/// The state of one vector: the guard, named grants and the recording hook.
+struct Run {
+    guard: Guard,
+    vars: HashMap<String, String>,
+    grants: HashMap<String, Grant>,
+    /// The ops the hook vetoes, when the vector installs a hook.
+    veto: Option<Vec<String>>,
+    events: Arc<Mutex<Vec<Event>>>,
+}
+
+impl Run {
+    fn install_hook(&self) {
+        let Some(veto) = self.veto.clone() else {
+            return;
+        };
+        let sink = self.events.clone();
+        self.guard.on_event(move |e| {
+            sink.lock().unwrap().push(e.clone());
+            if veto.iter().any(|v| v == e.op.as_str()) {
+                Err("vetoed by the conformance runner".into())
+            } else {
+                Ok(())
+            }
+        });
+    }
+}
+
+fn event_json(e: &Event) -> Value {
+    let slashes = |p: &Path| p.to_string_lossy().replace('\\', "/");
+    json!({
+        "op": e.op.as_str(),
+        "allowed": e.allowed,
+        "code": e.code.as_str(),
+        "root": e.root,
+        "dry_run": e.dry_run,
+        "path": slashes(&e.path),
+        "target": e.target.as_deref().map(slashes),
+    })
+}
+
+fn perms_of(v: &Value) -> Result<Perms, String> {
+    let text = match v {
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(","),
+        other => return Err(format!("bad perms {other}")),
+    };
+    text.parse().map_err(|_| format!("bad perms {text}"))
+}
+
 /// Performs one step; returns the success fields or the error code.
-fn perform(
-    guard: &mut Guard,
-    step: &Value,
-    vars: &HashMap<String, String>,
-) -> Result<Value, String> {
+fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
+    let guard = &run.guard;
+    let vars = &run.vars;
     let op = str_of(step, "op");
     let path = str_of(step, "path");
     let target = str_of(step, "target");
@@ -363,8 +415,32 @@ fn perform(
             Ok(ok)
         }
         "load_policy" => {
-            *guard = Guard::from_policy_value(&step["policy"], vars, None).map_err(code)?;
+            run.guard = Guard::from_policy_value(&step["policy"], vars, None).map_err(code)?;
+            run.install_hook();
             Ok(ok)
+        }
+        "grant" => {
+            let g = guard.grant(path, perms_of(&step["perms"])?).map_err(code)?;
+            run.grants.insert(str_of(step, "as").to_string(), g);
+            Ok(ok)
+        }
+        "revoke" => {
+            let name = str_of(step, "grant");
+            run.grants
+                .remove(name)
+                .ok_or_else(|| format!("no grant named {name}"))?
+                .revoke();
+            Ok(ok)
+        }
+        "events" => {
+            let recorded: Vec<Value> = run
+                .events
+                .lock()
+                .unwrap()
+                .drain(..)
+                .map(|e| event_json(&e))
+                .collect();
+            Ok(json!({ "events": recorded }))
         }
         other => Err(format!("unknown op {other}")),
     }
@@ -377,13 +453,52 @@ fn norm_path(v: &Value) -> Value {
     }
 }
 
-fn check_step(
-    guard: &mut Guard,
-    step: &Value,
-    vars: &HashMap<String, String>,
-) -> Result<(), String> {
+/// Compares recorded events with the expected ones (conformance/README.md, "Audit hook").
+fn check_events(got: &[Value], want: &[Value]) -> Result<(), String> {
+    if got.len() != want.len() {
+        return Err(format!(
+            "expected {} events, got {}: {}",
+            want.len(),
+            got.len(),
+            Value::Array(got.to_vec())
+        ));
+    }
+    let fold = |s: &str| {
+        if cfg!(windows) {
+            s.to_lowercase()
+        } else {
+            s.to_string()
+        }
+    };
+    for (i, (g, w)) in got.iter().zip(want).enumerate() {
+        for (k, wv) in w.as_object().into_iter().flatten() {
+            let ok = match k.as_str() {
+                "path_end" | "target_end" => {
+                    let have = g[if k == "path_end" { "path" } else { "target" }].as_str();
+                    let suffix = format!("/{}", wv.as_str().unwrap_or(""));
+                    have.is_some_and(|h| fold(h).ends_with(&fold(&suffix)))
+                }
+                _ => g.get(k) == Some(wv),
+            };
+            if !ok {
+                return Err(format!("event {}: {k} expected {wv}, got {g}", i + 1));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_step(run: &mut Run, step: &Value) -> Result<(), String> {
     let expect = &step["expect"];
-    let result = perform(guard, step, vars);
+    let result = perform(run, step);
+    if str_of(step, "op") == "events" {
+        let got = result?;
+        let empty = Vec::new();
+        return check_events(
+            got["events"].as_array().unwrap_or(&empty),
+            expect["events"].as_array().unwrap_or(&empty),
+        );
+    }
     if str_of(step, "op") == "explain" {
         let got = result?;
         if got["allowed"] != expect["allowed"] || got["code"] != expect["code"] {
@@ -426,12 +541,28 @@ fn run_vector(v: &Value, steps_run: &mut usize) -> Result<(), String> {
             &sandbox,
             v["setup"].as_array().map(Vec::as_slice).unwrap_or(&[]),
         )?;
-        let mut guard = match v.get("policy") {
+        let guard = match v.get("policy") {
             Some(p) => {
                 Guard::from_policy_value(p, &vars, None).map_err(|e| format!("policy: {e}"))?
             }
             None => Guard::new(),
         };
+        let veto = v.get("hook").map(|h| {
+            h["veto"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        });
+        let mut run = Run {
+            guard,
+            vars: vars.clone(),
+            grants: HashMap::new(),
+            veto,
+            events: Arc::new(Mutex::new(Vec::new())),
+        };
+        run.install_hook();
         for (i, raw) in v["steps"].as_array().into_iter().flatten().enumerate() {
             // Policies and roots keep `${S}` so that variable expansion is exercised.
             let step = match raw.get("op").and_then(Value::as_str) {
@@ -439,7 +570,7 @@ fn run_vector(v: &Value, steps_run: &mut usize) -> Result<(), String> {
                 _ => subst(raw, &s),
             };
             *steps_run += 1;
-            check_step(&mut guard, &step, &vars).map_err(|e| {
+            check_step(&mut run, &step).map_err(|e| {
                 format!(
                     "step {} ({} {}): {e}",
                     i + 1,
@@ -448,7 +579,7 @@ fn run_vector(v: &Value, steps_run: &mut usize) -> Result<(), String> {
                 )
             })?;
         }
-        drop(guard);
+        drop(run);
         after(
             &sandbox,
             v["after"].as_array().map(Vec::as_slice).unwrap_or(&[]),
