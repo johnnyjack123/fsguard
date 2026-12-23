@@ -86,7 +86,27 @@ Common fields: `op`, `path`, `target` (second path), `content` (UTF-8 data), `mo
 | `add_root` | `add_root` with the fields of a policy root in `root` (variables expanded) | |
 | `remove_root` | `remove_root(name)` | |
 | `load_policy` | replaces the guard with `from_policy(policy, {S})` | |
+| `grant` | `grant(path, perms)` with `perms` as in a policy root; keeps the handle under the name in `as` | |
+| `revoke` | `revoke()` on the handle named by `grant` | |
+| `events` | compares the events the hook recorded since the previous `events` step, then forgets them | `events` |
 
 `expect` is either `{ "ok": true, … }` with optional success fields, `{ "error": "<code>" }`, or for
 `explain` `{ "allowed": bool, "code": "<code>" }`. Success fields that are absent are not checked.
 `path` in `safe_join` results is compared after converting `\` to `/` on Windows.
+
+### Audit hook
+
+A vector with a `hook` field (`{}` or `{ "veto": ["delete_file", …] }`) gets an audit hook
+installed right after the guard is created (and again after `load_policy`). The hook records
+every event in order. For an event whose `op` is listed in `veto` it records the event and then
+fails the way the language reports a veto: Rust returns `Err`, the other languages throw an error
+of the runner's own type. The runner reports an operation that failed with that error as the code
+`vetoed`, so vectors expect `{ "error": "vetoed" }` in every language.
+
+`events` expects `{ "ok": true, "events": [ … ] }`. The number of recorded events must match
+exactly; each expected event is an object whose present keys are compared:
+
+- `op` (spec operation name such as `read`, `delete_tree`), `allowed`, `code` (`allowed` for
+  allowed operations), `root` (the matching root's name), `dry_run`;
+- `path_end` / `target_end`: the event's `path` / `target`, with `\` converted to `/`, must end
+  with `/` followed by this value (compared case-insensitively on Windows).
