@@ -17,6 +17,7 @@
         { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/copy.txt", "expect": { "ok": true } },
         { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/moved.txt", "expect": { "ok": true } },
         { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/missing.txt", "expect": { "ok": true } },
         { "op": "delete_tree", "path": "${S}/root/d", "expect": { "ok": true, "stats": { "files": 1, "dirs": 1, "bytes": 2 } } },
         { "op": "open", "path": "${S}/root/a.txt", "mode": "w", "content": "zzz", "expect": { "ok": true } },
         { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
