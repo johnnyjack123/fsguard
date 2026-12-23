@@ -1,0 +1,662 @@
+// Unit tests for what the conformance vectors do not cover: the C++ API surface, events, dry run,
+// temp roots, grants, explain, errors, policy files, the JSON reader, threads and Landlock.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+#include "harness.hpp"
+#include "json.hpp"
+#include "support.hpp"
+
+#include <fsguard/fsguard.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <thread>
+
+#ifdef __linux__
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
+namespace json = fsguard::detail::json;
+using fsguard::Code;
+using fsguard::Guard;
+using fsguard::Perms;
+
+namespace {
+
+// A sandbox directory that is removed (without following links) at the end of a test.
+struct Sandbox {
+    fs::path dir = support::make_sandbox("fsguard-unit-");
+    Sandbox() = default;
+    Sandbox(const Sandbox&) = delete;
+    Sandbox& operator=(const Sandbox&) = delete;
+    ~Sandbox() { support::remove_tree(dir); }
+    fs::path operator/(const char* rel) const { return support::below(dir, rel); }
+};
+
+void set_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+} // namespace
+
+// ---- JSON reader
+
+TEST(json_keeps_nul_characters) {
+    json::Value v = json::parse(R"(["a\u0000b", "\u00e9\ud83d\ude00"])");
+    REQUIRE(v.is_array() && v.array.size() == 2);
+    CHECK_EQ(v.array[0].string.size(), std::size_t{3});
+    CHECK(v.array[0].string[1] == '\0');
+    CHECK(v.array[1].string == "\xC3\xA9\xF0\x9F\x98\x80");
+}
+
+TEST(json_numbers_and_literals) {
+    json::Value v = json::parse(" {\"i\": -12, \"f\": 1.5, \"e\": 1e3, \"t\": true, \"n\": null, \"big\": 9223372036854775807} ");
+    REQUIRE(v.is_object());
+    CHECK(v.find("i")->is_integer);
+    CHECK_EQ(v.find("i")->integer, std::int64_t{-12});
+    CHECK(!v.find("f")->is_integer);
+    CHECK(!v.find("e")->is_integer);
+    CHECK(v.find("t")->boolean);
+    CHECK(v.find("n")->is_null());
+    CHECK_EQ(v.find("big")->integer, std::int64_t{9223372036854775807LL});
+    CHECK(v.find("missing") == nullptr);
+}
+
+TEST(json_rejects_malformed_documents) {
+    const char* bad[] = {"",           "{",        "[1,]",       "{\"a\" 1}",     "\"\\x\"",   "\"\\ud800\"",
+                         "01",         "1.",       "-",          "tru",           "[1] 2",     "\"a\nb\"",
+                         "{\"a\":1,}", "\"\\u12\"", "[\"\\udc00\"]"};
+    for (const char* text : bad) {
+        bool threw = false;
+        try {
+            json::parse(text);
+        } catch (const json::ParseError&) {
+            threw = true;
+        }
+        if (!threw) {
+            harness::report(__FILE__, __LINE__, std::string("accepted malformed JSON: ") + text);
+        }
+    }
+    std::string deep(300, '[');
+    deep += std::string(300, ']');
+    bool threw = false;
+    try {
+        json::parse(deep);
+    } catch (const json::ParseError&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+TEST(json_tolerates_bom_and_round_trips) {
+    json::Value v = json::parse("\xEF\xBB\xBF{\"k\":[\"a\\\"b\",\"\\u0001\"]}");
+    CHECK_EQ(json::dump(v), std::string("{\"k\":[\"a\\\"b\",\"\\u0001\"]}"));
+}
+
+// ---- names
+
+TEST(code_names_round_trip) {
+    for (int i = 0; i <= static_cast<int>(Code::unsupported); ++i) {
+        auto code = static_cast<Code>(i);
+        auto back = fsguard::code_from_name(fsguard::code_name(code));
+        CHECK(back.has_value() && *back == code);
+    }
+    CHECK_EQ(std::string(fsguard::code_name(Code::outside_roots)), std::string("outside-roots"));
+    CHECK(!fsguard::code_from_name("nope").has_value());
+}
+
+TEST(perms_parse_and_names) {
+    CHECK(Perms::parse("read-write") == Perms::read_write());
+    CHECK(Perms::parse("read-only") == Perms::read());
+    CHECK(Perms::parse("delete") == Perms::del());
+    CHECK_CODE(Perms::parse("write"), "invalid-policy");
+    auto names = (Perms::rename() | Perms::read()).names();
+    REQUIRE(names.size() == 2);
+    CHECK_EQ(names[0], std::string("read"));
+    CHECK_EQ(names[1], std::string("rename"));
+    CHECK((Perms::read_write() - Perms::del()).contains(Perms::modify()));
+    CHECK(!(Perms::read_write() - Perms::del()).contains(Perms::del()));
+}
+
+TEST(open_mode_spellings) {
+    CHECK(fsguard::parse_open_mode("rb") == fsguard::OpenMode::read);
+    CHECK(fsguard::parse_open_mode("r+b") == fsguard::OpenMode::read_write);
+    CHECK(fsguard::parse_open_mode("x") == fsguard::OpenMode::create_new);
+    CHECK_CODE(fsguard::parse_open_mode("rw"), "unsupported");
+}
+
+// ---- errors
+
+TEST(error_fields_and_message) {
+    Sandbox sb;
+    support::write_file(sb / "secret.txt", "s");
+    fs::create_directory(sb / "root");
+    Guard g;
+    g.add_root(sb / "root", Perms::read_only(), {"data", {}, {}, false, false});
+    try {
+        g.read(sb / "secret.txt");
+        harness::report(__FILE__, __LINE__, "read outside the roots succeeded");
+    } catch (const fsguard::Error& e) {
+        CHECK(e.code() == Code::outside_roots);
+        CHECK_EQ(std::string(e.code_name()), std::string("outside-roots"));
+        CHECK_EQ(e.op(), std::string("read"));
+        CHECK(e.path() == sb / "secret.txt");
+        CHECK(!e.target().has_value());
+        std::string prefix = "fsguard: read " + fsguard::to_utf8(sb / "secret.txt") + ": ";
+        CHECK_EQ(std::string(e.what()).substr(0, prefix.size()), prefix);
+    }
+    try {
+        g.copy(sb / "root/a.txt", sb / "root/b.txt");
+        harness::report(__FILE__, __LINE__, "copy into a read-only root succeeded");
+    } catch (const fsguard::Error& e) {
+        // The destination's permission check comes before the source's not-found.
+        CHECK(e.code() == Code::permission_missing);
+        CHECK_EQ(e.op(), std::string("copy"));
+        CHECK(e.target().has_value() && *e.target() == sb / "root/b.txt");
+    }
+    try {
+        g.read(sb / "root");
+    } catch (const fsguard::Error& e) {
+        CHECK(e.code() == Code::is_a_directory);
+    }
+    CHECK_CODE(g.read(sb / "root/missing.txt"), "not-found");
+}
+
+TEST(os_error_is_kept) {
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write());
+    support::write_file(sb / "f", "x");
+    try {
+        g.list_dir(sb / "f/sub");
+    } catch (const fsguard::Error& e) {
+        CHECK(e.code() == Code::not_found);
+    }
+}
+
+// ---- audit hook
+
+TEST(events_report_allowed_and_denied_operations) {
+    Sandbox sb;
+    fs::create_directory(sb / "root");
+    Guard g;
+    g.add_root(sb / "root", Perms::read() | Perms::create(), {"r", {}, {}, false, false});
+    std::vector<fsguard::Event> events;
+    g.on_event([&](const fsguard::Event& e) { events.push_back(e); });
+    g.write(sb / "root/a.txt", "a");
+    CHECK_CODE(g.delete_file(sb / "root/a.txt"), "permission-missing");
+    CHECK_CODE(g.read(sb / "elsewhere.txt"), "outside-roots");
+    g.copy(sb / "root/a.txt", sb / "root/b.txt");
+    REQUIRE(events.size() == 4);
+    CHECK_EQ(events[0].op, std::string("write"));
+    CHECK(events[0].allowed);
+    CHECK(events[0].code == Code::allowed);
+    CHECK_EQ(events[0].root, std::string("r"));
+    CHECK(!events[0].dry_run);
+    CHECK(!events[1].allowed);
+    CHECK(events[1].code == Code::permission_missing);
+    CHECK(events[2].code == Code::outside_roots);
+    CHECK_EQ(events[2].root, std::string());
+    CHECK_EQ(events[3].op, std::string("copy"));
+    CHECK(events[3].target.has_value());
+    g.on_event(nullptr);
+    g.read(sb / "root/a.txt");
+    CHECK_EQ(events.size(), std::size_t{4});
+}
+
+TEST(a_throwing_hook_vetoes_the_operation) {
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write());
+    g.on_event([](const fsguard::Event& e) {
+        if (e.op == "write") {
+            throw std::runtime_error("vetoed");
+        }
+    });
+    bool vetoed = false;
+    try {
+        g.write(sb / "a.txt", "a");
+    } catch (const std::runtime_error& e) {
+        vetoed = std::string(e.what()) == "vetoed";
+    }
+    CHECK(vetoed);
+    CHECK(!support::entry_exists(sb / "a.txt"));
+}
+
+// ---- dry run
+
+TEST(dry_run_changes_nothing) {
+    Sandbox sb;
+    support::write_file(sb / "keep.txt", "keep");
+    fs::create_directories(sb / "tree/sub");
+    support::write_file(sb / "tree/sub/f.txt", "12345");
+    fsguard::GuardOptions opts;
+    opts.dry_run = true;
+    Guard g(opts);
+    g.add_root(sb.dir, Perms::read_write());
+    std::vector<fsguard::Event> events;
+    g.on_event([&](const fsguard::Event& e) { events.push_back(e); });
+    g.write(sb / "new.txt", "x");
+    g.append(sb / "keep.txt", "more");
+    g.create_dir(sb / "d");
+    g.delete_file(sb / "keep.txt");
+    g.rename(sb / "keep.txt", sb / "moved.txt");
+    fsguard::DeleteStats st = g.delete_tree(sb / "tree");
+    CHECK_EQ(st.files, std::uint64_t{1});
+    CHECK_EQ(st.dirs, std::uint64_t{2});
+    CHECK_EQ(st.bytes, std::uint64_t{5});
+    {
+        fsguard::File f = g.open(sb / "keep.txt", "w");
+        f.write("lost");
+    }
+    CHECK_EQ(g.read_text(sb / "keep.txt"), std::string("keep"));
+    CHECK(!support::entry_exists(sb / "new.txt"));
+    CHECK(!support::entry_exists(sb / "d"));
+    CHECK(!support::entry_exists(sb / "moved.txt"));
+    CHECK(support::entry_exists(sb / "tree/sub/f.txt"));
+    REQUIRE(events.size() == 8);
+    CHECK(events[0].dry_run);
+    CHECK(events[6].dry_run);
+    CHECK_EQ(events[7].op, std::string("read"));
+    CHECK(!events[7].dry_run);
+    // Temp entries are real even in a dry run.
+    fs::path t = g.temp_file("x");
+    CHECK(support::entry_exists(t));
+    g.close();
+}
+
+// ---- temp root
+
+TEST(temp_root_lifecycle) {
+    fs::path root;
+    fs::path file;
+    {
+        Guard g;
+        root = g.enable_temp();
+        CHECK(g.enable_temp() == root);
+        file = g.temp_file("pre-", ".txt");
+        fs::path dir = g.temp_dir("d-");
+        CHECK(file.parent_path() == root);
+        CHECK(fsguard::to_utf8(file.filename()).rfind("pre-", 0) == 0);
+        CHECK(fs::is_directory(dir));
+        g.write(file, "data");
+        CHECK_EQ(g.read_text(file), std::string("data"));
+        auto names = g.root_names();
+        CHECK(std::find(names.begin(), names.end(), "temp") != names.end());
+        g.close();
+        CHECK(!support::entry_exists(root));
+        CHECK_CODE(g.read(file), "outside-roots");
+        // A new temp root after close is a different directory.
+        fs::path again = g.enable_temp();
+        CHECK(again != root);
+        root = again;
+        g.temp_file();
+    }
+    // The destructor cleaned up.
+    CHECK(!support::entry_exists(root));
+    Guard g;
+    CHECK_CODE(g.temp_file("a/b"), "invalid-path");
+    g.close();
+}
+
+// ---- grants
+
+TEST(grant_revokes_on_scope_exit) {
+    Sandbox sb;
+    support::write_file(sb / "picked.txt", "p");
+    Guard g;
+    {
+        fsguard::Grant grant = g.grant(sb / "picked.txt");
+        CHECK_EQ(g.read_text(sb / "picked.txt"), std::string("p"));
+        CHECK(!grant.name().empty());
+        fsguard::Grant moved = std::move(grant);
+        CHECK_EQ(g.read_text(sb / "picked.txt"), std::string("p"));
+        grant.revoke(); // moved-from: no effect
+        CHECK_EQ(g.read_text(sb / "picked.txt"), std::string("p"));
+    }
+    CHECK_CODE(g.read(sb / "picked.txt"), "outside-roots");
+    fsguard::Grant explicit_grant = g.grant(sb.dir, Perms::read_write());
+    g.write(sb / "x.txt", "x");
+    explicit_grant.revoke();
+    CHECK_CODE(g.write(sb / "y.txt", "y"), "outside-roots");
+    // A grant outliving its guard does nothing.
+    fsguard::Grant orphan;
+    {
+        Guard short_lived;
+        orphan = short_lived.grant(sb.dir);
+    }
+    orphan.revoke();
+}
+
+// ---- explain and check
+
+TEST(explain_fields) {
+    Sandbox sb;
+    fs::create_directory(sb / "root");
+    support::write_file(sb / "root/a.txt", "a");
+    Guard g;
+    g.add_root(sb / "root", Perms::read() | Perms::create(), {"docs", {}, {}, false, false});
+    fsguard::Decision d = g.explain("write", sb / "root/a.txt");
+    CHECK(!d.allowed);
+    CHECK(d.code == Code::permission_missing);
+    CHECK_EQ(d.op, std::string("write"));
+    CHECK_EQ(d.root, std::string("docs"));
+    REQUIRE(d.required.size() == 1);
+    CHECK_EQ(d.required[0], std::string("modify"));
+    REQUIRE(d.granted.size() == 2);
+    CHECK_EQ(d.granted[0], std::string("read"));
+    CHECK_EQ(d.granted[1], std::string("create"));
+    CHECK(!d.message.empty());
+    CHECK(fsguard::to_utf8(d.path.filename()) == "a.txt");
+    d = g.explain("open:x", sb / "root/new.txt");
+    CHECK(d.allowed);
+    d = g.explain("copy", sb / "root/a.txt", sb / "root/b.txt");
+    CHECK(d.allowed);
+    CHECK(d.target.has_value());
+    CHECK_CODE(g.explain("frobnicate", sb / "root/a.txt"), "unsupported");
+    CHECK_CODE(g.check("delete_file", sb / "root/a.txt"), "permission-missing");
+    g.check("read", sb / "root/a.txt");
+    // explain never touches the file system.
+    CHECK(!support::entry_exists(sb / "root/new.txt"));
+}
+
+// ---- policy files
+
+TEST(policy_file_relative_paths_vars_and_env) {
+    Sandbox sb;
+    fs::create_directories(sb / "conf/data");
+    fs::create_directories(sb / "other");
+    support::write_file(sb / "conf/data/a.txt", "a");
+    support::write_file(sb / "other/o.txt", "o");
+    set_env("FSGUARD_UNIT_OTHER", fsguard::to_utf8(sb / "other").c_str());
+    std::string policy = R"({
+        "version": 1,
+        "roots": [
+            { "name": "data", "path": "data", "perms": ["read", "create"] },
+            { "name": "other", "path": "${env:FSGUARD_UNIT_OTHER}" },
+            { "name": "mine", "path": "${BASE}/made", "perms": "read-write", "create": true }
+        ],
+        "deny": ["*.key"],
+        "max_delete_files": 5,
+        "temp": true
+    })";
+    support::write_file(sb / "conf/policy.json", policy);
+    Guard g = Guard::from_policy_file(sb / "conf/policy.json", {{"BASE", fsguard::to_utf8(sb.dir)}});
+    CHECK_EQ(g.read_text(sb / "conf/data/a.txt"), std::string("a"));
+    CHECK_EQ(g.read_text(sb / "other/o.txt"), std::string("o"));
+    CHECK(fs::is_directory(sb / "made"));
+    CHECK_CODE(g.write(sb / "made/x.key", "k"), "denied-by-pattern");
+    CHECK_EQ(g.options().max_delete_files, std::uint64_t{5});
+    auto names = g.root_names();
+    CHECK(std::find(names.begin(), names.end(), "temp") != names.end());
+    CHECK_CODE(Guard::from_policy_file(sb / "conf/missing.json"), "invalid-policy");
+    support::write_file(sb / "conf/broken.json", "{ \"version\": 1, ");
+    CHECK_CODE(Guard::from_policy_file(sb / "conf/broken.json"), "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1,"roots":[{"path":"${HOME}","perms":["read","read"]}]})"),
+               "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1,"roots":[],"version":1})"), "invalid-policy");
+    // Built-in variables resolve.
+    Guard home = Guard::from_policy_json(R"({"version":1,"roots":[{"path":"${HOME}"},{"path":"${TEMP}"}]})");
+    CHECK_EQ(home.root_names().size(), std::size_t{2});
+}
+
+// ---- assorted operations
+
+TEST(quota_and_refresh) {
+    Sandbox sb;
+    fs::create_directory(sb / "q");
+    support::write_file(sb / "q/old.bin", std::string(60, 'x'));
+    Guard g;
+    fsguard::RootOptions o;
+    o.name = "q";
+    o.quota_bytes = 100;
+    g.add_root(sb / "q", Perms::read_write(), o);
+    g.write(sb / "q/a.bin", std::string(30, 'a'));
+    CHECK_CODE(g.write(sb / "q/b.bin", std::string(20, 'b')), "quota-exceeded");
+    g.write(sb / "q/a.bin", std::string(40, 'a')); // replaces: counts the difference
+    g.delete_file(sb / "q/old.bin");
+    g.write(sb / "q/b.bin", std::string(50, 'b'));
+    support::write_file(sb / "q/outside-change.bin", std::string(50, 'z'));
+    g.append(sb / "q/b.bin", "c"); // usage is stale: 91 bytes known
+    g.refresh_usage("q");
+    CHECK_CODE(g.append(sb / "q/b.bin", "c"), "quota-exceeded");
+    CHECK_CODE(g.refresh_usage("nope"), "invalid-policy");
+}
+
+TEST(backup_and_file_handles) {
+    Sandbox sb;
+    Guard g;
+    fsguard::RootOptions o;
+    o.backup = true;
+    g.add_root(sb.dir, Perms::read_write(), o);
+    g.write(sb / "f.txt", "one");
+    g.write(sb / "f.txt", "two");
+    CHECK_EQ(support::read_file(sb / "f.txt.bak"), std::string("one"));
+    fsguard::WriteOptions no_backup;
+    no_backup.backup = false;
+    g.write(sb / "f.txt", "three", no_backup);
+    CHECK_EQ(support::read_file(sb / "f.txt.bak"), std::string("one"));
+    {
+        fsguard::File f = g.open(sb / "f.txt", fsguard::OpenMode::append);
+        CHECK(f.is_open());
+        f.write("!");
+        f.sync();
+    }
+    fsguard::File r = g.open(sb / "f.txt", "r");
+    std::vector<std::uint8_t> bytes = r.read_all();
+    CHECK_EQ(std::string(bytes.begin(), bytes.end()), std::string("three!"));
+    r.close();
+    CHECK(!r.is_open());
+    CHECK_CODE(g.open(sb / "f.txt", "x"), "already-exists");
+    std::vector<std::uint8_t> data{0, 1, 2, 255};
+    g.write(sb / "bin", data);
+    CHECK(g.read(sb / "bin") == data);
+    fsguard::Metadata m = g.metadata(sb / "bin");
+    CHECK(m.kind == fsguard::Kind::file);
+    CHECK_EQ(m.size, std::uint64_t{4});
+    CHECK(m.modified.time_since_epoch().count() != 0);
+}
+
+TEST(safe_join_and_guard_join) {
+    fs::path base = fsguard::u8path("base");
+    CHECK(fsguard::safe_join(base, "a/b") == base / "a" / "b");
+    CHECK(fsguard::safe_join(base, std::vector<std::string>{"a", "b\\c"}) == base / "a" / "b" / "c");
+    CHECK_CODE(fsguard::safe_join(base, "../x"), "parent-reference");
+    CHECK_CODE(fsguard::safe_join(base, "C:x"), "absolute-path");
+    CHECK_CODE(fsguard::safe_join(base, "nul.txt"), "device-name");
+    try {
+        fsguard::safe_join(base, "a/../b");
+    } catch (const fsguard::Error& e) {
+        CHECK_EQ(e.op(), std::string("safe_join"));
+    }
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write(), {"box", {}, {}, false, false});
+    fs::path joined = g.join("box", {"upload", "f.txt"});
+    CHECK(fsguard::to_utf8(joined.filename()) == "f.txt");
+    g.write(joined, "x", [] {
+        fsguard::WriteOptions o;
+        o.create_parents = true;
+        return o;
+    }());
+    CHECK_EQ(support::read_file(sb / "upload/f.txt"), std::string("x"));
+    CHECK_CODE(g.join("nope", {"a"}), "invalid-policy");
+}
+
+TEST(long_paths_work) {
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write());
+    fs::path p = sb.dir;
+    for (int i = 0; i < 12; ++i) {
+        p /= fsguard::u8path(std::string(30, static_cast<char>('a' + i)));
+    }
+    fsguard::DirOptions d;
+    d.parents = true;
+    g.create_dir(p, d);
+    fs::path f = p / "file.txt";
+    CHECK(fsguard::to_utf8(f).size() > 300);
+    g.write(f, "deep");
+    CHECK_EQ(g.read_text(f), std::string("deep"));
+    g.rename(f, p / "moved.txt");
+    CHECK_EQ(g.list_dir(p).size(), std::size_t{1});
+    fsguard::DeleteStats st = g.delete_tree(sb.dir / std::string(30, 'a'));
+    CHECK_EQ(st.files, std::uint64_t{1});
+    CHECK_EQ(st.dirs, std::uint64_t{12});
+}
+
+TEST(nested_roots_and_options) {
+    Sandbox sb;
+    fs::create_directories(sb / "rw/ro");
+    Guard g;
+    g.add_root(sb / "rw", Perms::read_write(), {"rw", {}, {}, false, false});
+    g.add_root(sb / "rw/ro", Perms::read_only(), {"ro", {}, {}, false, false});
+    g.write(sb / "rw/a.txt", "a");
+    CHECK_CODE(g.write(sb / "rw/ro/a.txt", "a"), "permission-missing");
+    CHECK_CODE(g.delete_tree(sb / "rw/ro"), "root-protected");
+    CHECK_CODE(g.add_root(sb / "rw", Perms::read_only(), {"again", {}, {}, false, false}), "invalid-policy");
+    CHECK_CODE(g.add_root(sb / "missing"), "invalid-policy");
+    g.remove_root("ro");
+    g.write(sb / "rw/ro/a.txt", "a");
+    CHECK_CODE(g.remove_root("ro"), "invalid-policy");
+    g.set_delete_limits(0, 1000);
+    CHECK_CODE(g.delete_tree(sb / "rw/ro"), "delete-limit-exceeded");
+    fsguard::TreeOptions t;
+    t.max_files = 10;
+    g.delete_tree(sb / "rw/ro", t);
+    CHECK(!support::entry_exists(sb / "rw/ro"));
+    g.set_global_deny({"*.secret"});
+    CHECK_CODE(g.write(sb / "rw/x.secret", "x"), "denied-by-pattern");
+    CHECK_CODE(g.set_trash_dir(sb / "elsewhere"), "invalid-policy");
+    g.set_trash_dir(sb / "rw/.trash");
+    g.delete_file(sb / "rw/a.txt");
+    CHECK_EQ(g.list_dir(sb / "rw/.trash").size(), std::size_t{1});
+    g.set_trash_dir(std::nullopt);
+}
+
+TEST(trash_inside_the_deleted_tree_is_protected) {
+    Sandbox sb;
+    fs::create_directories(sb / "root/data/sub");
+    support::write_file(sb / "root/data/sub/f.txt", "f");
+    Guard g;
+    g.add_root(sb / "root", Perms::read_write());
+    g.set_trash_dir(sb / "root/data/.trash");
+    CHECK_CODE(g.delete_tree(sb / "root/data"), "root-protected");
+    fsguard::TreeOptions contents;
+    contents.contents_only = true;
+    CHECK_CODE(g.delete_tree(sb / "root/data", contents), "root-protected");
+    CHECK(!g.explain("delete_tree", sb / "root/data").allowed);
+    g.delete_tree(sb / "root/data/sub");
+    CHECK(!support::entry_exists(sb / "root/data/sub"));
+    CHECK_EQ(g.list_dir(sb / "root/data/.trash").size(), std::size_t{1});
+    CHECK_CODE(g.delete_dir(sb / "root/data/.trash"), "root-protected");
+    fsguard::TreeOptions permanent;
+    permanent.permanent = true;
+    g.delete_tree(sb / "root/data", permanent);
+    CHECK(!support::entry_exists(sb / "root/data"));
+}
+
+// ---- threads
+
+TEST(concurrent_use_of_one_guard) {
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write());
+    std::atomic<int> errors{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&, t] {
+            try {
+                for (int i = 0; i < 40; ++i) {
+                    fs::path p = sb.dir / ("t" + std::to_string(t) + "-" + std::to_string(i % 5) + ".txt");
+                    g.write(p, std::to_string(i));
+                    if (g.read_text(p) != std::to_string(i)) {
+                        ++errors;
+                    }
+                    if (i % 7 == 0) {
+                        fsguard::Grant grant = g.grant(p);
+                        g.explain("read", p);
+                    }
+                    g.list_dir(sb.dir);
+                }
+            } catch (const std::exception& e) {
+                std::cout << "  thread error: " << e.what() << "\n";
+                ++errors;
+            }
+        });
+    }
+    for (auto& th : threads) {
+        th.join();
+    }
+    CHECK_EQ(errors.load(), 0);
+    CHECK_EQ(g.list_dir(sb.dir).size(), std::size_t{40});
+}
+
+// ---- kernel sandbox
+
+TEST(kernel_sandbox) {
+#ifdef __linux__
+    Sandbox sb;
+    fs::create_directory(sb / "allowed");
+    fs::create_directory(sb / "modify");
+    support::write_file(sb / "modify/m.txt", "old");
+    fs::create_directory(sb / "create");
+    pid_t pid = fork();
+    REQUIRE(pid >= 0);
+    if (pid == 0) {
+        int code = 0;
+        try {
+            Guard g;
+            g.add_root(sb / "allowed", Perms::read_write());
+            g.add_root(sb / "modify", Perms::read() | Perms::modify());
+            g.add_root(sb / "create", Perms::create());
+            fsguard::SandboxStatus st = g.apply_kernel_sandbox();
+            if (!st.applied) {
+                std::cout << "  Landlock not applied: " << st.reason << std::endl;
+                _exit(77);
+            }
+            g.write(sb / "allowed/in.txt", "in");
+            // An atomic write in a read+modify root needs a temporary sibling.
+            g.write(sb / "modify/m.txt", "new");
+            // A create-only root must allow writing new files, atomically and in place.
+            g.write(sb / "create/c.txt", "c");
+            fsguard::WriteOptions in_place;
+            in_place.atomic = false;
+            g.write(sb / "create/d.txt", "d", in_place);
+            FILE* out = std::fopen((sb / "outside.txt").c_str(), "w");
+            if (out != nullptr) {
+                std::fclose(out);
+                code = 1;
+            }
+        } catch (const std::exception& e) {
+            std::cout << "  " << e.what() << std::endl;
+            code = 2;
+        }
+        _exit(code);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    REQUIRE(WIFEXITED(status));
+    if (WEXITSTATUS(status) == 77) {
+        SKIP("Landlock is not available on this kernel");
+    }
+    CHECK_EQ(WEXITSTATUS(status), 0);
+    CHECK(support::entry_exists(sb / "allowed/in.txt"));
+    CHECK_EQ(support::read_file(sb / "modify/m.txt"), std::string("new"));
+    CHECK_EQ(support::read_file(sb / "create/c.txt"), std::string("c"));
+    CHECK_EQ(support::read_file(sb / "create/d.txt"), std::string("d"));
+    CHECK(!support::entry_exists(sb / "outside.txt"));
+#else
+    Guard g;
+    fsguard::SandboxStatus st = g.apply_kernel_sandbox();
+    CHECK(!st.applied);
+    CHECK(!st.reason.empty());
+#endif
+}
+
+int main(int argc, char** argv) { return harness::run_all(argc, argv); }

@@ -85,6 +85,18 @@
       ],
       "automerge": false,
       "minimumReleaseAge": "2 days"
+    },
+    {
+      "description": "Patch releases merge on their own once the project's CI is green; minor and major releases wait for review.",
+      "matchDepNames": [
+        "johnnyjack123/fsguard"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
     }
   ]
 }

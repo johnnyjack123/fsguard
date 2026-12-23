@@ -397,6 +397,14 @@ hook can therefore veto operations. In languages where the hook reports failure 
 error value instead of raising (Rust), the operation fails with the code `vetoed` and the hook's
 message.
 
+Every operation of sections 6.1 to 6.5 and 10.6 reports exactly one event per call, with the
+operation's spec name (`read` also for `read_text`, `open` for every mode), the path the call was
+given after resolution (or as given when it is rejected before resolution) and, for `copy` and
+`rename`, the target. `delete_tree`, `copy` and `rename` report one event for the whole call, not one per entry;
+backups and moves into the trash are part of the call and report nothing extra. `code` is
+`allowed` for allowed operations. `explain`, `check`, `safe_join`, `join` and root management
+(`add_root`, `remove_root`, `grant`, revoking) do not call the hook.
+
 ### 9.2 Dry run
 
 With the guard option `dry_run`, every operation is checked and reported to the hook as usual.

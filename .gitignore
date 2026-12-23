@@ -23,8 +23,9 @@ cpp/build*/
 build/
 out/
 
-# Local worktrees used during development
+# Local worktrees and portable toolchains used during development
 .worktrees/
+.tools/
 
 # Editor & OS
 .idea/

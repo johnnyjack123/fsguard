@@ -116,6 +116,120 @@
         { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "error": "outside-roots" } }
       ],
       "after": [{ "content": "docs/picked.txt", "equals": "p" }, { "content": "app/imported.txt", "equals": "p" }]
+    },
+    {
+      "id": "extras/grant-scoped",
+      "description": "A scoped grant is the most specific root for its path until it is revoked.",
+      "setup": [
+        { "file": "docs/picked.txt", "content": "p" },
+        { "file": "docs/other.txt", "content": "o" },
+        { "file": "app/locked.txt", "content": "l" }
+      ],
+      "policy": { "version": 1, "roots": [{ "name": "app", "path": "${S}/app", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "error": "outside-roots" } },
+        { "op": "grant", "path": "${S}/docs/picked.txt", "perms": "read-only", "as": "picked", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "ok": true, "content": "p" } },
+        { "op": "read", "path": "${S}/docs/other.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/docs/picked.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "revoke", "grant": "picked", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "error": "outside-roots" } },
+        { "op": "grant", "path": "${S}/docs", "perms": ["read", "create"], "as": "docs", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/docs/new.txt", "content": "n", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/docs/other.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "revoke", "grant": "docs", "expect": { "ok": true } },
+        { "op": "grant", "path": "${S}/app/locked.txt", "perms": "read-only", "as": "locked", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/app/locked.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "revoke", "grant": "locked", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/app/locked.txt", "content": "y", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "docs/picked.txt", "equals": "p" },
+        { "content": "docs/other.txt", "equals": "o" },
+        { "content": "docs/new.txt", "equals": "n" },
+        { "content": "app/locked.txt", "equals": "y" }
+      ]
+    },
+    {
+      "id": "extras/audit-hook",
+      "description": "The audit hook sees one event per operation, allowed or denied, before the action.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "root/d/x.txt", "content": "x" },
+        { "file": "outside/s.txt", "content": "s" }
+      ],
+      "policy": { "version": 1, "roots": [{ "name": "data", "path": "${S}/root", "perms": "read-write" }] },
+      "hook": {},
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "b", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/c.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "ok": true, "stats": { "files": 1, "dirs": 1, "bytes": 1 } } },
+        { "op": "explain", "for": "write", "path": "${S}/root/e.txt", "expect": { "allowed": true, "code": "allowed" } },
+        { "op": "safe_join", "base": "${S}/root", "parts": ["e.txt"], "expect": { "ok": true } },
+        {
+          "op": "events",
+          "expect": {
+            "ok": true,
+            "events": [
+              { "op": "read", "allowed": true, "code": "allowed", "root": "data", "dry_run": false, "path_end": "root/a.txt" },
+              { "op": "write", "allowed": true, "code": "allowed", "root": "data", "path_end": "root/b.txt" },
+              { "op": "read", "allowed": false, "code": "outside-roots", "path_end": "outside/s.txt" },
+              { "op": "copy", "allowed": true, "path_end": "root/a.txt", "target_end": "root/c.txt" },
+              { "op": "delete_tree", "allowed": true, "path_end": "root/d" }
+            ]
+          }
+        },
+        { "op": "events", "expect": { "ok": true, "events": [] } }
+      ],
+      "after": [{ "content": "root/b.txt", "equals": "b" }, { "content": "root/c.txt", "equals": "a" }, { "missing": "root/d" }]
+    },
+    {
+      "id": "extras/audit-hook-veto",
+      "description": "A hook that fails vetoes the operation before the file system is touched.",
+      "setup": [{ "file": "root/a.txt", "content": "a" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "hook": { "veto": ["delete_file", "delete_tree"] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "error": "vetoed" } },
+        { "op": "delete_tree", "path": "${S}/root", "options": { "contents_only": true }, "expect": { "error": "vetoed" } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "b", "expect": { "ok": true } },
+        {
+          "op": "events",
+          "expect": {
+            "ok": true,
+            "events": [
+              { "op": "delete_file", "allowed": true, "path_end": "root/a.txt" },
+              { "op": "delete_tree", "allowed": true },
+              { "op": "write", "allowed": true }
+            ]
+          }
+        }
+      ],
+      "after": [{ "content": "root/a.txt", "equals": "b" }]
+    },
+    {
+      "id": "extras/audit-hook-dry-run",
+      "description": "In dry-run mode the hook still sees every operation, marked as dry run.",
+      "setup": [{ "file": "root/a.txt", "content": "a" }],
+      "policy": { "version": 1, "dry_run": true, "roots": [{ "path": "${S}/root", "perms": ["read", "create"] }] },
+      "hook": {},
+      "steps": [
+        { "op": "write", "path": "${S}/root/new.txt", "content": "n", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "error": "permission-missing" } },
+        {
+          "op": "events",
+          "expect": {
+            "ok": true,
+            "events": [
+              { "op": "write", "allowed": true, "code": "allowed", "dry_run": true },
+              { "op": "delete_file", "allowed": false, "code": "permission-missing", "dry_run": true }
+            ]
+          }
+        }
+      ],
+      "after": [{ "missing": "root/new.txt" }, { "exists": "root/a.txt" }]
     }
   ]
 }
