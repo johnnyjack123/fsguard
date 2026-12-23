@@ -147,6 +147,11 @@ Resolution is the same for both: the last component is **never** followed.
    Windows, `realpath(3)` on POSIX), which follows every link and expands 8.3 short names. On macOS
    the result MUST carry the on-disk letter case (see the implementation notes).
 4. The resolved path is `C = canonical(A) + (P minus A) + name`.
+5. **Windows and macOS:** if an entry exists at `C` (checked without following a link), its last
+   component is replaced by the name stored in the directory. Otherwise an 8.3 short name
+   (`SECRET~1` for `secretstuff`) or, on a case-insensitive volume, a different letter case in the
+   last component would slip past deny patterns and root matching. A link in the last component is
+   not followed: its own stored name is used.
 
 Links in the intermediate components of `N` are therefore followed, and the decision is made on the
 place they actually lead to. A link can never lead out of the registered roots, because the
