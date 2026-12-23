@@ -103,6 +103,19 @@ fn audit_events_for_allowed_and_denied_operations() {
     assert_eq!(ev[1].root, None);
     assert_eq!(ev[2].op, Op::Copy);
     assert!(ev[2].target.as_ref().unwrap().ends_with("b.txt"));
+
+    // A copy refused at its source still names the target.
+    let err = g.copy(&outside, root.join("c.txt")).unwrap_err();
+    assert!(err.target().unwrap().ends_with("c.txt"));
+    // Checks, explanations, joins and root management are not operations.
+    g.check(Op::Read, root.join("a.txt"), None).unwrap();
+    g.explain(Op::Write, root.join("x.txt"), None);
+    g.join("root", ["x.txt"]).unwrap();
+    drop(g.grant(&outside, Perms::READ).unwrap());
+    let ev = events.lock().unwrap().clone();
+    assert_eq!(ev.len(), 4, "{ev:#?}");
+    assert_eq!(ev[3].code, Code::OutsideRoots);
+    assert!(ev[3].target.as_ref().unwrap().ends_with("c.txt"));
 }
 
 #[test]

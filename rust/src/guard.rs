@@ -1051,20 +1051,16 @@ impl Guard {
         sctx: Ctx,
         dctx: impl FnOnce(&Checked) -> Result<Ctx, Error>,
     ) -> Result<(Checked, Checked), Error> {
-        let res = self
-            .check_one(pol, op, Role::Source, src, &sctx)
-            .and_then(|a| {
-                let ctx = dctx(&a)?;
-                match self.check_one(pol, op, Role::Dest, dst, &ctx) {
+        let res = match self.check_one(pol, op, Role::Source, src, &sctx) {
+            Err(e) => Err(e.with_target(Some(dst))),
+            Ok(a) => match dctx(&a) {
+                Err(e) => Err(e),
+                Ok(ctx) => match self.check_one(pol, op, Role::Dest, dst, &ctx) {
                     Ok(b) => Ok((a, b)),
-                    Err(e) => {
-                        let t = e.path().to_path_buf();
-                        Err(Error::new(e.code(), op, &a.t.path)
-                            .with_target(Some(&t))
-                            .with_detail(e.detail().unwrap_or("").to_string()))
-                    }
-                }
-            });
+                    Err(e) => Err(e.into_target_of(&a.t.path)),
+                },
+            },
+        };
         match &res {
             Ok((a, b)) => self.audit(
                 pol,
@@ -1204,17 +1200,22 @@ impl Guard {
             to_trash: false,
             add_bytes: Some(0),
         };
-        match target {
-            None => self.decide(&pol, op, path.as_ref(), ctx).map(|c| c.t.path),
-            Some(t) => self
-                .decide_pair(&pol, op, path.as_ref(), t, ctx, |_| {
-                    Ok(Ctx {
-                        overwrite: false,
-                        ..ctx
-                    })
-                })
-                .map(|(a, _)| a.t.path),
+        // Like explain, check is not an operation and does not call the audit hook.
+        let role = if target.is_some() {
+            Role::Source
+        } else {
+            Role::Only
+        };
+        let a = self.check_one(&pol, op, role, path.as_ref(), &ctx)?;
+        if let Some(t) = target {
+            let dctx = Ctx {
+                overwrite: false,
+                ..ctx
+            };
+            self.check_one(&pol, op, Role::Dest, t, &dctx)
+                .map_err(|e| e.into_target_of(&a.t.path))?;
         }
+        Ok(a.t.path)
     }
 
     // ---------------------------------------------------------------- reading
