@@ -228,6 +228,31 @@ def test_events_for_allowed_and_denied(sandbox: str, root: str) -> None:
     assert events[0].path == target and events[0].root == "r" and not events[0].dry_run
 
 
+def test_events_one_per_call_and_none_from_queries(sandbox: str, root: str) -> None:
+    events: list[Event] = []
+    guard = Guard(on_event=events.append)
+    guard.add_root(root, READ_WRITE, name="r", backup=True)
+    path = _file(os.path.join(root, "a.txt"), "a")
+    picked = _file(os.path.join(sandbox, "picked.txt"), "p")
+    guard.trash_dir = os.path.join(root, ".trash")
+    guard.explain("read", path)
+    guard.check("read", path)
+    guard.join("r", "x")
+    fsguard.safe_join(root, "x")
+    with guard.grant(picked):
+        pass
+    guard.enable_temp()
+    assert events == []
+    guard.read_text(path)
+    guard.write(path, "b")  # the backup copy is part of the call
+    guard.delete_file(path)  # so is the move into the trash
+    guard.temp_file()
+    guard.temp_dir()
+    assert [e.op for e in events] == ["read", "write", "delete_file", "temp_file", "temp_dir"]
+    assert all(e.allowed and e.code == "allowed" for e in events)
+    guard.close()
+
+
 def test_hook_veto_aborts_before_touching(root: str) -> None:
     class Veto(Exception):
         pass

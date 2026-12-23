@@ -20,7 +20,7 @@ from _support import (
 )
 
 import fsguard
-from fsguard import FsGuardError, Guard
+from fsguard import Event, FsGuardError, Grant, Guard
 
 VECTOR_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "conformance", "vectors"
@@ -81,7 +81,49 @@ def _norm_sep(path: str) -> str:
     return path.replace("\\", "/") if IS_WINDOWS else path
 
 
-def _run_step(guard: Guard, step: dict[str, Any], sandbox: str) -> tuple[Guard, Any]:
+class Vetoed(Exception):
+    """Raised by the recording hook for vetoed operations; reported as the code ``vetoed``."""
+
+
+class Recorder:
+    def __init__(self, spec: dict[str, Any]) -> None:
+        self.veto = set(spec.get("veto", []))
+        self.events: list[Event] = []
+
+    def __call__(self, event: Event) -> None:
+        self.events.append(event)
+        if event.op in self.veto:
+            raise Vetoed(event.op)
+
+
+def _ends_with(value: str | None, end: str) -> bool:
+    if value is None:
+        return False
+    got, want = _norm_sep(value), "/" + end
+    if IS_WINDOWS:
+        got, want = got.lower(), want.lower()
+    return got.endswith(want)
+
+
+def _check_events(recorder: Recorder | None, expected: list[dict[str, Any]], where: str) -> None:
+    assert recorder is not None, f"{where}: vector has no hook"
+    got = recorder.events
+    recorder.events = []
+    summary = [(e.op, e.allowed, e.code, e.path) for e in got]
+    assert len(got) == len(expected), f"{where}: events {summary}, expected {expected}"
+    for event, want in zip(got, expected, strict=True):
+        for key, value in want.items():
+            if key == "path_end":
+                assert _ends_with(event.path, value), f"{where}: {event} path_end {value}"
+            elif key == "target_end":
+                assert _ends_with(event.target, value), f"{where}: {event} target_end {value}"
+            else:
+                assert getattr(event, key) == value, f"{where}: {event} {key} != {value!r}"
+
+
+def _run_step(
+    guard: Guard, step: dict[str, Any], sandbox: str, grants: dict[str, Grant]
+) -> tuple[Guard, Any]:
     op = step["op"]
     opts = dict(step.get("options", {}))
     path: str = step.get("path", "")
@@ -147,6 +189,12 @@ def _run_step(guard: Guard, step: dict[str, Any], sandbox: str) -> tuple[Guard, 
     if op == "remove_root":
         guard.remove_root(step["name"])
         return guard, {}
+    if op == "grant":
+        grants[step["as"]] = guard.grant(path, step.get("perms", "read-only"))
+        return guard, {}
+    if op == "revoke":
+        grants.pop(step["grant"]).revoke()
+        return guard, {}
     if op == "load_policy":
         new = Guard.from_policy(step["policy"], {"S": sandbox})
         guard.close()
@@ -185,10 +233,14 @@ def test_vector(vector: dict[str, Any]) -> None:
         pytest.skip(f"missing capability: {', '.join(missing)}")
     sandbox = make_sandbox()
     guard: Guard | None = None
+    grants: dict[str, Grant] = {}
+    recorder = Recorder(vector["hook"]) if "hook" in vector else None
     try:
         _setup(sandbox, vector.get("setup", []))
         policy = vector.get("policy")
         guard = Guard.from_policy(policy, {"S": sandbox}) if policy is not None else Guard()
+        if recorder is not None:
+            guard.on_event(recorder)
         for index, raw in enumerate(vector["steps"]):
             step = dict(raw)
             policy_doc = step.pop("policy", None)
@@ -197,8 +249,17 @@ def test_vector(vector: dict[str, Any]) -> None:
                 step["policy"] = policy_doc
             expect = step["expect"]
             where = f"step {index} ({raw['op']} {raw.get('path', '')})"
+            if step["op"] == "events":
+                _check_events(recorder, expect["events"], where)
+                continue
             try:
-                guard, result = _run_step(guard, step, sandbox)
+                previous = guard
+                guard, result = _run_step(guard, step, sandbox, grants)
+                if guard is not previous and recorder is not None:
+                    guard.on_event(recorder)
+            except Vetoed:
+                assert expect.get("error") == "vetoed", f"{where}: unexpected veto"
+                continue
             except FsGuardError as exc:
                 if "error" not in expect:
                     raise AssertionError(f"{where}: unexpected error {exc.code}: {exc}") from exc
@@ -214,6 +275,8 @@ def test_vector(vector: dict[str, Any]) -> None:
                 assert got == want, f"{where}: {key} = {got!r}, expected {want!r}"
         _check_after(sandbox, vector.get("after", []))
     finally:
+        for grant in grants.values():
+            grant.revoke()
         if guard is not None:
             guard.close()
         remove_tree(sandbox)

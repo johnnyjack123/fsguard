@@ -40,7 +40,9 @@ FS_CODES = frozenset(
         "io-error",
     }
 )
-OTHER_CODES = frozenset({"race-detected", "invalid-policy", "unsupported"})
+# "vetoed" exists for languages whose hook returns an error value; in Python the hook's own
+# exception propagates unchanged.
+OTHER_CODES = frozenset({"race-detected", "invalid-policy", "unsupported", "vetoed"})
 ALL_CODES = POLICY_CODES | PATH_CODES | LIMIT_CODES | FS_CODES | OTHER_CODES
 
 REASONS: dict[str, str] = {
@@ -73,6 +75,7 @@ REASONS: dict[str, str] = {
     "race-detected": "the file system changed between check and use",
     "invalid-policy": "invalid policy",
     "unsupported": "not supported on this platform",
+    "vetoed": "vetoed by the audit hook",
 }
 
 _ERRNO: dict[str, int] = {
