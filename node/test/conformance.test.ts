@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FsGuardError, Guard, safeJoin, type DeleteStats } from '../src/index.js';
+import { FsGuardError, Guard, safeJoin, type DeleteStats, type Grant, type GuardEvent } from '../src/index.js';
 import { findRepoRoot, removeTree } from './helpers.js';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -21,6 +21,7 @@ interface Vector {
   policy?: JsonObject;
   steps: JsonObject[];
   after?: JsonObject[];
+  hook?: { veto?: string[] };
 }
 
 const IS_WINDOWS = process.platform === 'win32';
@@ -221,9 +222,20 @@ const asyncApi: Api = {
   },
 };
 
+/** Thrown by the recording hook for vetoed operations; reported as the code `vetoed`. */
+class VetoError extends Error {
+  constructor(op: string) {
+    super(`conformance hook vetoed ${op}`);
+    this.name = 'VetoError';
+  }
+}
+
 interface Context {
   guard: Guard;
   sandbox: string;
+  grants: Map<string, Grant>;
+  events: GuardEvent[];
+  hook: { veto?: string[] } | undefined;
 }
 
 async function performStep(api: Api, ctx: Context, step: JsonObject): Promise<StepValue> {
@@ -286,6 +298,17 @@ async function performStep(api: Api, ctx: Context, step: JsonObject): Promise<St
       const next = Guard.fromPolicy(step.policy, { S: ctx.sandbox });
       ctx.guard.close();
       ctx.guard = next;
+      installHook(ctx);
+      return {};
+    }
+    case 'grant':
+      ctx.grants.set(step.as as string, g.grant(p, (step.perms ?? 'read-only') as 'read-only'));
+      return {};
+    case 'revoke': {
+      const grant = ctx.grants.get(step.grant as string);
+      assert.ok(grant !== undefined, `unknown grant ${String(step.grant)}`);
+      grant.revoke();
+      ctx.grants.delete(step.grant as string);
       return {};
     }
     default:
@@ -295,6 +318,58 @@ async function performStep(api: Api, ctx: Context, step: JsonObject): Promise<St
 
 function slashes(value: string): string {
   return IS_WINDOWS ? value.replace(/\\/g, '/') : value;
+}
+
+function installHook(ctx: Context): void {
+  const veto = ctx.hook?.veto ?? [];
+  if (ctx.hook === undefined) {
+    return;
+  }
+  ctx.guard.onEvent((event) => {
+    ctx.events.push(event);
+    if (veto.includes(event.op)) {
+      throw new VetoError(event.op);
+    }
+  });
+}
+
+function endsWithPath(actual: string | undefined, suffix: string): boolean {
+  if (actual === undefined) {
+    return false;
+  }
+  const norm = (value: string) => (IS_WINDOWS ? value.replace(/\\/g, '/').toLowerCase() : value);
+  return norm(actual).endsWith(`/${norm(suffix)}`);
+}
+
+function checkEvents(ctx: Context, expected: JsonObject[], label: string): void {
+  const recorded = ctx.events.splice(0);
+  const describe = () => JSON.stringify(recorded.map((e) => [e.op, e.code, e.path, e.target]));
+  assert.equal(recorded.length, expected.length, `${label}: event count, got ${describe()}`);
+  for (const [i, want] of expected.entries()) {
+    const got = recorded[i] as GuardEvent;
+    const at = `${label}: event ${i} ${describe()}`;
+    const fields: [string, unknown][] = [
+      ['op', got.op],
+      ['allowed', got.allowed],
+      ['code', got.code],
+      ['root', got.root],
+      ['dry_run', got.dryRun],
+    ];
+    for (const [key, actual] of fields) {
+      if (want[key] !== undefined) {
+        assert.equal(actual, want[key], `${at}: ${key}`);
+      }
+    }
+    for (const [key, actual] of [
+      ['path_end', got.path],
+      ['target_end', got.target],
+    ] as const) {
+      const suffix = want[key];
+      if (typeof suffix === 'string') {
+        assert.ok(endsWithPath(actual, suffix), `${at}: ${key} ${suffix}`);
+      }
+    }
+  }
 }
 
 async function runStep(api: Api, ctx: Context, rawStep: JsonObject, index: number): Promise<void> {
@@ -309,6 +384,10 @@ async function runStep(api: Api, ctx: Context, rawStep: JsonObject, index: numbe
     assert.equal(decision.allowed, expect.allowed, `${label}: allowed`);
     return;
   }
+  if (step.op === 'events') {
+    checkEvents(ctx, expect.events as JsonObject[], label);
+    return;
+  }
   let value: StepValue | undefined;
   let error: unknown;
   try {
@@ -317,6 +396,10 @@ async function runStep(api: Api, ctx: Context, rawStep: JsonObject, index: numbe
     error = caught;
   }
   if (typeof expect.error === 'string') {
+    if (error instanceof VetoError) {
+      assert.equal('vetoed', expect.error, `${label}: ${error.message}`);
+      return;
+    }
     assert.ok(error instanceof FsGuardError, `${label}: expected error ${expect.error}, got ${error === undefined ? 'success' : String(error)}`);
     assert.equal(error.code, expect.error, `${label}: ${error.message}`);
     return;
@@ -350,7 +433,7 @@ async function runStep(api: Api, ctx: Context, rawStep: JsonObject, index: numbe
 
 async function runVector(vector: Vector, api: Api): Promise<void> {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'fsguard-conf-'));
-  const ctx: Context = { guard: new Guard(), sandbox };
+  const ctx: Context = { guard: new Guard(), sandbox, grants: new Map(), events: [], hook: vector.hook };
   try {
     for (const entry of vector.setup ?? []) {
       applySetup(sandbox, entry);
@@ -358,6 +441,7 @@ async function runVector(vector: Vector, api: Api): Promise<void> {
     if (vector.policy !== undefined) {
       ctx.guard = Guard.fromPolicy(vector.policy, { S: sandbox });
     }
+    installHook(ctx);
     for (const [index, step] of vector.steps.entries()) {
       await runStep(api, ctx, step, index);
     }
