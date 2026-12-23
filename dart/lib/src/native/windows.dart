@@ -59,6 +59,10 @@ const int _ntFileDispositionInformation = 13;
 const int _ntFileDispositionInformationEx = 64;
 const int _ntFileRenameInformationEx = 65;
 
+const int _dispositionDelete = 0x1;
+const int _dispositionPosix = 0x2;
+const int _dispositionIgnoreReadonly = 0x10;
+
 const int _statusNoMoreFiles = 0x80000006;
 const int _statusNoSuchFile = 0xC000000F;
 const Set<int> _notFoundErrors = {2, 3, 161, 267};
@@ -318,9 +322,18 @@ int _openPath(String path, int access, {required bool follow}) {
 void _deleteHandle(int h, String? path) => scoped((s) {
       final iosb = s.alloc<Uint8>(16);
       final flags = s.alloc<Uint8>(4);
-      _at<Uint32>(flags, 0).value = 0x1 | 0x2; // DELETE | POSIX_SEMANTICS
-      var status = _ntSetInformationFile(
-          h, iosb, flags, 4, _ntFileDispositionInformationEx);
+      // Read-only files are deleted like any other (spec 6.4); file systems that reject the
+      // IGNORE_READONLY_ATTRIBUTE flag get the call without it.
+      var status = 0;
+      for (final value in const [
+        _dispositionDelete | _dispositionPosix | _dispositionIgnoreReadonly,
+        _dispositionDelete | _dispositionPosix,
+      ]) {
+        _at<Uint32>(flags, 0).value = value;
+        status = _ntSetInformationFile(
+            h, iosb, flags, 4, _ntFileDispositionInformationEx);
+        if (!_infoClassFallback.contains(status & 0xFFFFFFFF)) break;
+      }
       if (_infoClassFallback.contains(status & 0xFFFFFFFF)) {
         _at<Uint8>(flags, 0).value = 1; // DeleteFile = TRUE
         status = _ntSetInformationFile(
