@@ -364,7 +364,9 @@ without review, so the recommended setup is:
 1. **Pin an exact release tag** in every project (snippets below). Git tags can be moved; for
    the strictest setup pin the commit SHA and keep the tag in a comment.
 2. **Let Renovate open a pull request for each new release.** The PR runs the project's own tests,
-   including the tests that prove the program cannot act outside its roots, and you merge it.
+   including the tests that prove the program cannot act outside its roots. Patch releases merge
+   on their own when that CI is green (enable *Allow auto-merge* and require the CI check on the
+   default branch); minor and major releases wait for your review.
    [`docs/consumer/renovate.json`](docs/consumer/renovate.json) updates the pins in `Cargo.toml`,
    `package.json`, requirements files, `pyproject.toml`, CMake files and workflows. Dependabot's
    support for git-tag pins differs per ecosystem and does not cover CMake, so it is only used for
