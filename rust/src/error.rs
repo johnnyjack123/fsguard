@@ -369,6 +369,12 @@ impl Error {
             .with_source(err)
     }
 
+    /// Turns an error about the destination of `copy` or `rename` into one about the call.
+    pub(crate) fn into_target_of(mut self, src: &Path) -> Self {
+        self.target = Some(std::mem::replace(&mut self.path, src.to_path_buf()));
+        self
+    }
+
     pub(crate) fn policy(op: Op, path: impl Into<PathBuf>, detail: impl Into<String>) -> Self {
         Error::new(Code::InvalidPolicy, op, path).with_detail(detail)
     }
