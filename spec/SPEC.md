@@ -348,7 +348,7 @@ Languages MAY add subclasses or categories. Codes:
 | invalid path | `invalid-path`, `ambiguous-path`, `device-namespace`, `alternate-data-stream`, `trailing-dot-or-space`, `device-name`, `absolute-path`, `parent-reference` |
 | limits | `quota-exceeded`, `delete-limit-exceeded`, `marker-missing` |
 | file system | `not-found`, `already-exists`, `is-a-directory`, `not-a-directory`, `directory-not-empty`, `cross-device`, `io-error` |
-| other | `race-detected`, `invalid-policy`, `unsupported` |
+| other | `race-detected`, `invalid-policy`, `unsupported`, `vetoed` |
 
 `race-detected` means the verified handle (section 8) did not match the checked path: something
 changed the file system between check and use. `op` is one of: `read`, `write`, `append`,
