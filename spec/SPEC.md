@@ -497,7 +497,8 @@ a coarse version of the policy for the rest of the process's life. It is irrever
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
   from ABI 2) and, with `restrict_reads`, `READ_FILE` and `READ_DIR`. Each root grants:
   `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`; `modify` → `WRITE_FILE`,
-  `TRUNCATE`, and `REMOVE_FILE` because an atomic replace is a removal for Landlock; `delete` →
+  `TRUNCATE`, and `MAKE_REG` plus `REMOVE_FILE` because an atomic replace creates a temporary file
+  and renames it over the target, which Landlock sees as a creation and a removal; `delete` →
   `REMOVE_FILE`, `REMOVE_DIR`; `rename` → `REFER`, `REMOVE_FILE`, `REMOVE_DIR`. `/dev/null` keeps
   `WRITE_FILE`. Then `PR_SET_NO_NEW_PRIVS` and `landlock_restrict_self`. Landlock restricts the
   calling thread and threads and processes it creates afterwards, so call it early, before
