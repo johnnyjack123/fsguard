@@ -264,6 +264,13 @@ TEST(dry_run_changes_nothing) {
     CHECK(events[6].dry_run);
     CHECK_EQ(events[7].op, std::string("read"));
     CHECK(!events[7].dry_run);
+    // Errors that only performing would reveal are not reported (spec 9.2).
+    g.delete_file(sb / "missing.txt");
+    g.create_dir(sb / "tree");
+    g.delete_dir(sb / "tree");
+    CHECK_EQ(g.delete_tree(sb / "missing").files, std::uint64_t{0});
+    { fsguard::File f = g.open(sb / "keep.txt", "x"); }
+    CHECK_CODE(g.read(sb / "missing.txt"), "not-found");
     // Temp entries are real even in a dry run.
     fs::path t = g.temp_file("x");
     CHECK(support::entry_exists(t));

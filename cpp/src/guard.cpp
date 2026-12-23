@@ -1425,6 +1425,9 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const void* dat
     c.add_bytes = size;
     Target t = g.gate(s, path, c);
     g.run(Op::write, t, nullptr, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (t.info.exists) {
             if (!opts.overwrite) {
                 GuardImpl::raise(Code::already_exists, Op::write, t);
@@ -1438,9 +1441,6 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const void* dat
         }
         if (!t.parent_exists && !opts.create_parents) {
             GuardImpl::raise(Code::not_found, Op::write, t, nullptr, "the parent directory does not exist");
-        }
-        if (s.dry_run) {
-            return;
         }
         const detail::Root& r = *t.root;
         Loc loc = detail::loc_of(t);
@@ -1484,6 +1484,9 @@ void append_impl(GuardImpl& g, const std::filesystem::path& path, const void* da
     c.add_bytes = size;
     Target t = g.gate(s, path, c);
     g.run(Op::append, t, nullptr, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (!t.info.exists && !opts.create) {
             GuardImpl::raise(Code::not_found, Op::append, t);
         }
@@ -1492,9 +1495,6 @@ void append_impl(GuardImpl& g, const std::filesystem::path& path, const void* da
         }
         if (!t.parent_exists) {
             GuardImpl::raise(Code::not_found, Op::append, t, nullptr, "the parent directory does not exist");
-        }
-        if (s.dry_run) {
-            return;
         }
         plat::OpenReq req;
         req.write = true;
@@ -1533,6 +1533,9 @@ void Guard::create_dir(const std::filesystem::path& path, const DirOptions& opti
     c.op = Op::create_dir;
     Target t = g.gate(s, path, c);
     g.run(Op::create_dir, t, nullptr, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (t.info.exists) {
             if (t.info.kind == Kind::dir && options.exist_ok) {
                 return;
@@ -1541,9 +1544,6 @@ void Guard::create_dir(const std::filesystem::path& path, const DirOptions& opti
         }
         if (!t.parent_exists && !options.parents) {
             GuardImpl::raise(Code::not_found, Op::create_dir, t, nullptr, "the parent directory does not exist");
-        }
-        if (s.dry_run) {
-            return;
         }
         Loc loc = detail::loc_of(t);
         if (!t.parent_exists) {
@@ -1593,6 +1593,9 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
         GuardImpl::deny(o, Op::copy, a, &b);
     }
     g.run(Op::copy, a, &b, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (!a.info.exists) {
             GuardImpl::raise(Code::not_found, Op::copy, a, &b);
         }
@@ -1612,9 +1615,6 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
         }
         if (!b.parent_exists) {
             GuardImpl::raise(Code::not_found, Op::copy, a, &b, "the destination directory does not exist");
-        }
-        if (s.dry_run) {
-            return;
         }
         plat::OpenReq rq;
         rq.read = true;
@@ -1676,6 +1676,9 @@ void Guard::rename(const std::filesystem::path& source, const std::filesystem::p
         GuardImpl::deny(o, Op::rename, a, &b);
     }
     g.run(Op::rename, a, &b, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (!a.info.exists) {
             GuardImpl::raise(Code::not_found, Op::rename, a, &b);
         }
@@ -1692,9 +1695,6 @@ void Guard::rename(const std::filesystem::path& source, const std::filesystem::p
         }
         if (!b.parent_exists) {
             GuardImpl::raise(Code::not_found, Op::rename, a, &b, "the destination directory does not exist");
-        }
-        if (s.dry_run) {
-            return;
         }
         plat::rename_entry(detail::loc_of(a), detail::loc_of(b), b.info.exists);
         if (a.root == b.root) {
@@ -1722,14 +1722,14 @@ void Guard::delete_file(const std::filesystem::path& path, const DeleteOptions& 
     c.op = Op::delete_file;
     Target t = g.gate(s, path, c);
     g.run(Op::delete_file, t, nullptr, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (!t.info.exists) {
             GuardImpl::raise(Code::not_found, Op::delete_file, t);
         }
         if (t.info.kind == Kind::dir) {
             GuardImpl::raise(Code::is_a_directory, Op::delete_file, t);
-        }
-        if (s.dry_run) {
-            return;
         }
         Loc loc = detail::loc_of(t);
         if (s.trash && !options.permanent) {
@@ -1750,6 +1750,9 @@ void Guard::delete_dir(const std::filesystem::path& path, const DeleteOptions& o
     c.permanent = options.permanent;
     Target t = g.gate(s, path, c);
     g.run(Op::delete_dir, t, nullptr, [&] {
+        if (s.dry_run) {
+            return; // spec 9.2: success as soon as the decision allows it
+        }
         if (!t.info.exists) {
             GuardImpl::raise(Code::not_found, Op::delete_dir, t);
         }
@@ -1765,9 +1768,6 @@ void Guard::delete_dir(const std::filesystem::path& path, const DeleteOptions& o
             } else {
                 GuardImpl::raise(Code::directory_not_empty, Op::delete_dir, t);
             }
-        }
-        if (s.dry_run) {
-            return;
         }
         if (s.trash && !options.permanent) {
             g.move_to_trash(s, Op::delete_dir, t, loc, t.path.comps.back());
@@ -1790,7 +1790,8 @@ DeleteStats Guard::delete_tree(const std::filesystem::path& path, const TreeOpti
     Target t = g.gate(s, path, c);
     return g.run(Op::delete_tree, t, nullptr, [&]() -> DeleteStats {
         if (!t.info.exists) {
-            if (options.missing_ok) {
+            // A dry run reports only the decision, not what deleting would reveal.
+            if (options.missing_ok || s.dry_run) {
                 return {};
             }
             GuardImpl::raise(Code::not_found, Op::delete_tree, t);
@@ -1863,6 +1864,9 @@ File Guard::open(const std::filesystem::path& path, OpenMode mode) const {
     c.mode = mode;
     Target t = g.gate(s, path, c);
     return g.run(Op::open, t, nullptr, [&]() -> File {
+        if (s.dry_run && mode != OpenMode::read) {
+            return File(plat::open_null_device(), t.path.fs());
+        }
         bool must_exist = mode == OpenMode::read || mode == OpenMode::read_write;
         if (!t.info.exists && must_exist) {
             GuardImpl::raise(Code::not_found, Op::open, t);
@@ -1875,9 +1879,6 @@ File Guard::open(const std::filesystem::path& path, OpenMode mode) const {
         }
         if (!t.parent_exists) {
             GuardImpl::raise(Code::not_found, Op::open, t, nullptr, "the parent directory does not exist");
-        }
-        if (s.dry_run && mode != OpenMode::read) {
-            return File(plat::open_null_device(), t.path.fs());
         }
         plat::OpenReq req;
         switch (mode) {
