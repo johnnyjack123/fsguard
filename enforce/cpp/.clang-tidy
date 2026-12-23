@@ -1,0 +1,13 @@
+# fsguard enforcement for C++ (optional; needs clang-tidy >= 19 for CustomFunctions). The tested
+# enforcement for C++ is tools/bypass_scan.py; this config adds compiler-accurate matching on top.
+# Copy to your source root, or merge the check and its options into your .clang-tidy.
+# A justified exception: `// NOLINT(bugprone-unsafe-functions) fsguard: allow(<reason>)`.
+Checks: '-*,bugprone-unsafe-functions'
+WarningsAsErrors: 'bugprone-unsafe-functions'
+CheckOptions:
+  bugprone-unsafe-functions.ReportDefaultFunctions: false
+  bugprone-unsafe-functions.CustomFunctions: >-
+    ::std::.*filesystem::(remove|remove_all|rename|create_directory|create_directories|copy|copy_file|create_symlink|create_directory_symlink|create_hard_link|resize_file|permissions)$,fsguard::Guard,bypasses fsguard;
+    ^::std::(fopen|freopen|remove|rename)$,fsguard::Guard,bypasses fsguard;
+    ^::(fopen|_wfopen|freopen|remove|rename|unlink|unlinkat|rmdir|mkdir|mkdirat|creat|open|openat|truncate|link|symlink)$,fsguard::Guard,bypasses fsguard;
+    ^::(DeleteFile[AW]|RemoveDirectory[AW]|MoveFile[AW]|MoveFileEx[AW]|CopyFile[AW]|CopyFileEx[AW]|CreateDirectory[AW]|CreateFile[AW]|CreateFile2|ReplaceFile[AW]|SHFileOperation[AW])$,fsguard::Guard,bypasses fsguard

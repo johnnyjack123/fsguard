@@ -168,6 +168,19 @@
         { "op": "delete_file", "path": "${S}/in/a.txt", "expect": { "error": "permission-missing" } }
       ],
       "after": [{ "exists": "in/a.txt" }]
+    },
+    {
+      "id": "delete/trash-inside-tree",
+      "description": "A tree that contains the trash directory cannot be moved into the trash; a permanent delete can remove it.",
+      "setup": [{ "file": "root/data/a.txt", "content": "a" }],
+      "policy": { "version": 1, "trash_dir": "${S}/root/data/.trash", "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/data/a.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/data", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/root/data/.trash", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/root/data", "options": { "permanent": true }, "expect": { "ok": true, "stats": { "files": 1, "dirs": 2, "bytes": 1 } } }
+      ],
+      "after": [{ "missing": "root/data" }, { "exists": "root" }]
     }
   ]
 }
