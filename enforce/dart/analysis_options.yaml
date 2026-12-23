@@ -1,0 +1,33 @@
+# fsguard enforcement for Dart and Flutter: strict analysis plus the recommended lints. Copy this
+# file next to pubspec.yaml and add `lints` as a dev dependency; a Flutter app includes
+# package:flutter_lints/flutter.yaml instead.
+#
+# The analyzer has no rule that bans dart:io calls, so also run fsguard's bypass scanner in CI:
+#   python tools/bypass_scan.py --lang dart lib bin
+# It flags File, Directory and Link, their I/O methods, and Process.run of rm, del, mv and the
+# like. A justified exception carries `// fsguard: allow(<reason>)` on the same line.
+include: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    # No implicit dynamic: a path that arrives as dynamic hides where it came from.
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    # A dropped future can hide a failed delete or write.
+    unawaited_futures: error
+    discarded_futures: error
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_catches_without_on_clauses
+    - avoid_dynamic_calls
+    - cancel_subscriptions
+    - close_sinks
+    - discarded_futures
+    - only_throw_errors
+    - prefer_final_locals
+    - unawaited_futures
+    - use_rethrow_when_possible

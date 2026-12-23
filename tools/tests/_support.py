@@ -17,6 +17,7 @@ FIXTURES = {
     "node": os.path.join(ENFORCE, "fixtures", "node", "bypass.mjs"),
     "cpp": os.path.join(ENFORCE, "fixtures", "cpp", "bypass.cpp"),
     "csharp": os.path.join(ENFORCE, "fixtures", "csharp", "Bypass.cs"),
+    "dart": os.path.join(ENFORCE, "fixtures", "dart", "bypass.dart"),
 }
 
 if TOOLS not in sys.path:

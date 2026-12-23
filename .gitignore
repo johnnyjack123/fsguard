@@ -18,6 +18,11 @@ venv/
 .coverage
 python/build/
 
+# Dart (a library package does not commit its lock file)
+.dart_tool/
+dart/pubspec.lock
+dart/build/
+
 # C++ / CMake
 cpp/build*/
 build/
