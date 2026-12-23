@@ -33,3 +33,31 @@ jobs:
           title="fsguard $TAG"
           if grep -qiE '^#{1,6} *security' notes.md; then title="$title [security]"; fi
           gh release create "$TAG" --title "$title" --notes-file notes.md --verify-tag
+
+  # The .NET package is not published to a registry: consumers download it from the release.
+  nuget:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - name: pack Fsguard.<version>.nupkg and attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"
+        run: |
+          version="${TAG#v}"
+          project=csharp/src/Fsguard/Fsguard.csproj
+          declared="$(dotnet msbuild "$project" -getProperty:Version)"
+          if [ "$declared" != "$version" ]; then
+            echo "::error::$project declares Version $declared, the tag is $TAG"
+            exit 1
+          fi
+          dotnet pack "$project" -c Release -o "$RUNNER_TEMP/nupkg" -p:ContinuousIntegrationBuild=true
+          gh release upload "$TAG" "$RUNNER_TEMP/nupkg/Fsguard.$version.nupkg" "$RUNNER_TEMP/nupkg/Fsguard.$version.snupkg" --clobber
