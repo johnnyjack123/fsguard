@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # While fsguard is private, store a fine-grained token with read access to it as
-      # FSGUARD_TOKEN; once it is public the default token is enough.
+      # The default token is enough for the public fsguard repository; for a private fork store a
+      # fine-grained token with read access to it as FSGUARD_TOKEN.
       - name: check for newer fsguard releases
         env:
           FSGUARD_TOKEN: ${{ secrets.FSGUARD_TOKEN || github.token }}

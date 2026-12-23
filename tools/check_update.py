@@ -15,8 +15,9 @@ project files (*.csproj, Directory.Packages.props), asks the GitHub API for the 
   `Security` heading (the Keep a Changelog section) or its title contains `[security]`,
 - fails on any newer release with `--fail-on-any`.
 
-A private repository needs a token: GITHUB_TOKEN, GH_TOKEN or FSGUARD_TOKEN. Network problems
-only warn (exit 0), so offline builds keep working; `--strict` turns them into failures (exit 3).
+A token (FSGUARD_TOKEN, GH_TOKEN or GITHUB_TOKEN) raises the API rate limit and is required for a
+private fork. Network problems only warn (exit 0), so offline builds keep working; `--strict` turns
+them into failures (exit 3).
 Inside GitHub Actions the messages become annotations.
 """
 

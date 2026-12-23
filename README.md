@@ -468,11 +468,10 @@ without review, so the recommended setup is:
 | pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: v0.1.0}}` | Renovate PR, then `dart pub upgrade fsguard` |
 | NuGet | `<PackageReference Include="Fsguard" Version="0.1.0" />` + the release's `.nupkg` in a local source | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
 
-**While this repository is private**, other repositories need a token with read access to it:
-installs via git use your git credentials locally, CI needs a fine-grained token (stored as
-`FSGUARD_TOKEN`), Renovate's app must be installed on both repositories, and the composite action
-can only be used after enabling *Settings → Actions → Access* for your repositories. Making the
-repository public removes all of that and also makes the macOS and Windows-on-Arm CI jobs free.
+The repository is public, so installs, the update check (with the workflow's default token) and
+Renovate need no extra credentials. A **private fork** needs a fine-grained token with read access
+in CI (stored as `FSGUARD_TOKEN`; `check_update.py` also reads `GH_TOKEN` and `GITHUB_TOKEN`), and
+its macOS and Windows-on-Arm CI jobs only run on demand (`macos` input).
 
 **Versioning**: semantic versioning with tags `vX.Y.Z`. Before 1.0, a minor release may change the
 API; patch releases never do. Every release has notes generated from [CHANGELOG.md](CHANGELOG.md).
