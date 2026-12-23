@@ -135,6 +135,73 @@ test('the audit hook sees allowed and denied operations and can veto', () => {
   }
 });
 
+test('every operation reports exactly one event per call (spec 9.1)', async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    fs.mkdirSync(path.join(dir, 'tree', 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'tree', 'sub', 'x.txt'), 'x');
+    const guard = new Guard();
+    guard.addRoot(dir, 'read-write', { name: 'box', backup: true });
+    guard.setTrashDir(path.join(dir, '.trash'));
+    const ops: string[] = [];
+    guard.onEvent((event) => {
+      ops.push(event.op);
+    });
+    const f = path.join(dir, 'f.txt');
+    const expectOne = async (op: string, action: () => unknown) => {
+      ops.length = 0;
+      await action();
+      assert.deepEqual(ops, [op], `${op}: one event`);
+    };
+    for (const async of [false, true]) {
+      await expectOne('write', () => (async ? guard.write(f, 'a') : guard.writeSync(f, 'a')));
+      // Backups, created parents and trash moves are part of the call.
+      await expectOne('write', () => (async ? guard.write(f, 'b') : guard.writeSync(f, 'b')));
+      const deep = path.join(dir, async ? 'p2' : 'p1', 'q', 'n.txt');
+      await expectOne('write', () => (async ? guard.write(deep, 'n', { createParents: true }) : guard.writeSync(deep, 'n', { createParents: true })));
+      await expectOne('read', () => (async ? guard.readText(f) : guard.readTextSync(f)));
+      await expectOne('read', () => (async ? guard.read(f) : guard.readSync(f)));
+      await expectOne('append', () => (async ? guard.append(f, 'c') : guard.appendSync(f, 'c')));
+      const d = path.join(dir, async ? 'd2' : 'd1');
+      await expectOne('create_dir', () => (async ? guard.createDir(d, { marker: true }) : guard.createDirSync(d, { marker: true })));
+      await expectOne('list_dir', () => (async ? guard.listDir(dir) : guard.listDirSync(dir)));
+      await expectOne('metadata', () => (async ? guard.metadata(f) : guard.metadataSync(f)));
+      await expectOne('exists', () => (async ? guard.exists(f) : guard.existsSync(f)));
+      const g = path.join(dir, 'g.txt');
+      await expectOne('copy', () => (async ? guard.copy(f, g) : guard.copySync(f, g)));
+      const h = path.join(dir, 'h.txt');
+      await expectOne('rename', () => (async ? guard.rename(g, h) : guard.renameSync(g, h)));
+      await expectOne('delete_file', () => (async ? guard.deleteFile(h) : guard.deleteFileSync(h)));
+      await expectOne('delete_dir', () => (async ? guard.deleteDir(d) : guard.deleteDirSync(d)));
+      await expectOne('open', async () => {
+        if (async) {
+          await (await guard.open(f, 'r+')).close();
+        } else {
+          fs.closeSync(guard.openSync(f, 'a'));
+        }
+      });
+      await expectOne('temp_file', () => (async ? guard.tempFile() : guard.tempFileSync()));
+      await expectOne('temp_dir', () => (async ? guard.tempDir() : guard.tempDirSync()));
+    }
+    await expectOne('delete_tree', () => guard.deleteTree(path.join(dir, 'tree')));
+    await expectOne('delete_tree', () => guard.deleteTreeSync(path.join(dir, 'p1'), { permanent: true }));
+    await expectOne('read', () => assert.throws(() => guard.readSync(path.join(dir, '..', 'outside.txt'))));
+
+    ops.length = 0;
+    guard.explain('write', f);
+    guard.check('read', f);
+    guard.join('box', 'x');
+    safeJoin(dir, 'x');
+    guard.grant(f).revoke();
+    guard.removeRoot(guard.addRoot(path.join(dir, 'p2')));
+    guard.refreshUsage('box');
+    guard.close();
+    assert.deepEqual(ops, [], 'no events from explain, check, joins and root management');
+  } finally {
+    cleanup();
+  }
+});
+
 test('dry-run events carry the flag and nothing changes', () => {
   const { dir, cleanup } = sandbox();
   try {
