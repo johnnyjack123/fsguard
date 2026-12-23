@@ -1,7 +1,7 @@
 # fsguard
 
-A deny-by-default file-system guard for **Rust, Python, Node.js and C++**: one specification, four
-functionally identical implementations, one shared conformance suite.
+A deny-by-default file-system guard for **Rust, Python, Node.js, C++, Dart/Flutter and C#/.NET**:
+one specification, six functionally identical implementations, one shared conformance suite.
 
 A program registers the folders (or single files) it may touch, each with the smallest set of
 permissions it needs. Every file operation then goes through the guard. The guard resolves a path
@@ -68,8 +68,8 @@ fsguard does **not** protect against:
 
 ## Quick start
 
-All four implementations share the operation names of the [specification](spec/SPEC.md)
-(Appendix A lists the spelling per language). Pin a release tag; see [Updates](#updates).
+All six implementations share the operation names of the [specification](spec/SPEC.md)
+(Appendix A lists the spelling per language) and pass the same conformance vectors. Pin a release tag; see [Updates](#updates).
 
 ### Rust
 
@@ -178,6 +178,71 @@ try {
 Paths are `std::filesystem::path`; names in results and errors are UTF-8. Builds with MSVC, GCC
 and Clang without dependencies; `find_package(fsguard)` works after `cmake --install`.
 
+### Dart and Flutter (Dart 3.5+)
+
+```yaml
+dependencies:
+  fsguard:
+    git:
+      url: https://github.com/johnnyjack123/fsguard
+      path: dart
+      ref: v0.1.0
+```
+
+```dart
+import 'package:fsguard/fsguard.dart';
+
+final guard = Guard()
+  ..addRoot(dataDir, perms: Perms.read | Perms.create | Perms.modify, name: 'data')
+  ..addRoot(inbox, deny: ['.git', '*.key']); // read-only by default
+
+final note = guard.readText('$inbox/note.md');
+guard.write(guard.join('data', ['notes', '$userName.md']), note, createParents: true); // atomic
+
+try {
+  guard.deleteTree('$dataDir/cache');
+} on FsGuardError catch (e) {
+  print(e.code); // permission-missing
+}
+```
+
+Pure Dart (`dart:io` and `dart:ffi`, no dependencies), so it works in Flutter apps on the desktop
+and on mobile; take the roots from `path_provider`. The API is synchronous on purpose: checking and
+acting must not be split by an `await`. Run long operations in `Isolate.run`.
+
+### C# and .NET (.NET 8+)
+
+fsguard is not on nuget.org yet; each GitHub release carries `Fsguard.<version>.nupkg`. Put it into
+a folder of your repository (or download it in CI) and add that folder as a package source with
+package source mapping ([full recipe](csharp/README.md#install)):
+
+```sh
+gh release download v0.1.0 --repo johnnyjack123/fsguard --pattern "Fsguard.0.1.0.nupkg" --dir packages
+```
+
+```xml
+<PackageReference Include="Fsguard" Version="0.1.0" />
+```
+
+```csharp
+using Fsguard;
+
+using var guard = new Guard();
+guard.AddRoot(dataDir, Perms.Read | Perms.Create | Perms.Modify, new RootOptions { Name = "data" });
+guard.AddRoot(inbox, Perms.ReadOnly, new RootOptions { Deny = [".git", "*.key"] });
+
+string note = guard.ReadText(Path.Join(inbox, "note.md"));
+guard.WriteText(guard.Join("data", "notes", userName + ".md"), note,
+    new WriteOptions { CreateParents = true });                     // atomic
+
+try { guard.DeleteTree(Path.Join(dataDir, "cache")); }
+catch (FsGuardException e) when (e.Code == ErrorCode.PermissionMissing) { /* "permission-missing" */ }
+```
+
+Synchronous methods plus `…Async` variants, `FsGuardException` derives from `IOException`, no
+dependencies beyond the base class library. The package targets .NET 8 for reach (Microsoft's
+support for .NET 8 ended in November 2026) and is tested on .NET 10.
+
 ## Permission model
 
 The guard denies everything until roots are registered. A root is a directory (covering everything
@@ -261,8 +326,13 @@ The level at which each implementation closes the gap between checking a path an
 |---|---|---|---|
 | Rust | race-free (`openat2`, fallback `openat` walk) | race-free (`openat` walk, `renameatx_np`) | verified; creations and renames also hold the parent directory open without delete sharing, so it cannot be swapped meanwhile |
 | C++ | race-free (`openat2`, fallback `openat` walk) | race-free (`O_NOFOLLOW_ANY`, `renameatx_np`) | verified; a rename whose destination directory was swapped after the check is detected afterwards (`race-detected`), not undone |
-| Python | race-free (`openat` walk with `O_NOFOLLOW` through `os.open(dir_fd=…)`) | race-free (same) | verified (`ctypes`, no dependencies) |
+| Python | race-free (`openat` walk with `O_NOFOLLOW` through `os.open(dir_fd=…)`); `exists` and the hard-link count are checked | race-free (same, `F_GETPATH` for the stored spelling) | race-free walk with `NtCreateFile` relative to the parent handle, never following reparse points, then verified with `GetFinalPathNameByHandleW`; `metadata` and `exists` are checked (`ctypes`, no dependencies) |
 | Node.js | checked + post-open verification | checked + post-open verification | checked + post-open verification |
+| Dart | race-free (`openat` walk through `dart:ffi`, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `F_GETPATH`) | `NtCreateFile` walk relative to the parent handle, never following reparse points, verified with `GetFinalPathNameByHandleW`; deletes and renames through `NtSetInformationFile` on the handles |
+| C# | race-free (libc `openat` walk via P/Invoke, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `getattrlist`) | verified: `NtCreateFile` walk relative to the verified parent handle, deletes and renames through the handles; directory handles allow delete sharing (as in Python and Dart) |
+
+In every implementation a registered root is opened by its path and trusted; protecting the
+roots themselves and their parent directories is up to the system's permissions.
 
 Node.js has no `openat`, `O_PATH` or handle-based deletes. Its content operations open with
 `O_NOFOLLOW` (POSIX), compare device and inode of the opened handle with the checked entry and
@@ -325,9 +395,10 @@ the process's life, so that even code that bypasses the guard cannot write outsi
 
 | platform | what happens |
 |---|---|
-| Linux (Rust, C++, Python) | Landlock: writes, creates, deletes and renames are confined to the roots with the matching permissions; with `restrict_reads` also reads. Call it early, before starting threads. The kernel rules are coarser than the guard: a `create` root also allows overwriting and removing at kernel level (atomic writes need it), nested read-only roots and deny patterns stay user-space only (Landlock unions rules). |
+| Linux (Rust, C++, Python, C#) | Landlock: writes, creates, deletes and renames are confined to the roots with the matching permissions; with `restrict_reads` also reads. Call it early, before starting threads. The kernel rules are coarser than the guard: a `create` root also allows overwriting and removing at kernel level (atomic writes need it), nested read-only roots and deny patterns stay user-space only (Landlock unions rules). |
 | Windows | No self-applied per-process file sandbox exists. AppContainer or a low-integrity token can confine a **child** process; that is out of scope. Returns `applied: false`. |
 | macOS | `sandbox_init` is deprecated; returns `applied: false`. |
+| Dart | Returns `applied: false`: Landlock binds only the calling thread, and Dart isolates run on a thread pool. |
 | Node.js | No access to the system calls; returns `applied: false`. `guard.nodePermissionFlags()` derives `--permission --allow-fs-read=… --allow-fs-write=…` for Node's own permission model, which you pass when starting a (child) process. One flag per path needs Node 22+. |
 
 ## Enforcement in your project
@@ -342,10 +413,12 @@ in CI:
 | Python | [`enforce/python/ruff.toml`](enforce/python/ruff.toml) | merge into your ruff config (rule `TID251`) |
 | Node.js | [`enforce/node/eslint.config.mjs`](enforce/node/eslint.config.mjs) | spread `fsguardRules` into your ESLint flat config |
 | C++ | [`enforce/cpp/.clang-tidy`](enforce/cpp/.clang-tidy) | optional, clang-tidy 19+; the scanner below is the main check |
+| Dart | [`enforce/dart/analysis_options.yaml`](enforce/dart/analysis_options.yaml) | strict analysis; the Dart analyzer cannot ban APIs, so the scanner below is the main check |
+| C# | [`enforce/csharp/BannedSymbols.txt`](enforce/csharp/BannedSymbols.txt) | with `Microsoft.CodeAnalysis.BannedApiAnalyzers` (rule `RS0030`); [setup](enforce/csharp/README.md) |
 
 Linters cannot see everything (ruff does not know that `p` is a `pathlib.Path`, ESLint does not
 know what a `require` alias points to), so also run the **bypass scanner** in CI. It is one
-dependency-free Python file for Rust, Python, JavaScript/TypeScript and C/C++:
+dependency-free Python file for Rust, Python, JavaScript/TypeScript, C/C++, Dart and C#:
 
 ```sh
 python tools/bypass_scan.py src/ --format github            # all access
@@ -368,7 +441,8 @@ without review, so the recommended setup is:
    on their own when that CI is green (enable *Allow auto-merge* and require the CI check on the
    default branch); minor and major releases wait for your review.
    [`docs/consumer/renovate.json`](docs/consumer/renovate.json) updates the pins in `Cargo.toml`,
-   `package.json`, requirements files, `pyproject.toml`, CMake files and workflows. Dependabot's
+   `package.json`, requirements files, `pyproject.toml`, CMake files, `pubspec.yaml`, .NET project
+   files and workflows. Dependabot's
    support for git-tag pins differs per ecosystem and does not cover CMake, so it is only used for
    GitHub Actions ([`docs/consumer/dependabot.yml`](docs/consumer/dependabot.yml)).
 3. **Run the update check in CI** so that security releases cannot be missed even when nobody
@@ -391,6 +465,8 @@ without review, so the recommended setup is:
 | npm | `"fsguard": "github:johnnyjack123/fsguard#v0.1.0"` (or `#semver:^0.1` with a committed lockfile) | Renovate PR; npm builds the package on install (`prepare`) |
 | pip | `fsguard @ git+https://github.com/johnnyjack123/fsguard@v0.1.0#subdirectory=python` | Renovate PR |
 | CMake | `FetchContent_Declare(... GIT_TAG v0.1.0 SOURCE_SUBDIR cpp)` | Renovate PR |
+| pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: v0.1.0}}` | Renovate PR, then `dart pub upgrade fsguard` |
+| NuGet | `<PackageReference Include="Fsguard" Version="0.1.0" />` + the release's `.nupkg` in a local source | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
 
 **While this repository is private**, other repositories need a token with read access to it:
 installs via git use your git credentials locally, CI needs a fine-grained token (stored as
@@ -402,8 +478,9 @@ repository public removes all of that and also makes the macOS and Windows-on-Ar
 API; patch releases never do. Every release has notes generated from [CHANGELOG.md](CHANGELOG.md).
 
 **Registries later**: the packages are ready for crates.io (`cargo publish` in `rust/`), npm
-(`npm publish` at the repository root, which builds through `prepare`) and PyPI (`python -m build`
-and `twine upload` in `python/`); this needs accounts and is not done yet. Once published,
+(`npm publish` at the repository root, which builds through `prepare`), PyPI (`python -m build`
+and `twine upload` in `python/`), pub.dev (`dart pub publish` in `dart/`) and nuget.org (the
+release's `.nupkg`); this needs accounts and is not done yet. Once published,
 consumers switch to plain version requirements and Renovate and Dependabot work natively.
 
 ## Development
@@ -415,6 +492,8 @@ rust/          crate                         cargo test
 python/        package                       pip install -e "python[test]" && pytest python/tests
 node/          TypeScript sources and tests  npm install && npm test   (package.json at the root)
 cpp/           library                       cmake -S cpp -B build && cmake --build build && ctest --test-dir build
+dart/          package                       cd dart && dart pub get && dart test
+csharp/        library and tests             cd csharp && dotnet test
 enforce/       lint configs and fixtures
 tools/         bypass scanner, update check  python -m unittest discover -s tools/tests
 docs/consumer/ templates for projects that use fsguard
@@ -426,7 +505,8 @@ Arm when the repository is public, or on demand with the `macos` input).
 
 Releasing: add the version's section to `CHANGELOG.md` (with a `### Security` section for a
 security fix), set the same version in `rust/Cargo.toml`, `python/pyproject.toml`,
-`package.json` and `cpp/CMakeLists.txt`, then tag `vX.Y.Z` and push the tag; the release workflow
+`python/src/fsguard/__init__.py`, `package.json`, `cpp/CMakeLists.txt`, `dart/pubspec.yaml` and
+`csharp/src/Fsguard/Fsguard.csproj` (a test checks that they agree), then tag `vX.Y.Z` and push the tag; the release workflow
 creates the GitHub release.
 
 ## Licence

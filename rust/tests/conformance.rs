@@ -73,8 +73,33 @@ fn junction(target: &Path, link: &Path) -> std::io::Result<()> {
     }
 }
 
+/// The read-only attribute on Windows, mode 0444 (or back to 0644) on POSIX.
+fn set_readonly(p: &Path, on: bool) -> std::io::Result<()> {
+    let mut perms = fs::metadata(p)?.permissions();
+    #[cfg(unix)]
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, if on { 0o444 } else { 0o644 });
+    #[cfg(windows)]
+    perms.set_readonly(on);
+    fs::set_permissions(p, perms)
+}
+
+/// Clears the read-only flag that setup gave some files, without following links.
+fn make_writable(p: &Path) {
+    let Ok(m) = fs::symlink_metadata(p) else {
+        return;
+    };
+    if m.is_dir() {
+        for e in fs::read_dir(p).into_iter().flatten().flatten() {
+            make_writable(&e.path());
+        }
+    } else if m.is_file() && m.permissions().readonly() {
+        let _ = set_readonly(p, false);
+    }
+}
+
 /// Removes a tree without following links (std's remove_dir_all removes links as links).
 fn remove(p: &Path) {
+    make_writable(p);
     match fs::symlink_metadata(p) {
         Ok(m) if m.is_dir() => {
             let _ = fs::remove_dir_all(p);
@@ -157,6 +182,9 @@ fn setup(sandbox: &Path, entries: &[Value]) -> Result<(), String> {
             fs::create_dir_all(p.parent().unwrap()).map_err(|x| e(f, x))?;
             fs::write(&p, s.get("content").and_then(Value::as_str).unwrap_or(""))
                 .map_err(|x| e(f, x))?;
+            if s.get("readonly").and_then(Value::as_bool) == Some(true) {
+                set_readonly(&p, true).map_err(|x| e(f, x))?;
+            }
         } else if let Some(d) = s.get("dir").and_then(Value::as_str) {
             fs::create_dir_all(rel(sandbox, d)).map_err(|x| e(d, x))?;
         } else {

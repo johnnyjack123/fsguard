@@ -516,7 +516,7 @@ validated against `spec/policy.schema.json`:
 `apply_kernel_sandbox(restrict_reads = false) -> {applied, abi, reason}` asks the kernel to enforce
 a coarse version of the policy for the rest of the process's life. It is irreversible.
 
-- **Linux (Landlock, Rust, C++, Python):** a ruleset handles the write-type rights
+- **Linux (Landlock, Rust, C++, Python, C#):** a ruleset handles the write-type rights
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
   from ABI 2) and, with `restrict_reads`, `READ_FILE` and `READ_DIR`. Each root grants:
   `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`, and `WRITE_FILE` plus
@@ -539,6 +539,10 @@ a coarse version of the policy for the rest of the process's life. It is irrever
   AppContainer and low-integrity tokens can confine a **child** process; that is outside the scope
   of this API. The call returns `applied: false`.
 - **macOS:** `sandbox_init` is deprecated and undocumented; the call returns `applied: false`.
+- **Dart:** returns `applied: false`; Landlock binds the calling thread and its later children,
+  and Dart isolates run on a thread pool, so no single thread can be restricted reliably.
+- **C#:** Landlock as above, with the caveat that it binds the calling thread and the threads it
+  starts; thread-pool threads (and so `…Async` methods) that already exist keep full rights.
 - **Node.js:** no access to these system calls without a native addon; the call returns
   `applied: false`. Node's own permission model (`node --permission --allow-fs-read=…
   --allow-fs-write=…`) can be used at process start instead; the README shows how to derive the
@@ -560,22 +564,23 @@ a coarse version of the policy for the rest of the process's life. It is irrever
 
 ## Appendix A. Names per language
 
-| spec | Rust | Python | Node.js | C++ |
-|---|---|---|---|---|
-| guard type | `fsguard::Guard` | `fsguard.Guard` | `Guard` | `fsguard::Guard` |
-| `add_root` | `add_root`, `add_root_with` | `add_root(path, perms, *, name, deny, …)` | `addRoot(path, perms, opts)` | `add_root` |
-| `read` / `read_text` | `read`, `read_to_string` | `read_bytes`, `read_text` | `read`, `readText` (+ `…Sync`) | `read`, `read_text` |
-| `write` | `write`, `write_with` | `write(path, data, *, …)` | `write` (+ `writeSync`) | `write` |
-| `append` | `append`, `append_with` | `append` | `append` | `append` |
-| `create_dir` | `create_dir`, `create_dir_with` | `create_dir` | `createDir` | `create_dir` |
-| `list_dir` | `list_dir` | `list_dir` | `listDir` | `list_dir` |
-| `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` |
-| `copy`, `rename` | `copy`, `rename` (+ `_with`) | `copy`, `rename` | `copy`, `rename` | `copy`, `rename` |
-| `delete_*` | `delete_file`, `delete_dir`, `delete_tree` | same | `deleteFile`, `deleteDir`, `deleteTree` | same as Rust |
-| `open` | `open(path, OpenMode)` → `std::fs::File` | `open(path, mode)` → file object | `open` → `FileHandle`, `openSync` → fd | `open` → `fsguard::File` |
-| `safe_join` | `fsguard::safe_join`, `Guard::join` | `fsguard.safe_join`, `Guard.join` | `safeJoin`, `guard.join` | `fsguard::safe_join`, `Guard::join` |
-| `explain`, `check` | `explain`, `check` | `explain`, `check` | `explain`, `check` | `explain`, `check` |
-| policy | `Guard::from_policy_json`, `Guard::from_policy_file` | `Guard.from_policy`, `Guard.from_policy_file` | `Guard.fromPolicy`, `Guard.fromPolicyFile` | `Guard::from_policy_json`, `Guard::from_policy_file` |
-| error | `fsguard::Error` (`code()`) | `fsguard.FsGuardError` (`.code`) | `FsGuardError` (`.code`) | `fsguard::Error` (`code()`) |
+| spec | Rust | Python | Node.js | C++ | Dart | C# |
+| --- | --- | --- | --- | --- | --- | --- |
+| guard type | `fsguard::Guard` | `fsguard.Guard` | `Guard` | `fsguard::Guard` | `Guard` | `Fsguard.Guard` |
+| `add_root` | `add_root`, `add_root_with` | `add_root(path, perms, *, name, deny, …)` | `addRoot(path, perms, opts)` | `add_root` | `addRoot(path, {perms, name, deny, …})` | `AddRoot(path, Perms, RootOptions)` |
+| `read` / `read_text` | `read`, `read_to_string` | `read_bytes`, `read_text` | `read`, `readText` (+ `…Sync`) | `read`, `read_text` | `read`, `readText` | `Read`, `ReadText` (+ `…Async`) |
+| `write` | `write`, `write_with` | `write(path, data, *, …)` | `write` (+ `writeSync`) | `write` | `write` | `Write`, `WriteText` |
+| `append` | `append`, `append_with` | `append` | `append` | `append` | `append` | `Append`, `AppendText` |
+| `create_dir` | `create_dir`, `create_dir_with` | `create_dir` | `createDir` | `create_dir` | `createDir` | `CreateDir` |
+| `list_dir` | `list_dir` | `list_dir` | `listDir` | `list_dir` | `listDir` | `ListDir` |
+| `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `metadata`, `exists` | `Metadata`, `Exists` |
+| `copy`, `rename` | `copy`, `rename` (+ `_with`) | `copy`, `rename` | `copy`, `rename` | `copy`, `rename` | `copy`, `rename` | `Copy`, `Rename` |
+| `delete_*` | `delete_file`, `delete_dir`, `delete_tree` | same | `deleteFile`, `deleteDir`, `deleteTree` | same as Rust | same as Node.js | `DeleteFile`, `DeleteDir`, `DeleteTree` |
+| `open` | `open(path, OpenMode)` → `std::fs::File` | `open(path, mode)` → file object | `open` → `FileHandle`, `openSync` → fd | `open` → `fsguard::File` | `open` → `GuardFile` | `Open` → `FileStream` |
+| `safe_join` | `fsguard::safe_join`, `Guard::join` | `fsguard.safe_join`, `Guard.join` | `safeJoin`, `guard.join` | `fsguard::safe_join`, `Guard::join` | `safeJoin`, `guard.join` | `Guard.SafeJoin`, `guard.Join` |
+| `explain`, `check` | `explain`, `check` | `explain`, `check` | `explain`, `check` | `explain`, `check` | `explain`, `check` | `Explain`, `Check` |
+| policy | `Guard::from_policy_json`, `Guard::from_policy_file` | `Guard.from_policy`, `Guard.from_policy_file` | `Guard.fromPolicy`, `Guard.fromPolicyFile` | `Guard::from_policy_json`, `Guard::from_policy_file` | `Guard.fromPolicy`, `Guard.fromPolicyFile` | `Guard.FromPolicy`, `Guard.FromPolicyFile` |
+| error | `fsguard::Error` (`code()`) | `fsguard.FsGuardError` (`.code`) | `FsGuardError` (`.code`) | `fsguard::Error` (`code()`) | `FsGuardError` (`.code`) | `FsGuardException` (`Code`, `CodeName`) |
 
-Option names are the spec's snake_case names (camelCase in Node.js).
+Option names are the spec's snake_case names (camelCase in Node.js and Dart, PascalCase
+properties of option objects in C#).

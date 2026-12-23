@@ -16,8 +16,9 @@ All notable changes to fsguard are documented here. The format follows
   file system, including adversarial cases for symlinks, junctions, hard links, 8.3 short names,
   NTFS alternate data streams, Windows device names and namespaces, trailing dots and spaces,
   `/proc` magic links and case sensitivity.
-- Implementations for Rust (crate), Python (package, 3.10+), Node.js (package, 20+, ESM and CJS)
-  and C++ (C++17, CMake).
+- Implementations for Rust (crate), Python (package, 3.10+), Node.js (package, 20+, ESM and CJS),
+  C++ (C++17, CMake), Dart and Flutter (package, Dart 3.5+) and C# (.NET 8+, NuGet package
+  attached to each release).
 - Deny-by-default guard with roots, permissions `read`, `create`, `modify`, `delete`, `rename`,
   presets read-only and read-write, nested roots where the most specific root decides, and deny
   patterns.
@@ -28,9 +29,11 @@ All notable changes to fsguard are documented here. The format follows
 - Handle-based verification and race-free resolution where the platform allows it.
 - Extras: dry run, audit hook with veto, scoped grants, backup before overwrite, per-root quotas,
   trash directory, private temp root, policy files with variables, Linux Landlock sandbox
-  (Rust, C++, Python).
-- Enforcement configs for clippy, ruff, ESLint and clang-tidy, and `tools/bypass_scan.py`.
-- `tools/check_update.py`, a composite action and templates for Renovate, Dependabot and a
+  (Rust, C++, Python, C#).
+- Enforcement configs for clippy, ruff, ESLint, clang-tidy, the Dart analyzer and the .NET
+  BannedApiAnalyzers, and `tools/bypass_scan.py` for all six languages.
+- `tools/check_update.py` (Cargo, npm, pip, CMake, pub and .NET pins), a composite action and
+  templates for Renovate (patch releases merge automatically when CI is green), Dependabot and a
   scheduled update check.
 
 [Unreleased]: https://github.com/johnnyjack123/fsguard/compare/v0.1.0...HEAD
