@@ -108,6 +108,10 @@ function applySetup(sandbox: string, entry: JsonObject): void {
     const file = sandboxPath(sandbox, entry.file);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, typeof entry.content === 'string' ? entry.content : '');
+    if (entry.readonly === true) {
+      // Sets the read-only attribute on Windows and mode 0444 on POSIX.
+      fs.chmodSync(file, 0o444);
+    }
     return;
   }
   const linkKey = ['symlink', 'junction', 'hardlink'].find((key) => typeof entry[key] === 'string');

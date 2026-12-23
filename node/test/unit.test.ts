@@ -497,6 +497,51 @@ test('the trash cannot receive itself or a tree containing it', () => {
   }
 });
 
+test('read-only files are deleted, trashed and dry-run deleted like any other (spec 6.4)', async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    const readOnly = (rel: string) => {
+      const file = path.join(dir, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, rel);
+      fs.chmodSync(file, 0o444);
+      return file;
+    };
+    const dry = new Guard({ dryRun: true });
+    dry.addRoot(dir, 'read-write');
+    dry.deleteFileSync(readOnly('dry/a.txt'));
+    assert.deepEqual(await dry.deleteTree(path.join(dir, 'dry')), { files: 1, dirs: 1, bytes: 9 });
+    assert.ok(fs.existsSync(path.join(dir, 'dry', 'a.txt')));
+
+    const guard = new Guard();
+    guard.addRoot(dir, 'read-write');
+    guard.setTrashDir(path.join(dir, '.trash'));
+    guard.deleteFileSync(readOnly('t/one.txt'));
+    await guard.deleteFile(readOnly('t/two.txt'));
+    assert.equal(fs.readdirSync(path.join(dir, '.trash')).length, 2);
+    readOnly('t/sub/three.txt');
+    guard.deleteTreeSync(path.join(dir, 't'));
+    assert.equal(fs.readdirSync(path.join(dir, '.trash')).length, 3);
+
+    guard.deleteFileSync(readOnly('p/one.txt'), { permanent: true });
+    await guard.deleteFile(readOnly('p/two.txt'), { permanent: true });
+    readOnly('p/sub/three.txt');
+    fs.writeFileSync(path.join(dir, 'p', 'sub', '.fsguard-owned'), '');
+    fs.chmodSync(path.join(dir, 'p', 'sub', '.fsguard-owned'), 0o444);
+    assert.deepEqual(await guard.deleteTree(path.join(dir, 'p', 'sub'), { permanent: true, contentsOnly: true }), {
+      files: 2,
+      dirs: 0,
+      bytes: 15,
+    });
+    guard.deleteDirSync(path.join(dir, 'p', 'sub'), { permanent: true });
+    guard.deleteTreeSync(path.join(dir, 'dry'), { permanent: true });
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'p')), []);
+    assert.equal(fs.existsSync(path.join(dir, 'dry')), false);
+  } finally {
+    cleanup();
+  }
+});
+
 test('quota usage is rescanned by refreshUsage', () => {
   const { dir, cleanup } = sandbox();
   try {
