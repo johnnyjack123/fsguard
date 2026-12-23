@@ -12,7 +12,7 @@ All notable changes to fsguard are documented here. The format follows
 ### Added
 
 - Language-neutral specification (`spec/SPEC.md`) and JSON schema for policy files.
-- Shared conformance suite: 85 vectors with 456 steps, run by every implementation against a real
+- Shared conformance suite: 85 vectors with 458 steps, run by every implementation against a real
   file system, including adversarial cases for symlinks, junctions, hard links, 8.3 short names,
   NTFS alternate data streams, Windows device names and namespaces, trailing dots and spaces,
   `/proc` magic links and case sensitivity.

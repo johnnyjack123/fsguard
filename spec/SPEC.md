@@ -413,8 +413,8 @@ Operations that would change the file system (`write`, `append`, `create_dir`, `
 `delete_*`, `open` in a writing mode) are not performed and report success as soon as the
 decision (4.5 up to `quota-exceeded`) allows them; errors that only performing would reveal
 (`not-found`, `already-exists`, `is-a-directory`, `directory-not-empty` …) are not reported.
-`delete_tree` runs phase 1 and returns what it would delete, including its limits and marker
-checks; `open` in a writing mode returns a handle to the null device. Reading, listing and metadata work normally. Temporary files and directories (10.6) are
+`delete_tree` runs phase 1 as usual and returns what it would delete, including its limits and
+marker checks and `not-found` for a missing path unless `missing_ok`; `open` in a writing mode returns a handle to the null device. Reading, listing and metadata work normally. Temporary files and directories (10.6) are
 created for real, because they live in the guard-owned temp root.
 
 ## 10. Extras
