@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/johnnyjack123/fsguard/blob/main/spec/policy.schema.json",
+  "title": "fsguard policy",
+  "description": "Roots and options for an fsguard Guard. See spec/SPEC.md section 10.7.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "roots"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "roots": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/root" }
+    },
+    "deny": {
+      "description": "Deny patterns added to every root.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "max_delete_files": {
+      "description": "Circuit breaker: most non-directory entries one delete_tree call may delete.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_delete_bytes": {
+      "description": "Circuit breaker: most bytes of regular files one delete_tree call may delete.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "require_marker": {
+      "description": "delete_tree deletes only directories containing the .fsguard-owned marker.",
+      "type": "boolean"
+    },
+    "dry_run": {
+      "description": "Check and report operations without changing the file system.",
+      "type": "boolean"
+    },
+    "trash_dir": {
+      "description": "Deletes move entries here unless permanent is requested. Must lie inside a root with create.",
+      "type": "string",
+      "minLength": 1
+    },
+    "temp": {
+      "description": "Create a private temp root (enable_temp).",
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "perm": {
+      "enum": ["read", "create", "modify", "delete", "rename"]
+    },
+    "root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "description": "Directory or file. ${VAR} and ${env:VAR} are expanded; relative paths are resolved against the policy file's directory.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "perms": {
+          "description": "Least privilege: grant only what the program needs.",
+          "default": "read-only",
+          "oneOf": [
+            { "enum": ["read-only", "read-write"] },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/perm" },
+              "uniqueItems": true
+            }
+          ]
+        },
+        "deny": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "quota_bytes": { "type": "integer", "minimum": 0 },
+        "create": { "type": "boolean" },
+        "backup": { "type": "boolean" }
+      }
+    }
+  }
+}
