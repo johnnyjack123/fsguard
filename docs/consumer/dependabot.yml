@@ -1,0 +1,10 @@
+# Dependabot keeps the actions that run the update check current. For the fsguard pins themselves
+# prefer Renovate (renovate.json in this folder): it updates git-tag pins in Cargo.toml,
+# package.json, requirements/pyproject and CMake alike, while Dependabot's support for git-tag
+# pins differs per ecosystem and does not cover CMake at all.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
