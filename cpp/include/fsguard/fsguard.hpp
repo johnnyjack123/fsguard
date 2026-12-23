@@ -56,6 +56,9 @@ enum class Code {
     race_detected,
     invalid_policy,
     unsupported,
+    // Listed for parity with the spec: C++ hooks veto by throwing, and their exception
+    // propagates unchanged, so the library itself never reports this code.
+    vetoed,
 };
 
 const char* code_name(Code code) noexcept;
