@@ -38,6 +38,7 @@ desktop.ini
 
 # Logs and data
 *.log
+enforce/fixtures/rust/Cargo.lock
 
 # WSL test environment
 python/.venv-linux/

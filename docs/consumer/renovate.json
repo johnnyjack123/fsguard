@@ -1,0 +1,90 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "fsguard pinned by git tag in Cargo.toml",
+      "managerFilePatterns": [
+        "/(^|/)Cargo\\.toml$/"
+      ],
+      "matchStrings": [
+        "fsguard\\s*=\\s*\\{[^}]*\\btag\\s*=\\s*\"v(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "fsguard pinned by git tag in package.json",
+      "managerFilePatterns": [
+        "/(^|/)package\\.json$/"
+      ],
+      "matchStrings": [
+        "\"fsguard\"\\s*:\\s*\"github:johnnyjack123/fsguard#v(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "fsguard pinned by git tag in requirements files and pyproject.toml",
+      "managerFilePatterns": [
+        "/(^|/)requirements[^/]*\\.txt$/",
+        "/(^|/)pyproject\\.toml$/"
+      ],
+      "matchStrings": [
+        "fsguard\\s*@\\s*git\\+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?@v(?<currentValue>[^#\\s\"]+)"
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "fsguard pinned by git tag in CMake FetchContent",
+      "managerFilePatterns": [
+        "/(^|/)CMakeLists\\.txt$/",
+        "/\\.cmake$/"
+      ],
+      "matchStrings": [
+        "GIT_REPOSITORY\\s+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?\\s+GIT_TAG\\s+v(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "tag of the fsguard update checker in workflows",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "FSGUARD_TAG:\\s*v(?<currentValue>\\S+)",
+        "johnnyjack123/fsguard/\\.github/actions/check-update@v(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One reviewed PR per fsguard release; the project's tests decide.",
+      "matchDepNames": [
+        "johnnyjack123/fsguard"
+      ],
+      "groupName": "fsguard",
+      "labels": [
+        "fsguard"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "2 days"
+    }
+  ]
+}
