@@ -1,0 +1,54 @@
+# fsguard enforcement for Python (ruff >= 0.5): merge into your ruff.toml, or the [tool.ruff] tables
+# of pyproject.toml (prefix the table names with "tool.ruff."). Every file-system call must go through
+# fsguard.Guard. Ruff resolves imported names, but cannot see the type of an object, so method calls
+# on pathlib.Path objects (p.write_text(), p.unlink(), ...) and the builtin open() are caught by
+# tools/bypass_scan.py instead; run both in CI.
+# A justified exception: `# noqa: TID251  fsguard: allow(<reason>)` on that line.
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"io.open".msg = "use fsguard: Guard.open"
+"os.open".msg = "use fsguard: Guard.open"
+"os.fdopen".msg = "use fsguard: Guard.open"
+"os.remove".msg = "use fsguard: Guard.delete_file"
+"os.unlink".msg = "use fsguard: Guard.delete_file"
+"os.rmdir".msg = "use fsguard: Guard.delete_dir"
+"os.removedirs".msg = "use fsguard: Guard.delete_dir"
+"os.rename".msg = "use fsguard: Guard.rename"
+"os.renames".msg = "use fsguard: Guard.rename"
+"os.replace".msg = "use fsguard: Guard.rename(overwrite=True)"
+"os.mkdir".msg = "use fsguard: Guard.create_dir"
+"os.makedirs".msg = "use fsguard: Guard.create_dir(parents=True)"
+"os.truncate".msg = "use fsguard: Guard.write"
+"os.link".msg = "links are not created through fsguard; justify an exception"
+"os.symlink".msg = "links are not created through fsguard; justify an exception"
+"os.chmod".msg = "not covered by fsguard; justify an exception"
+"os.chown".msg = "not covered by fsguard; justify an exception"
+"os.utime".msg = "not covered by fsguard; justify an exception"
+"os.listdir".msg = "use fsguard: Guard.list_dir"
+"os.scandir".msg = "use fsguard: Guard.list_dir"
+"os.walk".msg = "use fsguard: Guard.list_dir"
+"os.stat".msg = "use fsguard: Guard.metadata"
+"os.lstat".msg = "use fsguard: Guard.metadata"
+"os.path.exists".msg = "use fsguard: Guard.exists"
+"os.path.lexists".msg = "use fsguard: Guard.exists"
+"os.path.isfile".msg = "use fsguard: Guard.metadata"
+"os.path.isdir".msg = "use fsguard: Guard.metadata"
+"os.path.getsize".msg = "use fsguard: Guard.metadata"
+"shutil.rmtree".msg = "use fsguard: Guard.delete_tree (circuit breaker, never follows links)"
+"shutil.move".msg = "use fsguard: Guard.rename"
+"shutil.copy".msg = "use fsguard: Guard.copy"
+"shutil.copy2".msg = "use fsguard: Guard.copy"
+"shutil.copyfile".msg = "use fsguard: Guard.copy"
+"shutil.copytree".msg = "copy files one by one with fsguard: Guard.copy"
+"shutil.make_archive".msg = "write archives through fsguard: Guard.open"
+"shutil.unpack_archive".msg = "extract with fsguard.safe_join and Guard.write"
+"tempfile.mkstemp".msg = "use fsguard: Guard.enable_temp / temp_file"
+"tempfile.mkdtemp".msg = "use fsguard: Guard.enable_temp / temp_dir"
+"tempfile.NamedTemporaryFile".msg = "use fsguard: Guard.temp_file"
+"tempfile.TemporaryFile".msg = "use fsguard: Guard.temp_file"
+"tempfile.SpooledTemporaryFile".msg = "use fsguard: Guard.temp_file"
+"tempfile.TemporaryDirectory".msg = "use fsguard: Guard.temp_dir"
+"send2trash".msg = "use fsguard: Guard.delete_file with a trash_dir"

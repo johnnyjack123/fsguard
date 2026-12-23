@@ -38,3 +38,4 @@ desktop.ini
 
 # Logs and data
 *.log
+enforce/fixtures/rust/Cargo.lock
