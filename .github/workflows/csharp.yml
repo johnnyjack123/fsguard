@@ -1,0 +1,63 @@
+name: csharp
+
+on:
+  push:
+    branches: [main]
+    paths: ["csharp/**", "conformance/**", "spec/**", ".github/workflows/csharp.yml"]
+  pull_request:
+    paths: ["csharp/**", "conformance/**", "spec/**", ".github/workflows/csharp.yml"]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run macOS in a private repository (macOS minutes count 10x)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csharp-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+# csharp/global.json selects the Microsoft.Testing.Platform runner for dotnet test.
+defaults:
+  run:
+    working-directory: csharp
+    shell: bash
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps: &csharp-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build Fsguard.slnx -c Release -warnaserror
+      - run: dotnet test --solution Fsguard.slnx -c Release --no-build
+      - name: pack (smoke test)
+        run: |
+          dotnet pack src/Fsguard/Fsguard.csproj -c Release --no-build -o "$RUNNER_TEMP/nupkg"
+          unzip -l "$RUNNER_TEMP"/nupkg/Fsguard.*.nupkg
+
+  # macOS minutes are expensive in private repositories.
+  test-macos:
+    if: ${{ !github.event.repository.private || inputs.macos }}
+    runs-on: macos-latest
+    steps: *csharp-steps
+
+  # Arm64 Windows runners are only offered for public repositories.
+  test-windows-arm:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-11-arm
+    steps: *csharp-steps
