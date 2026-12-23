@@ -318,15 +318,21 @@ internal sealed unsafe partial class WindowsBackend : IBackend
 
     private static void DeleteThrough(SafeFileHandle h)
     {
-        uint flags = 0x1 | 0x2; // DELETE | POSIX_SEMANTICS
-        if (SetFileInformationByHandle(h, FileDispositionInfoEx, &flags, 4) != 0)
+        // DELETE | POSIX_SEMANTICS, first with IGNORE_READONLY_ATTRIBUTE: like unlink on POSIX, a
+        // read-only file (git objects, for example) is deleted like any other (spec 6.4). File
+        // systems that reject a flag get the next variant.
+        foreach (var variant in (ReadOnlySpan<uint>)[0x1 | 0x2 | 0x10, 0x1 | 0x2])
         {
-            return;
-        }
-        var err = Marshal.GetLastPInvokeError();
-        if (err is not (1 or 50 or 87 or 124))
-        {
-            throw Error(err, null);
+            var flags = variant;
+            if (SetFileInformationByHandle(h, FileDispositionInfoEx, &flags, 4) != 0)
+            {
+                return;
+            }
+            var err = Marshal.GetLastPInvokeError();
+            if (err is not (1 or 50 or 87 or 124))
+            {
+                throw Error(err, null);
+            }
         }
         byte flag = 1;
         if (SetFileInformationByHandle(h, FileDispositionInfo, &flag, 1) == 0)

@@ -42,7 +42,7 @@ public sealed class ConformanceTests
     [Fact]
     public void All_vectors_are_loaded()
     {
-        Assert.True(Loaded.Value.Count >= 85, $"only {Loaded.Value.Count} vectors");
+        Assert.True(Loaded.Value.Count >= 86, $"only {Loaded.Value.Count} vectors");
     }
 
     [Theory]
@@ -179,7 +179,12 @@ public sealed class ConformanceTests
             }
             else if (entry.ContainsKey("file"))
             {
-                Support.WriteFile(Parent("file"), (string?)entry["content"] ?? "");
+                var path = Parent("file");
+                Support.WriteFile(path, (string?)entry["content"] ?? "");
+                if (entry["readonly"] is JsonValue ro && ro.GetValue<bool>())
+                {
+                    Support.MakeReadOnly(path);
+                }
             }
             else if (entry.ContainsKey("symlink"))
             {

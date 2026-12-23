@@ -28,6 +28,19 @@ internal static unsafe partial class Support
 
     public static string ReadFile(string path) => Encoding.UTF8.GetString(File.ReadAllBytes(path));
 
+    /// <summary>The read-only attribute on Windows, mode 0444 elsewhere; <see cref="RemoveTree"/> clears it.</summary>
+    public static void MakeReadOnly(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+        }
+        else
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+    }
+
     /// <summary>Whether an entry exists without following a final link (a dangling link exists).</summary>
     public static bool EntryExists(string path)
     {

@@ -378,6 +378,21 @@ public sealed partial class ApiTests : IDisposable
         Fails(ErrorCode.RootProtected, () => guard.DeleteTree(box.Root));
     }
 
+    [Fact]
+    public void Read_only_files_are_reported_and_deleted_like_any_other()
+    {
+        var file = box.File("root/ro.txt", "r");
+        Support.MakeReadOnly(file);
+        box.File("root/t/sub/ro2.txt", "x");
+        Support.MakeReadOnly(R("t/sub/ro2.txt"));
+        using var guard = RootGuard();
+        Assert.True(guard.Metadata(file).ReadOnly);
+        guard.DeleteFile(file);
+        Assert.False(Support.EntryExists(file));
+        Assert.Equal(new DeleteStats(1, 2, 1), guard.DeleteTree(R("t")));
+        Assert.False(Directory.Exists(R("t")));
+    }
+
     [GeneratedRegex(@"^\d{8}T\d{6}Z-[0-9a-f]{6}-a\.txt$")]
     private static partial Regex TrashEntry();
 
