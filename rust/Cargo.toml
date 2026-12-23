@@ -26,3 +26,7 @@ windows-sys = { version = "0.101", features = [
     "Win32_System_IO",
 ] }
 
+# The conformance runner prints its own summary and needs no test harness.
+[[test]]
+name = "conformance"
+harness = false
