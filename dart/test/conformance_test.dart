@@ -55,6 +55,7 @@ void setUpEntries(String sandbox, List<Object?> entries) {
       parentOf(path);
       File(path)
           .writeAsBytesSync(utf8.encode(entry['content'] as String? ?? ''));
+      if (entry['readonly'] == true) setReadOnly(path, readOnly: true);
     } else if (entry.containsKey('symlink')) {
       final link = at('symlink');
       parentOf(link);
