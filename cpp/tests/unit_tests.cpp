@@ -268,7 +268,11 @@ TEST(dry_run_changes_nothing) {
     g.delete_file(sb / "missing.txt");
     g.create_dir(sb / "tree");
     g.delete_dir(sb / "tree");
-    CHECK_EQ(g.delete_tree(sb / "missing").files, std::uint64_t{0});
+    // delete_tree runs phase 1 as usual.
+    CHECK_CODE(g.delete_tree(sb / "missing"), "not-found");
+    fsguard::TreeOptions missing_ok;
+    missing_ok.missing_ok = true;
+    CHECK_EQ(g.delete_tree(sb / "missing", missing_ok).files, std::uint64_t{0});
     { fsguard::File f = g.open(sb / "keep.txt", "x"); }
     CHECK_CODE(g.read(sb / "missing.txt"), "not-found");
     // Temp entries are real even in a dry run.

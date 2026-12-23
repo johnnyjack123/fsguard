@@ -2,7 +2,7 @@ name: csharp
 
 on:
   push:
-    branches: [main, wip/csharp]
+    branches: [main]
     paths: ["csharp/**", "conformance/**", "spec/**", ".github/workflows/csharp.yml"]
   pull_request:
     paths: ["csharp/**", "conformance/**", "spec/**", ".github/workflows/csharp.yml"]

@@ -1,0 +1,63 @@
+name: dart
+
+on:
+  push:
+    branches: [main]
+    paths: ["dart/**", "conformance/**", "spec/**", ".github/workflows/dart.yml"]
+  pull_request:
+    paths: ["dart/**", "conformance/**", "spec/**", ".github/workflows/dart.yml"]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run macOS in a private repository (macOS minutes count 10x)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dart-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.sdk }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        sdk: ["3.5", stable]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: dart
+    steps: &dart-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        with:
+          sdk: ${{ matrix.sdk || 'stable' }}
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      # The formatter's output may change between SDK releases; one SDK decides.
+      - if: ${{ (matrix.sdk || 'stable') == 'stable' }}
+        run: dart format --output=none --set-exit-if-changed .
+      - run: dart test --reporter expanded
+
+  # macOS minutes are expensive in private repositories.
+  test-macos:
+    if: ${{ !github.event.repository.private || inputs.macos }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: dart
+    steps: *dart-steps
+
+  # Arm64 Windows runners are only offered for public repositories.
+  test-windows-arm:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-11-arm
+    defaults:
+      run:
+        working-directory: dart
+    steps: *dart-steps
