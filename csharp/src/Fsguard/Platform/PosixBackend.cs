@@ -108,6 +108,9 @@ internal static unsafe partial class Libc
     public static partial int dup(int fd);
 
     [LibraryImport(Lib, SetLastError = true)]
+    public static partial long lseek(int fd, long offset, int whence);
+
+    [LibraryImport(Lib, SetLastError = true)]
     public static partial int mkdirat(int dirfd, byte* path, uint mode);
 
     [LibraryImport(Lib, SetLastError = true)]
@@ -538,6 +541,15 @@ internal sealed unsafe class PosixBackend : IBackend
             if (copy < 0)
             {
                 throw LastError(Path);
+            }
+
+            // A dup shares the file offset, so an earlier listing through this handle would leave
+            // the new stream at the end of the directory.
+            if (Libc.lseek(copy, 0, 0) < 0)
+            {
+                var err = LastError(Path);
+                Libc.close(copy);
+                throw err;
             }
             var dir = Libc.fdopendir(copy);
             if (dir == 0)
