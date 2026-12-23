@@ -150,6 +150,10 @@ final Pointer<Uint8> Function(Pointer<Void>) _readdir = _libc.lookupFunction<
         Pointer<Uint8> Function(Pointer<Void>)>(
     _symbol(['readdir\$INODE64', 'readdir']) ?? 'readdir',
     isLeaf: true);
+final void Function(Pointer<Void>) _rewinddir = _libc
+    .lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>(
+        _symbol(['rewinddir\$INODE64', 'rewinddir']) ?? 'rewinddir',
+        isLeaf: true);
 final int Function(Pointer<Void>) _closedir = _libc.lookupFunction<
     Int32 Function(Pointer<Void>),
     int Function(Pointer<Void>)>('closedir', isLeaf: true);
@@ -425,6 +429,8 @@ final class _PosixDir implements NativeDir {
       throw _osError(e, path);
     }
     try {
+      // The duplicate shares the file offset, which an earlier listing left at the end.
+      _rewinddir(dir);
       final nameOffset = _apple ? 21 : 19;
       while (true) {
         final ent = _readdir(dir);
