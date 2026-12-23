@@ -126,6 +126,7 @@ GENERIC_WRITE = 0x40000000
 DELETE = 0x00010000
 SYNCHRONIZE = 0x00100000
 FILE_READ_ATTRIBUTES = 0x80
+FILE_WRITE_ATTRIBUTES = 0x100
 FILE_LIST_DIRECTORY = 0x1
 SHARE_ALL = 0x1 | 0x2 | 0x4
 OPEN_EXISTING = 3
@@ -136,6 +137,7 @@ ATTR_REPARSE_POINT = 0x400
 ATTR_READONLY = 0x1
 NAME_SURROGATE = 0x20000000
 
+FileBasicInfo = 0
 FileDispositionInfo = 4
 FileAttributeTagInfo = 9
 FileFullDirectoryInfo = 14
@@ -231,12 +233,30 @@ def _verify(h: int, expected: str) -> None:
         raise _Rejected("race-detected", f"opened {actual!r}")
 
 
+class _BasicInfo(ctypes.Structure):
+    _fields_ = [
+        ("CreationTime", ctypes.c_longlong),
+        ("LastAccessTime", ctypes.c_longlong),
+        ("LastWriteTime", ctypes.c_longlong),
+        ("ChangeTime", ctypes.c_longlong),
+        ("FileAttributes", wintypes.DWORD),
+    ]
+
+
 def _delete_handle(h: int) -> None:
-    flags = wintypes.DWORD(0x1 | 0x2)  # DELETE | POSIX_SEMANTICS
+    """Delete through the handle; the read-only attribute does not stop it (spec 6.4)."""
+    # DELETE | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE
+    flags = wintypes.DWORD(0x1 | 0x2 | 0x10)
     if _SetInfo(h, FileDispositionInfoEx, ctypes.byref(flags), ctypes.sizeof(flags)):
         return
     if ctypes.get_last_error() not in _FALLBACK_ERRORS:
         raise _err()
+    # Older Windows or file systems without the Ex class: clear the attribute ourselves.
+    attrs, _ = _tag(h)
+    if attrs & ATTR_READONLY:
+        basic = _BasicInfo(0, 0, 0, 0, (attrs & ~ATTR_READONLY) or FILE_ATTRIBUTE_NORMAL)
+        if not _SetInfo(h, FileBasicInfo, ctypes.byref(basic), ctypes.sizeof(basic)):
+            raise _err()
     flag = ctypes.c_ubyte(1)
     if not _SetInfo(h, FileDispositionInfo, ctypes.byref(flag), ctypes.sizeof(flag)):
         raise _err()
@@ -497,7 +517,8 @@ class Dir:
         _close(h)
 
     def _open_for_delete(self, name: str) -> tuple[int, int, int]:
-        h, _, attrs, tag = self._child(name, DELETE)
+        # FILE_WRITE_ATTRIBUTES lets the fallback clear a read-only attribute before deleting.
+        h, _, attrs, tag = self._child(name, DELETE | FILE_WRITE_ATTRIBUTES)
         return h, attrs, tag
 
     def unlink(self, name: str) -> None:

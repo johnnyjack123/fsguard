@@ -418,6 +418,19 @@ def test_delete_tree_limits(root: str) -> None:
     assert os.listdir(os.path.join(root, "t")) == []
 
 
+def test_read_only_files_are_deleted(root: str) -> None:
+    single = _file(os.path.join(root, "ro.txt"), "r")
+    nested = _file(os.path.join(root, "objects", "ab", "cdef"), "git object")
+    for path in (single, nested):
+        os.chmod(path, 0o444)
+    guard = Guard()
+    guard.add_root(root, READ_WRITE)
+    guard.delete_file(single)
+    stats = guard.delete_tree(os.path.join(root, "objects"))
+    assert (stats.files, stats.dirs) == (1, 2)
+    assert os.listdir(root) == []
+
+
 def test_trash(sandbox: str, root: str) -> None:
     trash = os.path.join(root, ".trash")
     path = _file(os.path.join(root, "a.txt"), "a")
