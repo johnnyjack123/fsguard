@@ -6,8 +6,9 @@ A single, dependency-free file (Python 3.8+). Run it in CI or before a build:
     python check_update.py [--path .] [--current 0.1.0] [--fail-on-any] [--no-fail-on-security]
 
 It finds the pinned fsguard versions in Cargo.toml/Cargo.lock, package.json/package-lock.json,
-requirements*.txt/pyproject.toml/setup.cfg and CMake files, asks the GitHub API for the releases
-of `johnnyjack123/fsguard` (or `--repo`), and then
+requirements*.txt/pyproject.toml/setup.cfg, CMake files, pubspec.yaml/pubspec.lock and .NET
+project files (*.csproj, Directory.Packages.props), asks the GitHub API for the releases of
+`johnnyjack123/fsguard` (or `--repo`), and then
 
 - prints a warning for every newer release (exit 0),
 - fails (exit 1) if a newer release is marked as a security fix: its release notes contain a
@@ -34,7 +35,7 @@ from typing import Iterator, List, Optional, Sequence, Tuple
 VERSION = "0.1.0"
 DEFAULT_REPO = "johnnyjack123/fsguard"
 SKIP_DIRS = {".git", "node_modules", "target", ".venv", "venv", "__pycache__", "build", "dist",
-             "out", ".worktrees", ".tox"}
+             "out", ".worktrees", ".tox", ".dart_tool", "obj", ".tools"}
 SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 SECURITY_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s*security\b", re.IGNORECASE | re.MULTILINE)
 
@@ -72,7 +73,37 @@ _PATTERNS = {
                      re.compile(r"^\s*fsguard\s*==\s*(\d+\.\d+\.\d+)", re.M)],
     "cmake": [re.compile(r"GIT_REPOSITORY\s+\S*fsguard\S*\s+GIT_TAG\s+(v?\d+\.\d+\.\d+)", re.I),
               re.compile(r"fsguard[^\n]*?/archive/(?:refs/tags/)?(v?\d+\.\d+\.\d+)\.(?:zip|tar\.gz)", re.I)],
+    "dotnet": [re.compile(r"<Package(?:Reference|Version)\b[^>]*?\bInclude\s*=\s*\"fsguard\"[^>]*?"
+                          r"\bVersion\s*=\s*\"\[?(\d+\.\d+\.\d+)", re.I),
+               re.compile(r"<Package(?:Reference|Version)\b[^>]*?\bVersion\s*=\s*\"\[?(\d+\.\d+\.\d+)[^\"]*\""
+                          r"[^>]*?\bInclude\s*=\s*\"fsguard\"", re.I)],
 }
+
+_PUB_BLOCK_RE = re.compile(r"^( *)fsguard:[ \t]*(\S[^\n#]*)?(?:#.*)?$", re.M)
+_PUB_KEY_RE = re.compile(r"^\s*(ref|version):\s*[\"']?[=^~>]*\s*(v?\d+\.\d+\.\d+)", re.M)
+
+
+def _pub_pins(text: str) -> Iterator[str]:
+    """Versions of an fsguard entry in pubspec.yaml or pubspec.lock.
+
+    A git dependency pins `ref: vX.Y.Z` (or a `version` constraint with `tag_pattern`); the lock
+    file records `version: "X.Y.Z"`. Only the lines indented below `fsguard:` belong to it.
+    """
+    for m in _PUB_BLOCK_RE.finditer(text):
+        inline = (m.group(2) or "").strip().strip("\"'")
+        if inline:
+            v = re.match(r"[=^~>]*\s*(\d+\.\d+\.\d+)", inline)
+            if v:
+                yield v.group(1)
+            continue
+        indent = len(m.group(1))
+        block = []
+        for line in text[m.end():].splitlines()[1:]:
+            if line.strip() and len(line) - len(line.lstrip(" ")) <= indent:
+                break
+            block.append(line)
+        for k in _PUB_KEY_RE.finditer("\n".join(block)):
+            yield k.group(2)
 
 
 def _kind(filename: str) -> Optional[str]:
@@ -83,6 +114,11 @@ def _kind(filename: str) -> Optional[str]:
         return "requirements"
     if filename == "CMakeLists.txt" or filename.endswith(".cmake"):
         return "cmake"
+    if filename in ("pubspec.yaml", "pubspec.lock"):
+        return "pub"
+    if filename.endswith((".csproj", ".fsproj", ".vbproj")) or filename in (
+            "Directory.Packages.props", "Directory.Build.props"):
+        return "dotnet"
     return None
 
 
@@ -100,11 +136,15 @@ def find_pins(root: str) -> List[Pin]:
                     text = fh.read()
             except OSError:
                 continue
-            if "fsguard" not in text:
+            if "fsguard" not in text.lower():
+                continue
+            rel = os.path.relpath(path, root)
+            if kind == "pub":
+                pins.extend(Pin(rel, v.lstrip("v")) for v in _pub_pins(text))
                 continue
             for pattern in _PATTERNS[kind]:
                 for m in pattern.finditer(text):
-                    pins.append(Pin(os.path.relpath(path, root), m.group(1).lstrip("v")))
+                    pins.append(Pin(rel, m.group(1).lstrip("v")))
     unique = {(p.file, p.version): p for p in pins}
     return sorted(unique.values(), key=lambda p: (p.file, p.version))
 

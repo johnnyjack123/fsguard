@@ -116,6 +116,21 @@ class PinTests(unittest.TestCase):
         "cpp/CMakeLists.txt": "FetchContent_Declare(fsguard\n  GIT_REPOSITORY https://github.com/johnnyjack123/fsguard.git\n  GIT_TAG v0.1.0\n  SOURCE_SUBDIR cpp)\n",
         "node_modules/fsguard/package.json": '{"name": "fsguard", "version": "0.0.1"}\n',
         "other/Cargo.toml": '[dependencies]\nserde = "1"\n',
+        "app/pubspec.yaml": (
+            "name: app\ndependencies:\n  collection: ^1.18.0\n  fsguard:\n    git:\n"
+            "      url: https://github.com/johnnyjack123/fsguard\n      ref: v0.1.0\n      path: dart\n"
+            "  path: ^1.9.0\n  fsguard_extras: ^2.0.0\n"),
+        "app/pubspec.lock": (
+            'packages:\n  fsguard:\n    dependency: "direct main"\n    description:\n      path: dart\n'
+            '      ref: "v0.1.0"\n      resolved-ref: abc\n      url: "https://github.com/johnnyjack123/fsguard"\n'
+            '    source: git\n    version: "0.1.0"\n  path:\n    version: "1.9.0"\n'),
+        "hosted/pubspec.yaml": "dependencies:\n  fsguard: ^0.3.0\n",
+        "net/App.csproj": (
+            '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n'
+            '    <PackageReference Include="Serilog" Version="4.0.0" />\n'
+            '    <PackageReference Include="Fsguard" Version="0.1.0" />\n  </ItemGroup>\n</Project>\n'),
+        "net/Directory.Packages.props": '<Project><ItemGroup><PackageVersion Version="0.2.1" Include="Fsguard" /></ItemGroup></Project>\n',
+        "net/obj/project.assets.json": '{"libraries": {"Fsguard/0.0.1": {}}}\n',
     }
 
     def test_find_pins(self) -> None:
@@ -129,7 +144,12 @@ class PinTests(unittest.TestCase):
         self.assertEqual(pins, [
             ("Cargo.lock", "0.1.0"),
             ("Cargo.toml", "0.1.0"),
+            ("app/pubspec.lock", "0.1.0"),
+            ("app/pubspec.yaml", "0.1.0"),
             ("cpp/CMakeLists.txt", "0.1.0"),
+            ("hosted/pubspec.yaml", "0.3.0"),
+            ("net/App.csproj", "0.1.0"),
+            ("net/Directory.Packages.props", "0.2.1"),
             ("py/pyproject.toml", "0.2.0"),
             ("py/requirements.txt", "0.1.0"),
             ("web/package-lock.json", "0.1.1"),

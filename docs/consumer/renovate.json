@@ -60,6 +60,33 @@
     },
     {
       "customType": "regex",
+      "description": "fsguard pinned by git tag in pubspec.yaml (Dart, Flutter)",
+      "managerFilePatterns": [
+        "/(^|/)pubspec\\.yaml$/"
+      ],
+      "matchStrings": [
+        "fsguard:\\s*\\n\\s+git:\\s*\\n(?:\\s+[^\\n]*\\n)*?\\s+ref:\\s*[\"']?v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "fsguard NuGet package from the GitHub release in .NET project files",
+      "managerFilePatterns": [
+        "/\\.(cs|fs|vb)proj$/",
+        "/(^|/)Directory\\.(Packages|Build)\\.props$/"
+      ],
+      "matchStrings": [
+        "<Package(?:Reference|Version)\\s+Include=\"Fsguard\"\\s+Version=\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "johnnyjack123/fsguard",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "tag of the fsguard update checker in workflows",
       "managerFilePatterns": [
         "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
