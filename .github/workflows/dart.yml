@@ -2,7 +2,7 @@ name: dart
 
 on:
   push:
-    branches: [main]
+    branches: [main, wip/dart] # TEMPORARY: wip/dart until dart.yml is on main
     paths: ["dart/**", "conformance/**", "spec/**", ".github/workflows/dart.yml"]
   pull_request:
     paths: ["dart/**", "conformance/**", "spec/**", ".github/workflows/dart.yml"]
