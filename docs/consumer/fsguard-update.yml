@@ -1,0 +1,30 @@
+# Copy to .github/workflows/fsguard-update.yml in a project that uses fsguard.
+# Warns on every newer fsguard release and fails when a newer release is a security fix, so a
+# security release cannot be missed even when nobody merges the Renovate PR.
+name: fsguard update check
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # While fsguard is private, store a fine-grained token with read access to it as
+      # FSGUARD_TOKEN; once it is public the default token is enough.
+      - name: check for newer fsguard releases
+        env:
+          FSGUARD_TOKEN: ${{ secrets.FSGUARD_TOKEN || github.token }}
+          FSGUARD_TAG: v0.1.0 # the tag of the checker itself; Renovate keeps it current
+        run: |
+          curl -fsSL -H "Authorization: Bearer $FSGUARD_TOKEN" -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/johnnyjack123/fsguard/contents/tools/check_update.py?ref=$FSGUARD_TAG" \
+            -o "$RUNNER_TEMP/check_update.py"
+          python3 "$RUNNER_TEMP/check_update.py" --path .

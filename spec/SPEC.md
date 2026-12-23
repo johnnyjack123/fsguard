@@ -147,6 +147,11 @@ Resolution is the same for both: the last component is **never** followed.
    Windows, `realpath(3)` on POSIX), which follows every link and expands 8.3 short names. On macOS
    the result MUST carry the on-disk letter case (see the implementation notes).
 4. The resolved path is `C = canonical(A) + (P minus A) + name`.
+5. **Windows and macOS:** if an entry exists at `C` (checked without following a link), its last
+   component is replaced by the name stored in the directory. Otherwise an 8.3 short name
+   (`SECRET~1` for `secretstuff`) or, on a case-insensitive volume, a different letter case in the
+   last component would slip past deny patterns and root matching. A link in the last component is
+   not followed: its own stored name is used.
 
 Links in the intermediate components of `N` are therefore followed, and the decision is made on the
 place they actually lead to. A link can never lead out of the registered roots, because the
@@ -176,7 +181,8 @@ For one path the checks run in this order; the first failing check produces the 
 4. `denied-by-pattern` (section 5);
 5. `root-protected`: the operation would delete or rename a directory root itself (`delete_dir`,
    `delete_tree` without `contents_only`, `rename` source or destination), or `delete_tree`/`rename`
-   would take a registered directory root below `C` with it;
+   would take a registered directory root below `C` with it, or a delete would move the trash
+   directory (10.5) into itself;
 6. `link-in-path`: the last component is a link (symlink, junction or any other name-surrogate
    reparse point) and the operation is a content operation, or `write`, `append` or `copy` would
    replace it;
@@ -342,7 +348,7 @@ Languages MAY add subclasses or categories. Codes:
 | invalid path | `invalid-path`, `ambiguous-path`, `device-namespace`, `alternate-data-stream`, `trailing-dot-or-space`, `device-name`, `absolute-path`, `parent-reference` |
 | limits | `quota-exceeded`, `delete-limit-exceeded`, `marker-missing` |
 | file system | `not-found`, `already-exists`, `is-a-directory`, `not-a-directory`, `directory-not-empty`, `cross-device`, `io-error` |
-| other | `race-detected`, `invalid-policy`, `unsupported` |
+| other | `race-detected`, `invalid-policy`, `unsupported`, `vetoed` |
 
 `race-detected` means the verified handle (section 8) did not match the checked path: something
 changed the file system between check and use. `op` is one of: `read`, `write`, `append`,
@@ -387,7 +393,9 @@ replacing a root's parent directory.
 synchronously, once per operation, **after the decision and before the file system is touched**,
 also for denied operations. The event carries `op`, `path`, `target`, `allowed`, `code`, `root`
 and `dry_run`. If the hook raises, the operation is aborted and the hook's error propagates; a
-hook can therefore veto operations.
+hook can therefore veto operations. In languages where the hook reports failure by returning an
+error value instead of raising (Rust), the operation fails with the code `vetoed` and the hook's
+message.
 
 ### 9.2 Dry run
 
@@ -437,7 +445,9 @@ With the guard option `trash_dir` (a directory inside a root that grants `create
 `invalid-policy` when the policy is loaded; created on first use), `delete_file`, `delete_dir` and `delete_tree` move the entry into the trash directory as
 `<UTC yyyymmddThhmmssZ>-<6 hex digits>-<name>` instead of deleting it, unless the call passes
 `permanent: true`. The source still needs `delete`. All checks of `delete_tree` phase 1 still apply.
-Moving across volumes fails with `cross-device`; nothing is deleted then. The operating system's
+Moving across volumes fails with `cross-device`; nothing is deleted then. If the trash directory
+lies inside the entry being deleted, or is that entry, the call fails with `root-protected` and
+nothing is moved; with `permanent: true` the normal rules apply. The operating system's
 recycle bin is not used: it lies outside the registered roots, and moving data there is not
 reversible for the program.
 
@@ -494,10 +504,17 @@ a coarse version of the policy for the rest of the process's life. It is irrever
 - **Linux (Landlock, Rust, C++, Python):** a ruleset handles the write-type rights
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
   from ABI 2) and, with `restrict_reads`, `READ_FILE` and `READ_DIR`. Each root grants:
-  `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`; `modify` → `WRITE_FILE`,
-  `TRUNCATE`, and `REMOVE_FILE` because an atomic replace is a removal for Landlock; `delete` →
-  `REMOVE_FILE`, `REMOVE_DIR`; `rename` → `REFER`, `REMOVE_FILE`, `REMOVE_DIR`. `/dev/null` keeps
-  `WRITE_FILE`. Then `PR_SET_NO_NEW_PRIVS` and `landlock_restrict_self`. Landlock restricts the
+  `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`, and `WRITE_FILE` plus
+  `REMOVE_FILE` because Landlock checks opening a new file for writing as `WRITE_FILE` and the
+  rename that completes an atomic write as a removal from the temporary name; `modify` →
+  `WRITE_FILE`, `TRUNCATE`, and `MAKE_REG` plus `REMOVE_FILE` because an atomic replace creates a
+  temporary file and renames it over the target, which Landlock sees as a creation and a removal;
+  `delete` → `REMOVE_FILE`, `REMOVE_DIR`; `rename` → `REFER`, `REMOVE_FILE`, `REMOVE_DIR`.
+  `/dev/null` keeps `WRITE_FILE`. Then `PR_SET_NO_NEW_PRIVS` and `landlock_restrict_self`. So at
+  kernel level a `create` root also allows overwriting and removing files; the user-space guard
+  keeps the finer distinction. Implementations MUST NOT pass `O_TRUNC` when they create a new file
+  (Landlock checks it as `TRUNCATE`, which a `create`-only root lacks); `O_CREAT | O_EXCL` without
+  `O_TRUNC` is enough for a file that does not exist yet. Landlock restricts the
   calling thread and threads and processes it creates afterwards, so call it early, before
   starting threads. Landlock unions rules, so nested read-only roots inside a read-write root and
   deny patterns are enforced only by the user-space guard. With `restrict_reads` the program must
