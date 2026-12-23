@@ -1,0 +1,36 @@
+# fsguard for Python
+
+Deny-by-default file-system guard. A program registers the locations it needs, each with the
+smallest permission set, and performs every file operation through the guard. Paths are resolved
+before every decision, links never lead out of the registered roots, recursive deletes never
+follow links and stop at a circuit breaker.
+
+Python 3.10 or newer, no dependencies. Full documentation, the permission model and the
+per-platform guarantees: <https://github.com/johnnyjack123/fsguard>.
+
+## Install
+
+```sh
+pip install "fsguard @ git+https://github.com/johnnyjack123/fsguard@v0.1.0#subdirectory=python"
+```
+
+## Quick start
+
+```python
+from fsguard import Guard, Perm, READ_ONLY
+
+with Guard() as guard:
+    # Least privilege: read-only input, an output folder that may only gain new files.
+    guard.add_root("/home/me/Documents/in", READ_ONLY, name="in", deny=[".git"])
+    guard.add_root("/home/me/.local/share/myapp", Perm.READ | Perm.CREATE, name="data")
+
+    text = guard.read_text("/home/me/Documents/in/notes.txt")
+    out = guard.join("data", "reports", "notes.md")  # rejects "..", absolute paths, CON …
+    guard.write(out, text.upper(), create_parents=True)  # atomic: temp file + rename
+
+    guard.delete_file("/home/me/Documents/in/notes.txt")  # AccessDenied: no delete permission
+```
+
+Errors are `fsguard.FsGuardError` subclasses with a stable `code` (`outside-roots`,
+`permission-missing`, `denied-by-pattern`, …); `AccessDenied` is also a `PermissionError`,
+`NotFound` a `FileNotFoundError`.
