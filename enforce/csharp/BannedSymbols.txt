@@ -1,0 +1,47 @@
+T:System.IO.File;Use Fsguard.Guard (Read, ReadText, Write, Append, Copy, Rename, DeleteFile, Exists, Metadata, Open): https://github.com/johnnyjack123/fsguard
+T:System.IO.Directory;Use Fsguard.Guard (ListDir, CreateDir, DeleteDir, DeleteTree, Exists, EnableTemp): https://github.com/johnnyjack123/fsguard
+T:System.IO.FileInfo;Use Fsguard.Guard (Metadata, Read, Write, Rename, DeleteFile): https://github.com/johnnyjack123/fsguard
+T:System.IO.DirectoryInfo;Use Fsguard.Guard (ListDir, CreateDir, DeleteTree): https://github.com/johnnyjack123/fsguard
+M:System.IO.FileSystemInfo.Delete;Use Fsguard.Guard.DeleteFile or DeleteTree
+M:System.IO.FileSystemInfo.CreateAsSymbolicLink(System.String);fsguard does not create links
+P:System.IO.FileSystemInfo.Attributes;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.CreationTime;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.CreationTimeUtc;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.LastAccessTime;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.LastAccessTimeUtc;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.LastWriteTime;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.LastWriteTimeUtc;Use Fsguard.Guard.Metadata
+P:System.IO.FileSystemInfo.UnixFileMode;fsguard does not change permissions
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare,System.Int32);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare,System.Int32,System.Boolean);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare,System.Int32,System.IO.FileOptions);Use Fsguard.Guard.Open
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileStreamOptions);Use Fsguard.Guard.Open
+M:System.IO.StreamWriter.#ctor(System.String);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding,System.Int32);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamWriter.#ctor(System.String,System.IO.FileStreamOptions);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamWriter.#ctor(System.String,System.Text.Encoding,System.IO.FileStreamOptions);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.Boolean);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding,System.Boolean);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding,System.Boolean,System.Int32);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.IO.FileStreamOptions);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding,System.Boolean,System.IO.FileStreamOptions);Use Fsguard.Guard.Open and wrap the stream
+M:System.IO.Path.GetTempFileName;Use Fsguard.Guard.TempFile
+M:System.IO.Path.GetTempPath;Use Fsguard.Guard.EnableTemp, TempFile or TempDir
+T:System.IO.Compression.ZipFile;Open the archive with Fsguard.Guard.Open and write entries through the guard
+T:System.IO.Compression.ZipFileExtensions;Write entries through Fsguard.Guard (and Guard.SafeJoin for entry names)
+T:System.Formats.Tar.TarFile;Open the archive with Fsguard.Guard.Open and write entries through the guard
+M:System.Formats.Tar.TarEntry.ExtractToFile(System.String,System.Boolean);Write entries through Fsguard.Guard (and Guard.SafeJoin for entry names)
+M:System.Formats.Tar.TarEntry.ExtractToFileAsync(System.String,System.Boolean,System.Threading.CancellationToken);Write entries through Fsguard.Guard (and Guard.SafeJoin for entry names)
+M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String);Open the file with Fsguard.Guard.Open and map its handle
+M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode);Open the file with Fsguard.Guard.Open and map its handle
+M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode,System.String);Open the file with Fsguard.Guard.Open and map its handle
+M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode,System.String,System.Int64);Open the file with Fsguard.Guard.Open and map its handle
+M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode,System.String,System.Int64,System.IO.MemoryMappedFiles.MemoryMappedFileAccess);Open the file with Fsguard.Guard.Open and map its handle
+T:Microsoft.VisualBasic.FileIO.FileSystem;Use Fsguard.Guard

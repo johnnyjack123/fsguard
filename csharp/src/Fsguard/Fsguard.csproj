@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net8.0 is the oldest target the library supports; it also runs on .NET 9 and 10. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Fsguard</RootNamespace>
+    <AssemblyName>Fsguard</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+
+    <IsPackable>true</IsPackable>
+    <PackageId>Fsguard</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>johnnyjack123 and contributors</Authors>
+    <Description>Deny-by-default file-system guard: register the folders a program may touch, each with the smallest permission set, and route every file operation through the guard.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/johnnyjack123/fsguard</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/johnnyjack123/fsguard</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>filesystem;security;sandbox;path-traversal;least-privilege</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\..\LICENSE-MIT" Pack="true" PackagePath="\" />
+    <None Include="..\..\..\LICENSE-APACHE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fsguard.Tests" />
+  </ItemGroup>
+
+</Project>

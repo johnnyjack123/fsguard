@@ -28,6 +28,16 @@ cpp/build*/
 build/
 out/
 
+# .NET
+csharp/**/bin/
+csharp/**/obj/
+enforce/fixtures/csharp/bin/
+enforce/fixtures/csharp/obj/
+*.nupkg
+*.snupkg
+.vs/
+*.user
+
 # Local worktrees and portable toolchains used during development
 .worktrees/
 .tools/

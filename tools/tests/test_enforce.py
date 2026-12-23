@@ -2,7 +2,8 @@
 
 Each test runs the real linter and is skipped when it is not installed:
 clippy (cargo), ruff (`python -m ruff` or ruff on PATH), ESLint (ESLINT_BIN, path to the eslint
-executable) and clang-tidy >= 19 (on PATH, or CLANG_TIDY_BIN).
+executable), clang-tidy >= 19 (on PATH, or CLANG_TIDY_BIN) and the .NET SDK for the banned-API
+analyzer (dotnet on PATH, or DOTNET_BIN).
 """
 
 from __future__ import annotations
@@ -78,6 +79,23 @@ class EnforceTests(unittest.TestCase):
                    "--", "-std=c++17"], ENFORCE)
         found: Set[int] = {int(m.group(1)) for m in re.finditer(r"tidy_fixture\.cpp:(\d+):\d+: (?:warning|error)", res.stdout)}
         self.assertEqual(found, marked(fixture, "TIDY"), res.stdout[-3000:] + res.stderr[-1000:])
+
+    def test_banned_api_analyzer(self) -> None:
+        dotnet = os.environ.get("DOTNET_BIN") or shutil.which("dotnet")
+        if not dotnet:
+            self.skipTest("dotnet not installed")
+        if not run([dotnet, "--list-sdks"], ENFORCE).stdout.strip():
+            self.skipTest("no .NET SDK installed (runtime only)")
+        project =os.path.join(ENFORCE, "fixtures", "csharp", "Fixture.csproj")
+        env = dict(os.environ, DOTNET_CLI_UI_LANGUAGE="en", DOTNET_CLI_TELEMETRY_OPTOUT="1",
+                   DOTNET_NOLOGO="1", MSBUILDDISABLENODEREUSE="1")
+        # Build outputs go to a temporary artifacts folder so the fixture directory stays clean.
+        with tempfile.TemporaryDirectory() as artifacts:
+            res = run([dotnet, "build", project, "--artifacts-path", artifacts, "--disable-build-servers",
+                       "-nologo", "-clp:NoSummary"], ENFORCE, env)
+        self.assertEqual(res.returncode, 0, res.stdout[-3000:] + res.stderr[-1000:])
+        found = {int(m.group(1)) for m in re.finditer(r"Bypass\.cs\((\d+),\d+\): warning RS0030", res.stdout)}
+        self.assertEqual(found, marked(FIXTURES["csharp"], "BANNED"), res.stdout[-3000:])
 
 
 if __name__ == "__main__":

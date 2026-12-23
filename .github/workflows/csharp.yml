@@ -45,10 +45,50 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet build Fsguard.slnx -c Release -warnaserror
       - run: dotnet test --solution Fsguard.slnx -c Release --no-build
-      - name: pack (smoke test)
+      - name: pack and consume the package (smoke test)
         run: |
-          dotnet pack src/Fsguard/Fsguard.csproj -c Release --no-build -o "$RUNNER_TEMP/nupkg"
-          unzip -l "$RUNNER_TEMP"/nupkg/Fsguard.*.nupkg
+          feed="$RUNNER_TEMP/nupkg"
+          dotnet pack src/Fsguard/Fsguard.csproj -c Release --no-build -o "$feed"
+          version="$(dotnet msbuild src/Fsguard/Fsguard.csproj -getProperty:Version)"
+          # A consumer outside the repository, set up as csharp/README.md describes.
+          app="$RUNNER_TEMP/consumer"
+          mkdir -p "$app"
+          cat > "$app/nuget.config" <<EOF
+          <configuration>
+            <packageSources>
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              <add key="fsguard" value="$feed" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+              <packageSource key="fsguard"><package pattern="Fsguard" /></packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          cat > "$app/Consumer.csproj" <<EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net10.0</TargetFramework>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <Nullable>enable</Nullable>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Fsguard" Version="$version" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cat > "$app/Program.cs" <<'EOF'
+          using Fsguard;
+          using var guard = new Guard();
+          var file = Guard.SafeJoin(guard.EnableTemp(), "hello.txt");
+          guard.WriteText(file, "fsguard package works");
+          Console.WriteLine(guard.ReadText(file));
+          EOF
+          dotnet build "$app/Consumer.csproj" -c Release
+          out="$(dotnet run --project "$app/Consumer.csproj" -c Release --no-build)"
+          echo "$out"
+          test "$out" = "fsguard package works"
 
   # macOS minutes are expensive in private repositories.
   test-macos:

@@ -99,6 +99,37 @@ class CppTests(unittest.TestCase):
         self.assertEqual(lines(src, "cpp"), [5, 10])
 
 
+class CSharpTests(unittest.TestCase):
+    def test_strings_comments_and_member_calls(self) -> None:
+        src = (
+            'var a = @"C:\\dir\\" + "File.Delete(x)";\n'
+            'var b = @"say ""File.Delete(p)"" here";\n'
+            'var c = """\n'
+            '    Directory.Delete(p, true);\n'
+            '    """;\n'
+            'var d = $"{Path.Join(p, "a")}" + Path.GetFileName(p);\n'
+            '// File.WriteAllText(p, x);\n'
+            'using var r = new StreamReader(stream);\n'
+            'stream.CopyTo(other); list.Remove(x); Directory.GetParent(p);\n'
+            'File.Delete(p); // fsguard: allow(test)\n'
+            'File.Exists(p);\n'
+            '[DllImport("kernel32")] static extern bool DeleteFileW(string p);\n'
+        )
+        found = [(f.line, f.kind) for f in bypass_scan.scan_source("x.cs", src, "csharp")]
+        self.assertEqual(found, [(11, "read"), (12, "write")])
+
+    def test_cli_knows_csharp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "A.cs")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("System.IO.File.Move(a, b);\n")
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                status = bypass_scan.main([tmp, "--lang", "csharp", "--format", "json"])
+            self.assertEqual(status, 1)
+            self.assertEqual([f["rule"] for f in json.loads(out.getvalue())], ["csharp/system-io"])
+
+
 class DartTests(unittest.TestCase):
     def test_strings_comments_and_prefixes(self) -> None:
         src = (

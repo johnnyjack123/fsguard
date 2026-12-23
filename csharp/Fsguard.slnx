@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fsguard/Fsguard.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fsguard.Tests/Fsguard.Tests.csproj" />
+  </Folder>
+</Solution>
