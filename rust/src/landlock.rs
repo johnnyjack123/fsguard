@@ -107,7 +107,9 @@ fn rights(bits: u8) -> u64 {
         r |= READ_FILE | READ_DIR;
     }
     if has(crate::Perms::CREATE) {
-        r |= MAKE_REG | MAKE_DIR;
+        // Writing the new file is checked as WRITE_FILE, and the rename that completes an atomic
+        // write as REMOVE_FILE.
+        r |= MAKE_REG | MAKE_DIR | WRITE_FILE | REMOVE_FILE;
     }
     if has(crate::Perms::MODIFY) {
         // An atomic replace creates a temporary file and renames it over the target, which

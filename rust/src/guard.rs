@@ -1366,7 +1366,10 @@ impl Guard {
             if info.kind == Kind::Dir {
                 return Err(Error::new(Code::IsADirectory, op, &c.t.path));
             }
-            f.set_len(0).map_err(ioerr)?;
+            // A new file is empty; truncating it would need Landlock's TRUNCATE right.
+            if !created {
+                f.set_len(0).map_err(ioerr)?;
+            }
             f.write_all(data).map_err(ioerr)?;
             if opts.fsync {
                 f.sync_all().map_err(ioerr)?;
@@ -1519,7 +1522,9 @@ impl Guard {
             if !created && info.nlink > 1 {
                 return Err(fail(Code::HardLink));
             }
-            out.set_len(0).map_err(ioerr)?;
+            if !created {
+                out.set_len(0).map_err(ioerr)?;
+            }
             io::copy(&mut f, &mut out).map_err(ioerr)?;
         } else {
             sys::write_atomic(&b.loc, &mut f, opts.overwrite, true).map_err(ioerr)?;
@@ -1924,7 +1929,7 @@ impl Guard {
         if mode.writes() && !created && info.nlink > 1 {
             return Err(fail(Code::HardLink));
         }
-        if mode == OpenMode::Write {
+        if mode == OpenMode::Write && !created {
             f.set_len(0)
                 .map_err(|e| Error::io(op, &c.t.path, None, e))?;
         }

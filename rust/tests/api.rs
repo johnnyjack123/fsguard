@@ -635,6 +635,7 @@ fn landlock_in_a_child_process() {
         g.add_root(dir.join("root"), Perms::READ_WRITE).unwrap();
         g.add_root(dir.join("edit"), Perms::READ | Perms::MODIFY)
             .unwrap();
+        g.add_root(dir.join("drop"), Perms::CREATE).unwrap();
         let status = g.apply_kernel_sandbox(false);
         if !status.applied {
             println!("LANDLOCK-UNSUPPORTED {}", status.reason);
@@ -648,6 +649,14 @@ fn landlock_in_a_child_process() {
         // An atomic write in a modify-only root still works under the kernel rules.
         g.write(dir.join("edit/e.txt"), "edited").unwrap();
         g.write(dir.join("root/via-guard.txt"), "ok").unwrap();
+        // So do new files, opens and copies in a create-only root.
+        g.write(dir.join("drop/new.txt"), "new").unwrap();
+        g.open(dir.join("drop/opened.txt"), OpenMode::Write)
+            .unwrap()
+            .write_all(b"opened")
+            .unwrap();
+        g.copy(dir.join("edit/e.txt"), dir.join("drop/copied.txt"))
+            .unwrap();
         assert_eq!(
             g.write(dir.join("outside/s.txt"), "x").unwrap_err().code(),
             Code::OutsideRoots
@@ -658,6 +667,7 @@ fn landlock_in_a_child_process() {
     let sb = Sandbox::new("landlock");
     sb.dir("root");
     sb.file("edit/e.txt", "e");
+    sb.dir("drop");
     sb.file("outside/s.txt", "s");
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
@@ -679,6 +689,11 @@ fn landlock_in_a_child_process() {
         .lines()
         .find(|l| l.starts_with("LANDLOCK-UNSUPPORTED"))
     {
+        // CI sets this where the kernel is known to support Landlock, so a skip cannot hide a bug.
+        assert!(
+            std::env::var_os("FSGUARD_REQUIRE_LANDLOCK").is_none(),
+            "Landlock required but {line}"
+        );
         eprintln!("skipping: {line}");
         return;
     }
@@ -689,6 +704,10 @@ fn landlock_in_a_child_process() {
         fs::read_to_string(sb.0.join("edit/e.txt")).unwrap(),
         "edited"
     );
+    for (name, content) in [("new", "new"), ("opened", "opened"), ("copied", "edited")] {
+        let p = sb.0.join("drop").join(format!("{name}.txt"));
+        assert_eq!(fs::read_to_string(p).unwrap(), content);
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
