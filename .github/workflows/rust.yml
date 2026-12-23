@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # GitHub's Linux runners support Landlock; the kernel-sandbox test must not skip there.
+  FSGUARD_REQUIRE_LANDLOCK: "1"
+
 concurrency:
   group: rust-${{ github.ref }}
   cancel-in-progress: true
