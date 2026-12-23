@@ -147,6 +147,11 @@ Resolution is the same for both: the last component is **never** followed.
    Windows, `realpath(3)` on POSIX), which follows every link and expands 8.3 short names. On macOS
    the result MUST carry the on-disk letter case (see the implementation notes).
 4. The resolved path is `C = canonical(A) + (P minus A) + name`.
+5. **Windows and macOS:** if an entry exists at `C` (checked without following a link), its last
+   component is replaced by the name stored in the directory. Otherwise an 8.3 short name
+   (`SECRET~1` for `secretstuff`) or, on a case-insensitive volume, a different letter case in the
+   last component would slip past deny patterns and root matching. A link in the last component is
+   not followed: its own stored name is used.
 
 Links in the intermediate components of `N` are therefore followed, and the decision is made on the
 place they actually lead to. A link can never lead out of the registered roots, because the
@@ -176,7 +181,8 @@ For one path the checks run in this order; the first failing check produces the 
 4. `denied-by-pattern` (section 5);
 5. `root-protected`: the operation would delete or rename a directory root itself (`delete_dir`,
    `delete_tree` without `contents_only`, `rename` source or destination), or `delete_tree`/`rename`
-   would take a registered directory root below `C` with it;
+   would take a registered directory root below `C` with it, or a delete would move the trash
+   directory (10.5) into itself;
 6. `link-in-path`: the last component is a link (symlink, junction or any other name-surrogate
    reparse point) and the operation is a content operation, or `write`, `append` or `copy` would
    replace it;
@@ -342,7 +348,7 @@ Languages MAY add subclasses or categories. Codes:
 | invalid path | `invalid-path`, `ambiguous-path`, `device-namespace`, `alternate-data-stream`, `trailing-dot-or-space`, `device-name`, `absolute-path`, `parent-reference` |
 | limits | `quota-exceeded`, `delete-limit-exceeded`, `marker-missing` |
 | file system | `not-found`, `already-exists`, `is-a-directory`, `not-a-directory`, `directory-not-empty`, `cross-device`, `io-error` |
-| other | `race-detected`, `invalid-policy`, `unsupported` |
+| other | `race-detected`, `invalid-policy`, `unsupported`, `vetoed` |
 
 `race-detected` means the verified handle (section 8) did not match the checked path: something
 changed the file system between check and use. `op` is one of: `read`, `write`, `append`,
@@ -439,7 +445,9 @@ With the guard option `trash_dir` (a directory inside a root that grants `create
 `invalid-policy` when the policy is loaded; created on first use), `delete_file`, `delete_dir` and `delete_tree` move the entry into the trash directory as
 `<UTC yyyymmddThhmmssZ>-<6 hex digits>-<name>` instead of deleting it, unless the call passes
 `permanent: true`. The source still needs `delete`. All checks of `delete_tree` phase 1 still apply.
-Moving across volumes fails with `cross-device`; nothing is deleted then. The operating system's
+Moving across volumes fails with `cross-device`; nothing is deleted then. If the trash directory
+lies inside the entry being deleted, or is that entry, the call fails with `root-protected` and
+nothing is moved; with `permanent: true` the normal rules apply. The operating system's
 recycle bin is not used: it lies outside the registered roots, and moving data there is not
 reversible for the program.
 
