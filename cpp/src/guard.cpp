@@ -1789,9 +1789,9 @@ DeleteStats Guard::delete_tree(const std::filesystem::path& path, const TreeOpti
     c.permanent = options.permanent;
     Target t = g.gate(s, path, c);
     return g.run(Op::delete_tree, t, nullptr, [&]() -> DeleteStats {
+        // Phase 1 runs in dry runs too, so a missing tree is still not-found (spec 9.2).
         if (!t.info.exists) {
-            // A dry run reports only the decision, not what deleting would reveal.
-            if (options.missing_ok || s.dry_run) {
+            if (options.missing_ok) {
                 return {};
             }
             GuardImpl::raise(Code::not_found, Op::delete_tree, t);
