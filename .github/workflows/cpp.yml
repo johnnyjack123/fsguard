@@ -43,6 +43,10 @@ jobs:
           fi
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
+      - name: summary
+        if: always()
+        shell: bash
+        run: grep -hE '^(unit tests|conformance):|^(SKIP|FAIL) ' build/Testing/Temporary/LastTest.log || true
 
   # macOS minutes are expensive in private repositories.
   test-macos:
