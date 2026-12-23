@@ -12,6 +12,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The CommonJS build relies on TypeScript 5's node10 resolution.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types must match the oldest supported Node.js (20), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /python
     schedule:
