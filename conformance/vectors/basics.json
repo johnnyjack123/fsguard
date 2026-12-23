@@ -1,0 +1,407 @@
+{
+  "vectors": [
+    {
+      "id": "basics/empty-guard-denies",
+      "description": "A guard without roots allows nothing.",
+      "setup": [{ "file": "root/a.txt", "content": "hello" }],
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "error": "outside-roots" } },
+        { "op": "exists", "path": "${S}/root/a.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "x", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "missing": "root/b.txt" }]
+    },
+    {
+      "id": "basics/read-only-root",
+      "description": "A read-only root allows reading and nothing else.",
+      "setup": [
+        { "file": "root/a.txt", "content": "hello" },
+        { "dir": "root/sub" },
+        { "file": "root/sub/b.txt", "content": "bee" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "hello" } },
+        { "op": "read", "path": "${S}/root/sub/b.txt", "expect": { "ok": true, "content": "bee" } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["a.txt", "sub"] } },
+        { "op": "exists", "path": "${S}/root/a.txt", "expect": { "ok": true, "value": true } },
+        { "op": "exists", "path": "${S}/root/nope.txt", "expect": { "ok": true, "value": false } },
+        { "op": "exists", "path": "${S}/root/no/such/dir/x", "expect": { "ok": true, "value": false } },
+        { "op": "metadata", "path": "${S}/root/a.txt", "expect": { "ok": true, "kind": "file", "size": 5 } },
+        { "op": "metadata", "path": "${S}/root/sub", "expect": { "ok": true, "kind": "dir", "size": 0 } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "changed", "expect": { "error": "permission-missing" } },
+        { "op": "write", "path": "${S}/root/new.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "append", "path": "${S}/root/a.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "create_dir", "path": "${S}/root/newdir", "expect": { "error": "permission-missing" } },
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "error": "permission-missing" } },
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/z.txt", "expect": { "error": "permission-missing" } },
+        { "op": "delete_tree", "path": "${S}/root/sub", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "hello" },
+        { "missing": "root/new.txt" },
+        { "missing": "root/newdir" },
+        { "missing": "root/z.txt" },
+        { "exists": "root/sub/b.txt" }
+      ]
+    },
+    {
+      "id": "basics/outside-roots",
+      "description": "Siblings, parents and lookalike prefixes of a root are outside it.",
+      "setup": [
+        { "file": "root/a.txt", "content": "in" },
+        { "file": "outside/s.txt", "content": "secret" },
+        { "file": "root2/x.txt", "content": "prefix" },
+        { "file": "top.txt", "content": "top" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "read", "path": "${S}/root2/x.txt", "expect": { "error": "outside-roots" } },
+        { "op": "read", "path": "${S}/top.txt", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/outside/new.txt", "content": "x", "expect": { "error": "outside-roots" } },
+        { "op": "delete_file", "path": "${S}/outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/outside", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [
+        { "content": "outside/s.txt", "equals": "secret" },
+        { "missing": "outside/new.txt" },
+        { "exists": "root2/x.txt" },
+        { "exists": "top.txt" }
+      ]
+    },
+    {
+      "id": "basics/dotdot-normalization",
+      "description": "Parent references are resolved lexically before the decision.",
+      "setup": [
+        { "file": "root/a.txt", "content": "hello" },
+        { "dir": "root/sub" },
+        { "file": "outside/s.txt", "content": "secret" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/sub/../a.txt", "expect": { "ok": true, "content": "hello" } },
+        { "op": "read", "path": "${S}/root/./sub/./../a.txt", "expect": { "ok": true, "content": "hello" } },
+        { "op": "read", "path": "${S}/root/../outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "read", "path": "${S}/root/sub/../../outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/../outside/s.txt", "content": "pwned", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/root/sub/../..", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/sub/../b.txt", "content": "bee", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "outside/s.txt", "equals": "secret" },
+        { "content": "root/b.txt", "equals": "bee" }
+      ]
+    },
+    {
+      "id": "basics/create-only",
+      "description": "create allows new files but not overwriting existing ones.",
+      "setup": [{ "file": "root/old.txt", "content": "old" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["read", "create"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/new.txt", "content": "new", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/new.txt", "expect": { "ok": true, "content": "new" } },
+        { "op": "write", "path": "${S}/root/old.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "append", "path": "${S}/root/old.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "append", "path": "${S}/root/log.txt", "content": "first", "expect": { "ok": true } },
+        { "op": "create_dir", "path": "${S}/root/d", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/new.txt", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "root/old.txt", "equals": "old" },
+        { "content": "root/new.txt", "equals": "new" },
+        { "content": "root/log.txt", "equals": "first" },
+        { "exists": "root/d" }
+      ]
+    },
+    {
+      "id": "basics/modify-only",
+      "description": "modify allows changing existing files but not creating new ones.",
+      "setup": [{ "file": "root/a.txt", "content": "one" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["read", "modify"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/a.txt", "content": "two", "expect": { "ok": true } },
+        { "op": "append", "path": "${S}/root/a.txt", "content": "+3", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "two+3" } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "three", "options": { "atomic": false }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "three" },
+        { "missing": "root/b.txt" },
+        { "count": "root", "equals": 1 }
+      ]
+    },
+    {
+      "id": "basics/write-options",
+      "description": "overwrite, create_parents and append create behave as specified.",
+      "setup": [{ "file": "root/a.txt", "content": "one" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/a.txt", "content": "x", "options": { "overwrite": false }, "expect": { "error": "already-exists" } },
+        { "op": "write", "path": "${S}/root/deep/er/f.txt", "content": "x", "expect": { "error": "not-found" } },
+        { "op": "write", "path": "${S}/root/deep/er/f.txt", "content": "deep", "options": { "create_parents": true }, "expect": { "ok": true } },
+        { "op": "append", "path": "${S}/root/missing.txt", "content": "x", "options": { "create": false }, "expect": { "error": "not-found" } },
+        { "op": "write", "path": "${S}/root/deep", "content": "x", "expect": { "error": "is-a-directory" } },
+        { "op": "read", "path": "${S}/root/deep", "expect": { "error": "is-a-directory" } },
+        { "op": "read", "path": "${S}/root/none.txt", "expect": { "error": "not-found" } },
+        { "op": "list_dir", "path": "${S}/root/a.txt", "expect": { "error": "not-a-directory" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "one" },
+        { "content": "root/deep/er/f.txt", "equals": "deep" },
+        { "missing": "root/missing.txt" }
+      ]
+    },
+    {
+      "id": "basics/create-dir",
+      "description": "create_dir with parents and exist_ok.",
+      "setup": [{ "dir": "root/existing" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["read", "create"] }] },
+      "steps": [
+        { "op": "create_dir", "path": "${S}/root/a/b/c", "expect": { "error": "not-found" } },
+        { "op": "create_dir", "path": "${S}/root/a/b/c", "options": { "parents": true }, "expect": { "ok": true } },
+        { "op": "create_dir", "path": "${S}/root/existing", "expect": { "error": "already-exists" } },
+        { "op": "create_dir", "path": "${S}/root/existing", "options": { "exist_ok": true }, "expect": { "ok": true } },
+        { "op": "create_dir", "path": "${S}/outside", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "exists": "root/a/b/c" }, { "missing": "outside" }]
+    },
+    {
+      "id": "basics/copy",
+      "description": "copy needs read on the source and create or modify on the destination.",
+      "setup": [
+        { "file": "in/a.txt", "content": "alpha" },
+        { "file": "out/exists.txt", "content": "old" },
+        { "dir": "in/dir" }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "in", "path": "${S}/in", "perms": "read-only" },
+          { "name": "out", "path": "${S}/out", "perms": ["read", "create"] }
+        ]
+      },
+      "steps": [
+        { "op": "copy", "path": "${S}/in/a.txt", "target": "${S}/out/a.txt", "expect": { "ok": true } },
+        { "op": "copy", "path": "${S}/in/a.txt", "target": "${S}/out/exists.txt", "expect": { "error": "already-exists" } },
+        { "op": "copy", "path": "${S}/in/a.txt", "target": "${S}/out/exists.txt", "options": { "overwrite": true }, "expect": { "error": "permission-missing" } },
+        { "op": "copy", "path": "${S}/out/a.txt", "target": "${S}/in/b.txt", "expect": { "error": "permission-missing" } },
+        { "op": "copy", "path": "${S}/in/dir", "target": "${S}/out/dir", "expect": { "error": "is-a-directory" } },
+        { "op": "copy", "path": "${S}/in/none.txt", "target": "${S}/out/none.txt", "expect": { "error": "not-found" } }
+      ],
+      "after": [
+        { "content": "out/a.txt", "equals": "alpha" },
+        { "content": "out/exists.txt", "equals": "old" },
+        { "missing": "in/b.txt" },
+        { "missing": "out/dir" }
+      ]
+    },
+    {
+      "id": "basics/rename",
+      "description": "rename needs rename on the source and create or modify on the destination.",
+      "setup": [
+        { "file": "inbox/a.txt", "content": "alpha" },
+        { "file": "inbox/b.txt", "content": "bravo" },
+        { "file": "inbox/c.txt", "content": "charlie" },
+        { "file": "lib/taken.txt", "content": "taken" },
+        { "dir": "inbox/folder" },
+        { "file": "inbox/folder/x.txt", "content": "x" }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "inbox", "path": "${S}/inbox", "perms": ["read", "rename"] },
+          { "name": "lib", "path": "${S}/lib", "perms": ["read", "create"] }
+        ]
+      },
+      "steps": [
+        { "op": "rename", "path": "${S}/inbox/a.txt", "target": "${S}/lib/a.txt", "expect": { "ok": true } },
+        { "op": "rename", "path": "${S}/inbox/b.txt", "target": "${S}/lib/taken.txt", "expect": { "error": "already-exists" } },
+        { "op": "rename", "path": "${S}/inbox/b.txt", "target": "${S}/lib/taken.txt", "options": { "overwrite": true }, "expect": { "error": "permission-missing" } },
+        { "op": "rename", "path": "${S}/lib/taken.txt", "target": "${S}/inbox/t.txt", "expect": { "error": "permission-missing" } },
+        { "op": "rename", "path": "${S}/inbox/c.txt", "target": "${S}/inbox/c2.txt", "expect": { "error": "permission-missing" } },
+        { "op": "rename", "path": "${S}/inbox/folder", "target": "${S}/lib/folder", "expect": { "ok": true } },
+        { "op": "rename", "path": "${S}/inbox/none.txt", "target": "${S}/lib/none.txt", "expect": { "error": "not-found" } }
+      ],
+      "after": [
+        { "missing": "inbox/a.txt" },
+        { "content": "lib/a.txt", "equals": "alpha" },
+        { "content": "lib/taken.txt", "equals": "taken" },
+        { "content": "inbox/b.txt", "equals": "bravo" },
+        { "content": "inbox/c.txt", "equals": "charlie" },
+        { "content": "lib/folder/x.txt", "equals": "x" },
+        { "missing": "inbox/folder" }
+      ]
+    },
+    {
+      "id": "basics/rename-overwrite",
+      "description": "rename with overwrite replaces a file when modify is granted.",
+      "setup": [
+        { "file": "root/a.txt", "content": "new" },
+        { "file": "root/b.txt", "content": "old" },
+        { "dir": "root/d" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/b.txt", "options": { "overwrite": true }, "expect": { "ok": true } },
+        { "op": "rename", "path": "${S}/root/b.txt", "target": "${S}/root/d", "options": { "overwrite": true }, "expect": { "error": "is-a-directory" } }
+      ],
+      "after": [
+        { "missing": "root/a.txt" },
+        { "content": "root/b.txt", "equals": "new" }
+      ]
+    },
+    {
+      "id": "basics/delete",
+      "description": "delete_file and delete_dir.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "dir": "root/empty" },
+        { "file": "root/full/x.txt", "content": "x" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "error": "not-found" } },
+        { "op": "delete_file", "path": "${S}/root/empty", "expect": { "error": "is-a-directory" } },
+        { "op": "delete_dir", "path": "${S}/root/full", "expect": { "error": "directory-not-empty" } },
+        { "op": "delete_dir", "path": "${S}/root/empty", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/a.txt" },
+        { "missing": "root/empty" },
+        { "exists": "root/full/x.txt" }
+      ]
+    },
+    {
+      "id": "basics/root-protected",
+      "description": "A directory root itself cannot be deleted or renamed; its contents can.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "root/sub/b.txt", "content": "b" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root", "expect": { "error": "root-protected" } },
+        { "op": "delete_dir", "path": "${S}/root", "expect": { "error": "root-protected" } },
+        { "op": "rename", "path": "${S}/root", "target": "${S}/root/moved", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/root", "options": { "contents_only": true }, "expect": { "ok": true, "stats": { "files": 2, "dirs": 1, "bytes": 2 } } }
+      ],
+      "after": [{ "exists": "root" }, { "count": "root", "equals": 0 }]
+    },
+    {
+      "id": "basics/nested-roots-most-specific-wins",
+      "description": "A nested read-only root carves an exception out of a read-write root.",
+      "setup": [
+        { "file": "proj/a.txt", "content": "a" },
+        { "file": "proj/config/settings.json", "content": "{}" }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "proj", "path": "${S}/proj", "perms": "read-write" },
+          { "name": "config", "path": "${S}/proj/config", "perms": "read-only" }
+        ]
+      },
+      "steps": [
+        { "op": "write", "path": "${S}/proj/b.txt", "content": "b", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/proj/config/settings.json", "content": "{\"x\":1}", "expect": { "error": "permission-missing" } },
+        { "op": "read", "path": "${S}/proj/config/settings.json", "expect": { "ok": true, "content": "{}" } },
+        { "op": "delete_tree", "path": "${S}/proj/config", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/proj", "options": { "contents_only": true }, "expect": { "error": "root-protected" } },
+        { "op": "explain", "for": "write", "path": "${S}/proj/config/new.json", "expect": { "allowed": false, "code": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "proj/config/settings.json", "equals": "{}" },
+        { "exists": "proj/a.txt" },
+        { "exists": "proj/b.txt" }
+      ]
+    },
+    {
+      "id": "basics/open-modes",
+      "description": "open checks the permissions of its mode.",
+      "setup": [{ "file": "root/a.txt", "content": "hello" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "r", "expect": { "ok": true, "content": "hello" } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "x", "content": "x", "expect": { "error": "already-exists" } },
+        { "op": "open", "path": "${S}/root/b.txt", "mode": "x", "content": "bee", "expect": { "ok": true } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "a", "content": "!", "expect": { "ok": true } },
+        { "op": "open", "path": "${S}/root/c.txt", "mode": "w", "content": "sea", "expect": { "ok": true } },
+        { "op": "open", "path": "${S}/root/none.txt", "mode": "r", "expect": { "error": "not-found" } },
+        { "op": "open", "path": "${S}/root/none.txt", "mode": "r+", "expect": { "error": "not-found" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "hello!" },
+        { "content": "root/b.txt", "equals": "bee" },
+        { "content": "root/c.txt", "equals": "sea" }
+      ]
+    },
+    {
+      "id": "basics/open-modes-read-only",
+      "description": "Writing modes are denied on a read-only root.",
+      "setup": [{ "file": "root/a.txt", "content": "hello" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "r", "expect": { "ok": true, "content": "hello" } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "w", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "a", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "r+", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "open", "path": "${S}/root/n.txt", "mode": "x", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "explain", "for": "open:r", "path": "${S}/root/a.txt", "expect": { "allowed": true, "code": "allowed" } },
+        { "op": "explain", "for": "open:w", "path": "${S}/root/a.txt", "expect": { "allowed": false, "code": "permission-missing" } }
+      ],
+      "after": [{ "content": "root/a.txt", "equals": "hello" }, { "missing": "root/n.txt" }]
+    },
+    {
+      "id": "basics/long-paths",
+      "description": "Paths longer than 260 characters work.",
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccc/dddddddddddddddddddddddddddddddddddddddddddddddddd/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/ffffffffffffffffffffffffffffffffffffffffffffffffff/long.txt", "content": "far", "options": { "create_parents": true }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccc/dddddddddddddddddddddddddddddddddddddddddddddddddd/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/ffffffffffffffffffffffffffffffffffffffffffffffffff/long.txt", "expect": { "ok": true, "content": "far" } },
+        { "op": "delete_tree", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expect": { "ok": true, "stats": { "files": 1, "dirs": 6, "bytes": 3 } } }
+      ],
+      "after": [{ "count": "root", "equals": 0 }]
+    },
+    {
+      "id": "basics/explain",
+      "description": "explain reports decisions without changing anything.",
+      "setup": [{ "file": "root/a.txt", "content": "a" }, { "file": "outside/s.txt", "content": "s" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["read", "create"] }] },
+      "steps": [
+        { "op": "explain", "for": "read", "path": "${S}/root/a.txt", "expect": { "allowed": true, "code": "allowed" } },
+        { "op": "explain", "for": "write", "path": "${S}/root/new.txt", "expect": { "allowed": true, "code": "allowed" } },
+        { "op": "explain", "for": "write", "path": "${S}/root/a.txt", "expect": { "allowed": false, "code": "permission-missing" } },
+        { "op": "explain", "for": "delete_file", "path": "${S}/root/a.txt", "expect": { "allowed": false, "code": "permission-missing" } },
+        { "op": "explain", "for": "read", "path": "${S}/outside/s.txt", "expect": { "allowed": false, "code": "outside-roots" } },
+        { "op": "explain", "for": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/b.txt", "expect": { "allowed": true, "code": "allowed" } },
+        { "op": "explain", "for": "copy", "path": "${S}/outside/s.txt", "target": "${S}/root/b.txt", "expect": { "allowed": false, "code": "outside-roots" } }
+      ],
+      "after": [{ "missing": "root/new.txt" }, { "missing": "root/b.txt" }, { "exists": "root/a.txt" }]
+    },
+    {
+      "id": "basics/dynamic-roots",
+      "description": "Roots can be added and removed at run time.",
+      "setup": [{ "file": "root/a.txt", "content": "a" }, { "file": "other/b.txt", "content": "b" }],
+      "policy": { "version": 1, "roots": [{ "name": "root", "path": "${S}/root" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/other/b.txt", "expect": { "error": "outside-roots" } },
+        { "op": "add_root", "root": { "name": "other", "path": "${S}/other", "perms": "read-only" }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/other/b.txt", "expect": { "ok": true, "content": "b" } },
+        { "op": "add_root", "root": { "name": "other", "path": "${S}/root" }, "expect": { "error": "invalid-policy" } },
+        { "op": "add_root", "root": { "name": "again", "path": "${S}/other" }, "expect": { "error": "invalid-policy" } },
+        { "op": "add_root", "root": { "name": "missing", "path": "${S}/does-not-exist" }, "expect": { "error": "invalid-policy" } },
+        { "op": "remove_root", "name": "other", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/other/b.txt", "expect": { "error": "outside-roots" } },
+        { "op": "remove_root", "name": "other", "expect": { "error": "invalid-policy" } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "x", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "content": "root/a.txt", "equals": "a" }]
+    }
+  ]
+}

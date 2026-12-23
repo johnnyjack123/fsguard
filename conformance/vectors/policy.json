@@ -1,0 +1,59 @@
+{
+  "vectors": [
+    {
+      "id": "policy/invalid-documents",
+      "description": "Malformed policies are rejected with invalid-policy.",
+      "setup": [{ "dir": "root" }],
+      "steps": [
+        { "op": "load_policy", "policy": { "roots": [] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 2, "roots": [] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1 }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [], "dryrun": true }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perm": "read-write" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["read", "write"] }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "everything" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only", "quota_bytes": -1 }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "create": "yes" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "perms": "read-only" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/missing" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${NOPE}/root" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${env:FSGUARD_CONFORMANCE_SURELY_UNSET}/root" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "name": "a", "path": "${S}/root" }, { "name": "a", "path": "${S}" }] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "max_delete_files": "many", "roots": [] }, "expect": { "error": "invalid-policy" } },
+        { "op": "load_policy", "policy": { "version": 1, "trash_dir": "${S}/root/trash", "roots": [{ "path": "${S}/root", "perms": "read-only" }] }, "expect": { "error": "invalid-policy" } }
+      ]
+    },
+    {
+      "id": "policy/valid-documents",
+      "description": "Permission spellings, defaults and create.",
+      "setup": [{ "file": "root/a.txt", "content": "a" }],
+      "steps": [
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root" }] }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "b", "expect": { "error": "permission-missing" } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": ["create", "read"] }] }, "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "b", "expect": { "ok": true } },
+        { "op": "load_policy", "policy": { "$schema": "x", "version": 1, "roots": [{ "path": "${S}/made/by/policy", "perms": "read-write", "create": true }] }, "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/made/by/policy/c.txt", "content": "c", "expect": { "ok": true } },
+        { "op": "load_policy", "policy": { "version": 1, "roots": [] }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "content": "root/b.txt", "equals": "b" }, { "content": "made/by/policy/c.txt", "equals": "c" }]
+    },
+    {
+      "id": "policy/file-root",
+      "description": "A root may be a single file; it covers exactly that file and is written in place.",
+      "setup": [{ "file": "dir/picked.txt", "content": "old" }, { "file": "dir/other.txt", "content": "o" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/dir/picked.txt", "perms": ["read", "modify"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/dir/picked.txt", "expect": { "ok": true, "content": "old" } },
+        { "op": "write", "path": "${S}/dir/picked.txt", "content": "new", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/dir/other.txt", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}/dir", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/dir/picked.txt.bak", "content": "x", "expect": { "error": "outside-roots" } },
+        { "op": "delete_file", "path": "${S}/dir/picked.txt", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "content": "dir/picked.txt", "equals": "new" }, { "count": "dir", "equals": 2 }]
+    }
+  ]
+}

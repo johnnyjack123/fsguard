@@ -1,0 +1,204 @@
+{
+  "vectors": [
+    {
+      "id": "deny/unanchored-name",
+      "description": "A pattern without a slash matches a component at any depth, and everything below it.",
+      "setup": [
+        { "file": "root/.git/config", "content": "c" },
+        { "file": "root/sub/.git/HEAD", "content": "h" },
+        { "file": "root/gitx/file.txt", "content": "ok" },
+        { "file": "root/a.txt", "content": "a" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".git"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/.git/config", "expect": { "error": "denied-by-pattern" } },
+        { "op": "exists", "path": "${S}/root/.git", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/sub/.git/HEAD", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/.git/new", "content": "x", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_tree", "path": "${S}/root/.git", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/gitx/file.txt", "expect": { "ok": true, "content": "ok" } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["a.txt", "gitx", "sub"] } },
+        { "op": "list_dir", "path": "${S}/root/sub", "expect": { "ok": true, "entries": [] } },
+        { "op": "explain", "for": "read", "path": "${S}/root/.git/config", "expect": { "allowed": false, "code": "denied-by-pattern" } }
+      ],
+      "after": [{ "exists": "root/.git/config" }, { "missing": "root/.git/new" }]
+    },
+    {
+      "id": "deny/case-insensitive",
+      "description": "Deny patterns match case-insensitively on every platform.",
+      "setup": [
+        { "file": "root/A.KEY", "content": "k" },
+        { "file": "root/Secrets/x.txt", "content": "s" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["*.key", "secrets"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/A.KEY", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/Secrets/x.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/new.Key", "content": "x", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [{ "missing": "root/new.Key" }]
+    },
+    {
+      "id": "deny/anchored",
+      "description": "A pattern with a slash, or a leading slash, is anchored at the root.",
+      "setup": [
+        { "file": "root/build/out.o", "content": "o" },
+        { "file": "root/src/build/keep.txt", "content": "k" },
+        { "file": "root/cfg/secret/key.txt", "content": "s" },
+        { "file": "root/other/cfg/secret/key.txt", "content": "fine" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only", "deny": ["/build", "cfg/secret"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/build/out.o", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/src/build/keep.txt", "expect": { "ok": true, "content": "k" } },
+        { "op": "read", "path": "${S}/root/cfg/secret/key.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/other/cfg/secret/key.txt", "expect": { "ok": true, "content": "fine" } },
+        { "op": "list_dir", "path": "${S}/root/cfg", "expect": { "ok": true, "entries": [] } }
+      ]
+    },
+    {
+      "id": "deny/globstar",
+      "description": "** matches zero or more components.",
+      "setup": [
+        { "file": "root/cache/a.tmp", "content": "1" },
+        { "file": "root/x/y/cache/b.tmp", "content": "2" },
+        { "file": "root/x/y/cache/c.txt", "content": "3" },
+        { "file": "root/data/inner/file", "content": "4" },
+        { "file": "root/data2", "content": "5" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only", "deny": ["**/cache/*.tmp", "data/**"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/cache/a.tmp", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/x/y/cache/b.tmp", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/x/y/cache/c.txt", "expect": { "ok": true, "content": "3" } },
+        { "op": "read", "path": "${S}/root/data/inner/file", "expect": { "error": "denied-by-pattern" } },
+        { "op": "exists", "path": "${S}/root/data", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/data2", "expect": { "ok": true, "content": "5" } }
+      ]
+    },
+    {
+      "id": "deny/question-mark-and-backslash",
+      "description": "? matches one character; a backslash in a pattern is a separator.",
+      "setup": [
+        { "file": "root/log1.txt", "content": "1" },
+        { "file": "root/log12.txt", "content": "12" },
+        { "file": "root/a/b/c.txt", "content": "c" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only", "deny": ["log?.txt", "a\\b"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/log1.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/log12.txt", "expect": { "ok": true, "content": "12" } },
+        { "op": "read", "path": "${S}/root/a/b/c.txt", "expect": { "error": "denied-by-pattern" } }
+      ]
+    },
+    {
+      "id": "deny/global-patterns",
+      "description": "Top-level deny patterns apply to every root; the root itself never matches.",
+      "setup": [
+        { "file": "one/id.pem", "content": "p" },
+        { "file": "two/sub/id.pem", "content": "p" },
+        { "file": "two/ok.txt", "content": "ok" },
+        { "file": "secret.pem/inside.txt", "content": "root itself" }
+      ],
+      "policy": {
+        "version": 1,
+        "deny": ["*.pem"],
+        "roots": [
+          { "path": "${S}/one", "perms": "read-only" },
+          { "path": "${S}/two", "perms": "read-only" },
+          { "path": "${S}/secret.pem", "perms": "read-only" }
+        ]
+      },
+      "steps": [
+        { "op": "read", "path": "${S}/one/id.pem", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/two/sub/id.pem", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/two/ok.txt", "expect": { "ok": true, "content": "ok" } },
+        { "op": "read", "path": "${S}/secret.pem/inside.txt", "expect": { "ok": true, "content": "root itself" } }
+      ]
+    },
+    {
+      "id": "deny/delete-tree-all-or-nothing",
+      "description": "delete_tree deletes nothing if any entry below it is denied.",
+      "setup": [
+        { "file": "root/proj/a.txt", "content": "a" },
+        { "file": "root/proj/b.txt", "content": "b" },
+        { "file": "root/proj/.git/config", "content": "c" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".git"] }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/proj", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "exists": "root/proj/a.txt" },
+        { "exists": "root/proj/b.txt" },
+        { "exists": "root/proj/.git/config" }
+      ]
+    },
+    {
+      "id": "deny/rename-into-denied",
+      "description": "Neither end of a rename or copy may match a deny pattern.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "root/x.secret", "content": "s" },
+        { "dir": "root/vault" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["vault", "*.secret"] }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/vault/a.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/vault/a.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "rename", "path": "${S}/root/x.secret", "target": "${S}/root/x.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/a.secret", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "exists": "root/a.txt" },
+        { "exists": "root/x.secret" },
+        { "count": "root/vault", "equals": 0 }
+      ]
+    },
+    {
+      "id": "deny/short-name-alias",
+      "description": "An 8.3 short name cannot bypass a deny pattern.",
+      "platforms": ["windows"],
+      "requires": ["shortnames"],
+      "setup": [{ "file": "root/secretstuff/k.txt", "content": "k" }, { "file": "root/LongDirectoryName/f.txt", "content": "f" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["secretstuff"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}\\root\\SECRET~1\\k.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_tree", "path": "${S}\\root\\SECRET~1", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}\\root\\LONGDI~1\\f.txt", "expect": { "ok": true, "content": "f" } }
+      ],
+      "after": [{ "exists": "root/secretstuff/k.txt" }]
+    },
+    {
+      "id": "deny/symlink-alias",
+      "description": "A link inside a root cannot bypass a deny pattern: the resolved location is checked.",
+      "requires": ["symlink"],
+      "setup": [
+        { "file": "root/.git/config", "content": "c" },
+        { "symlink": "root/alias", "target": "root/.git", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".git"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/alias/config", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/alias/config", "content": "x", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [{ "content": "root/.git/config", "equals": "c" }]
+    },
+    {
+      "id": "deny/junction-alias",
+      "description": "A junction inside a root cannot bypass a deny pattern.",
+      "platforms": ["windows"],
+      "requires": ["junction"],
+      "setup": [
+        { "file": "root/.git/config", "content": "c" },
+        { "junction": "root/alias", "target": "root/.git" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".git"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/alias/config", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_file", "path": "${S}/root/alias/config", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [{ "content": "root/.git/config", "equals": "c" }]
+    }
+  ]
+}

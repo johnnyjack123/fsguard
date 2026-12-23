@@ -1,0 +1,173 @@
+{
+  "vectors": [
+    {
+      "id": "delete/circuit-breaker-files",
+      "description": "delete_tree refuses to delete more files than allowed, and deletes nothing then.",
+      "setup": [
+        { "file": "root/d/1.txt", "content": "1" },
+        { "file": "root/d/2.txt", "content": "2" },
+        { "file": "root/d/3.txt", "content": "3" },
+        { "file": "root/d/sub/4.txt", "content": "4" },
+        { "file": "root/d/sub/5.txt", "content": "5" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_files": 4 }, "expect": { "error": "delete-limit-exceeded" } },
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_files": 5 }, "expect": { "ok": true, "stats": { "files": 5, "dirs": 2, "bytes": 5 } } }
+      ],
+      "after": [{ "missing": "root/d" }]
+    },
+    {
+      "id": "delete/circuit-breaker-files-untouched",
+      "description": "After a refused delete_tree every file is still there.",
+      "setup": [
+        { "file": "root/d/1.txt", "content": "1" },
+        { "file": "root/d/2.txt", "content": "2" },
+        { "file": "root/d/3.txt", "content": "3" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_files": 2 }, "expect": { "error": "delete-limit-exceeded" } }
+      ],
+      "after": [{ "count": "root/d", "equals": 3 }]
+    },
+    {
+      "id": "delete/circuit-breaker-bytes",
+      "description": "delete_tree refuses to delete more bytes than allowed.",
+      "setup": [
+        { "file": "root/d/a.txt", "content": "0123456789" },
+        { "file": "root/d/b.txt", "content": "0123456789" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_bytes": 19 }, "expect": { "error": "delete-limit-exceeded" } },
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_bytes": 20 }, "expect": { "ok": true, "stats": { "files": 2, "dirs": 1, "bytes": 20 } } }
+      ],
+      "after": [{ "missing": "root/d" }]
+    },
+    {
+      "id": "delete/circuit-breaker-from-policy",
+      "description": "The guard-wide limits come from the policy; a call can raise them.",
+      "setup": [
+        { "file": "root/d/1.txt", "content": "1" },
+        { "file": "root/d/2.txt", "content": "2" },
+        { "file": "root/d/3.txt", "content": "3" }
+      ],
+      "policy": { "version": 1, "max_delete_files": 2, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "error": "delete-limit-exceeded" } },
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_files": 3 }, "expect": { "ok": true, "stats": { "files": 3, "dirs": 1, "bytes": 3 } } }
+      ],
+      "after": [{ "missing": "root/d" }]
+    },
+    {
+      "id": "delete/ownership-marker",
+      "description": "With require_marker, only directories created with a marker can be deleted recursively.",
+      "setup": [{ "file": "root/foreign/f.txt", "content": "f" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/foreign", "options": { "require_marker": true }, "expect": { "error": "marker-missing" } },
+        { "op": "create_dir", "path": "${S}/root/mine", "options": { "marker": true }, "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/mine/x.txt", "content": "x", "expect": { "ok": true } },
+        { "op": "list_dir", "path": "${S}/root/mine", "expect": { "ok": true, "entries": ["x.txt"] } },
+        { "op": "delete_tree", "path": "${S}/root/mine", "options": { "require_marker": true }, "expect": { "ok": true, "stats": { "files": 2, "dirs": 1, "bytes": 1 } } }
+      ],
+      "after": [{ "exists": "root/foreign/f.txt" }, { "missing": "root/mine" }]
+    },
+    {
+      "id": "delete/ownership-marker-from-policy",
+      "description": "require_marker in the policy applies to every delete_tree; a call can turn it off.",
+      "setup": [{ "file": "root/foreign/f.txt", "content": "f" }],
+      "policy": { "version": 1, "require_marker": true, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/foreign", "expect": { "error": "marker-missing" } },
+        { "op": "delete_tree", "path": "${S}/root/foreign", "options": { "require_marker": false }, "expect": { "ok": true } }
+      ],
+      "after": [{ "missing": "root/foreign" }]
+    },
+    {
+      "id": "delete/marker-only-directory-is-empty",
+      "description": "delete_dir treats a directory that holds only the marker as empty.",
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "create_dir", "path": "${S}/root/m", "options": { "marker": true }, "expect": { "ok": true } },
+        { "op": "list_dir", "path": "${S}/root/m", "expect": { "ok": true, "entries": [] } },
+        { "op": "delete_dir", "path": "${S}/root/m", "expect": { "ok": true } }
+      ],
+      "after": [{ "missing": "root/m" }]
+    },
+    {
+      "id": "delete/missing-and-single-file",
+      "description": "delete_tree on a missing path and on a file.",
+      "setup": [{ "file": "root/f.txt", "content": "abc" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/none", "expect": { "error": "not-found" } },
+        { "op": "delete_tree", "path": "${S}/root/none", "options": { "missing_ok": true }, "expect": { "ok": true, "stats": { "files": 0, "dirs": 0, "bytes": 0 } } },
+        { "op": "delete_tree", "path": "${S}/root/f.txt", "expect": { "ok": true, "stats": { "files": 1, "dirs": 0, "bytes": 3 } } }
+      ],
+      "after": [{ "missing": "root/f.txt" }]
+    },
+    {
+      "id": "delete/permission-per-entry",
+      "description": "Every entry of a tree is judged by its own most specific root.",
+      "setup": [
+        { "file": "root/d/a.txt", "content": "a" },
+        { "file": "root/d/keep.txt", "content": "k" }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "root", "path": "${S}/root", "perms": "read-write" },
+          { "name": "keep", "path": "${S}/root/d/keep.txt", "perms": "read-only" }
+        ]
+      },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "exists": "root/d/a.txt" }, { "exists": "root/d/keep.txt" }]
+    },
+    {
+      "id": "delete/trash",
+      "description": "With trash_dir, deletes move entries into the trash unless permanent is requested.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "root/b.txt", "content": "b" },
+        { "file": "root/tree/x.txt", "content": "x" },
+        { "dir": "root/emptydir" }
+      ],
+      "policy": { "version": 1, "trash_dir": "${S}/root/.trash", "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/tree", "expect": { "ok": true, "stats": { "files": 1, "dirs": 1, "bytes": 1 } } },
+        { "op": "delete_dir", "path": "${S}/root/emptydir", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/b.txt", "options": { "permanent": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/a.txt" },
+        { "missing": "root/b.txt" },
+        { "missing": "root/tree" },
+        { "missing": "root/emptydir" },
+        { "count": "root/.trash", "equals": 3 }
+      ]
+    },
+    {
+      "id": "delete/trash-needs-delete-permission",
+      "description": "Moving to the trash still needs delete on the source.",
+      "setup": [{ "file": "in/a.txt", "content": "a" }, { "dir": "data" }],
+      "policy": {
+        "version": 1,
+        "trash_dir": "${S}/data/trash",
+        "roots": [
+          { "name": "in", "path": "${S}/in", "perms": ["read", "create"] },
+          { "name": "data", "path": "${S}/data", "perms": "read-write" }
+        ]
+      },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/in/a.txt", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "exists": "in/a.txt" }]
+    }
+  ]
+}

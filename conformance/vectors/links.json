@@ -1,0 +1,288 @@
+{
+  "vectors": [
+    {
+      "id": "links/dir-symlink-to-outside",
+      "description": "A directory symlink inside a root cannot lead out of it.",
+      "requires": ["symlink"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/s.txt", "content": "secret" },
+        { "symlink": "root/out", "target": "outside", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/out/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/out/new.txt", "content": "x", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/out/s.txt", "content": "pwned", "expect": { "error": "outside-roots" } },
+        { "op": "delete_file", "path": "${S}/root/out/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "create_dir", "path": "${S}/root/out/d", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}/root/out", "expect": { "error": "link-in-path" } },
+        { "op": "copy", "path": "${S}/root/out/s.txt", "target": "${S}/root/copy.txt", "expect": { "error": "outside-roots" } },
+        { "op": "metadata", "path": "${S}/root/out", "expect": { "ok": true, "kind": "link" } },
+        { "op": "exists", "path": "${S}/root/out", "expect": { "ok": true, "value": true } }
+      ],
+      "after": [
+        { "content": "outside/s.txt", "equals": "secret" },
+        { "missing": "outside/new.txt" },
+        { "missing": "outside/d" },
+        { "missing": "root/copy.txt" }
+      ]
+    },
+    {
+      "id": "links/junction-to-outside",
+      "description": "A junction inside a root cannot lead out of it.",
+      "platforms": ["windows"],
+      "requires": ["junction"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/s.txt", "content": "secret" },
+        { "junction": "root/out", "target": "outside" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/out/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/out/new.txt", "content": "x", "expect": { "error": "outside-roots" } },
+        { "op": "delete_file", "path": "${S}/root/out/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}/root/out", "expect": { "error": "link-in-path" } },
+        { "op": "metadata", "path": "${S}/root/out", "expect": { "ok": true, "kind": "link" } }
+      ],
+      "after": [{ "content": "outside/s.txt", "equals": "secret" }, { "missing": "outside/new.txt" }]
+    },
+    {
+      "id": "links/final-file-symlink",
+      "description": "A link as the last component is never followed by content operations.",
+      "requires": ["symlink"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/s.txt", "content": "secret" },
+        { "file": "root/inner.txt", "content": "inner" },
+        { "symlink": "root/slink", "target": "outside/s.txt" },
+        { "symlink": "root/ilink", "target": "root/inner.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/slink", "expect": { "error": "link-in-path" } },
+        { "op": "read", "path": "${S}/root/ilink", "expect": { "error": "link-in-path" } },
+        { "op": "write", "path": "${S}/root/slink", "content": "pwned", "expect": { "error": "link-in-path" } },
+        { "op": "append", "path": "${S}/root/slink", "content": "pwned", "expect": { "error": "link-in-path" } },
+        { "op": "open", "path": "${S}/root/slink", "mode": "r", "expect": { "error": "link-in-path" } },
+        { "op": "open", "path": "${S}/root/slink", "mode": "w", "content": "pwned", "expect": { "error": "link-in-path" } },
+        { "op": "copy", "path": "${S}/root/slink", "target": "${S}/root/c.txt", "expect": { "error": "link-in-path" } },
+        { "op": "copy", "path": "${S}/root/inner.txt", "target": "${S}/root/slink", "options": { "overwrite": true }, "expect": { "error": "link-in-path" } },
+        { "op": "metadata", "path": "${S}/root/slink", "expect": { "ok": true, "kind": "link", "size": 0 } },
+        { "op": "explain", "for": "read", "path": "${S}/root/slink", "expect": { "allowed": false, "code": "link-in-path" } },
+        { "op": "rename", "path": "${S}/root/slink", "target": "${S}/root/slink2", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/slink2", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "outside/s.txt", "equals": "secret" },
+        { "missing": "root/slink" },
+        { "missing": "root/slink2" },
+        { "missing": "root/c.txt" },
+        { "content": "root/inner.txt", "equals": "inner" }
+      ]
+    },
+    {
+      "id": "links/dangling-symlink",
+      "description": "Writing through a dangling link is refused; the target is never created.",
+      "requires": ["symlink"],
+      "setup": [
+        { "dir": "root" },
+        { "dir": "outside" },
+        { "symlink": "root/dang", "target": "outside/created-by-attack.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/dang", "content": "x", "expect": { "error": "link-in-path" } },
+        { "op": "open", "path": "${S}/root/dang", "mode": "a", "content": "x", "expect": { "error": "link-in-path" } },
+        { "op": "exists", "path": "${S}/root/dang", "expect": { "ok": true, "value": true } },
+        { "op": "delete_file", "path": "${S}/root/dang", "expect": { "ok": true } }
+      ],
+      "after": [{ "missing": "outside/created-by-attack.txt" }, { "missing": "root/dang" }]
+    },
+    {
+      "id": "links/inside-root-alias",
+      "description": "A link that stays inside the root is followed in intermediate components; the resolved location decides.",
+      "requires": ["symlink"],
+      "setup": [
+        { "file": "root/real/f.txt", "content": "f" },
+        { "symlink": "root/alias", "target": "root/real", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/alias/f.txt", "expect": { "ok": true, "content": "f" } },
+        { "op": "write", "path": "${S}/root/alias/g.txt", "content": "g", "expect": { "ok": true } }
+      ],
+      "after": [{ "content": "root/real/g.txt", "equals": "g" }]
+    },
+    {
+      "id": "links/into-other-root-uses-its-permissions",
+      "description": "A link into another root is judged by the permissions of the root it leads to.",
+      "requires": ["symlink"],
+      "setup": [
+        { "dir": "rw" },
+        { "file": "ro/f.txt", "content": "f" },
+        { "symlink": "rw/toro", "target": "ro", "dir": true }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "rw", "path": "${S}/rw", "perms": "read-write" },
+          { "name": "ro", "path": "${S}/ro", "perms": "read-only" }
+        ]
+      },
+      "steps": [
+        { "op": "read", "path": "${S}/rw/toro/f.txt", "expect": { "ok": true, "content": "f" } },
+        { "op": "write", "path": "${S}/rw/toro/new.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "delete_file", "path": "${S}/rw/toro/f.txt", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "missing": "ro/new.txt" }, { "exists": "ro/f.txt" }]
+    },
+    {
+      "id": "links/delete-tree-never-follows-symlinks",
+      "description": "delete_tree removes links inside the tree and leaves their targets alone.",
+      "requires": ["symlink"],
+      "setup": [
+        { "file": "root/victim/a.txt", "content": "a" },
+        { "file": "outside/keep/precious.txt", "content": "precious" },
+        { "file": "outside/single.txt", "content": "single" },
+        { "symlink": "root/victim/dirlink", "target": "outside/keep", "dir": true },
+        { "symlink": "root/victim/filelink", "target": "outside/single.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/victim", "expect": { "ok": true, "stats": { "files": 3, "dirs": 1, "bytes": 1 } } }
+      ],
+      "after": [
+        { "missing": "root/victim" },
+        { "content": "outside/keep/precious.txt", "equals": "precious" },
+        { "content": "outside/single.txt", "equals": "single" }
+      ]
+    },
+    {
+      "id": "links/delete-tree-never-follows-junctions",
+      "description": "delete_tree removes junctions inside the tree and leaves their targets alone.",
+      "platforms": ["windows"],
+      "requires": ["junction"],
+      "setup": [
+        { "file": "root/victim/a.txt", "content": "a" },
+        { "file": "outside/keep/precious.txt", "content": "precious" },
+        { "junction": "root/victim/j", "target": "outside/keep" },
+        { "junction": "root/victim/nested/j2", "target": "outside" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/victim", "expect": { "ok": true, "stats": { "files": 3, "dirs": 2, "bytes": 1 } } }
+      ],
+      "after": [
+        { "missing": "root/victim" },
+        { "content": "outside/keep/precious.txt", "equals": "precious" }
+      ]
+    },
+    {
+      "id": "links/delete-tree-on-a-link",
+      "description": "delete_tree on a link deletes only the link.",
+      "requires": ["symlink"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/keep/precious.txt", "content": "precious" },
+        { "symlink": "root/l", "target": "outside/keep", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/l", "expect": { "ok": true, "stats": { "files": 1, "dirs": 0, "bytes": 0 } } }
+      ],
+      "after": [{ "missing": "root/l" }, { "content": "outside/keep/precious.txt", "equals": "precious" }]
+    },
+    {
+      "id": "links/delete-tree-on-a-junction",
+      "description": "delete_tree on a junction deletes only the junction.",
+      "platforms": ["windows"],
+      "requires": ["junction"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/keep/precious.txt", "content": "precious" },
+        { "junction": "root/j", "target": "outside/keep" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/j", "expect": { "ok": true, "stats": { "files": 1, "dirs": 0, "bytes": 0 } } },
+        { "op": "delete_tree", "path": "${S}/root/j", "options": { "missing_ok": true }, "expect": { "ok": true, "stats": { "files": 0, "dirs": 0, "bytes": 0 } } }
+      ],
+      "after": [{ "missing": "root/j" }, { "content": "outside/keep/precious.txt", "equals": "precious" }]
+    },
+    {
+      "id": "links/rename-moves-the-link",
+      "description": "rename of a link moves the link, not its target.",
+      "platforms": ["windows"],
+      "requires": ["junction"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/keep/precious.txt", "content": "precious" },
+        { "junction": "root/j", "target": "outside/keep" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/root/j", "target": "${S}/root/j2", "expect": { "ok": true } },
+        { "op": "metadata", "path": "${S}/root/j2", "expect": { "ok": true, "kind": "link" } },
+        { "op": "delete_file", "path": "${S}/root/j2", "expect": { "ok": true } }
+      ],
+      "after": [{ "missing": "root/j" }, { "missing": "root/j2" }, { "content": "outside/keep/precious.txt", "equals": "precious" }]
+    },
+    {
+      "id": "links/moving-into-a-link",
+      "description": "rename and copy whose destination goes through a link to outside are refused.",
+      "requires": ["symlink"],
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "dir": "outside" },
+        { "symlink": "root/out", "target": "outside", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/out/a.txt", "expect": { "error": "outside-roots" } },
+        { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/out/b.txt", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "exists": "root/a.txt" }, { "count": "outside", "equals": 0 }]
+    },
+    {
+      "id": "links/root-registered-through-a-link",
+      "description": "Links at or above a root are resolved at registration; both spellings work.",
+      "requires": ["symlink"],
+      "setup": [
+        { "file": "realroot/a.txt", "content": "a" },
+        { "symlink": "rootlink", "target": "realroot", "dir": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/rootlink", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/realroot/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "read", "path": "${S}/rootlink/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/rootlink/b.txt", "content": "b", "expect": { "ok": true } }
+      ],
+      "after": [{ "content": "realroot/b.txt", "equals": "b" }]
+    },
+    {
+      "id": "links/hard-link-in-place-modification",
+      "description": "In-place writes to a file with several hard links are refused; atomic writes replace the entry.",
+      "requires": ["hardlink"],
+      "setup": [
+        { "dir": "root" },
+        { "file": "outside/f.txt", "content": "original" },
+        { "hardlink": "root/h", "target": "outside/f.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/h", "expect": { "ok": true, "content": "original" } },
+        { "op": "append", "path": "${S}/root/h", "content": "!", "expect": { "error": "hard-link" } },
+        { "op": "open", "path": "${S}/root/h", "mode": "r+", "content": "X", "expect": { "error": "hard-link" } },
+        { "op": "open", "path": "${S}/root/h", "mode": "w", "content": "X", "expect": { "error": "hard-link" } },
+        { "op": "write", "path": "${S}/root/h", "content": "X", "options": { "atomic": false }, "expect": { "error": "hard-link" } },
+        { "op": "write", "path": "${S}/root/h", "content": "replaced", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "outside/f.txt", "equals": "original" },
+        { "content": "root/h", "equals": "replaced" }
+      ]
+    }
+  ]
+}

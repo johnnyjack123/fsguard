@@ -1,0 +1,121 @@
+{
+  "vectors": [
+    {
+      "id": "extras/dry-run",
+      "description": "In dry-run mode operations are checked but the file system is not changed.",
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "root/d/x.txt", "content": "xx" },
+        { "file": "outside/s.txt", "content": "s" }
+      ],
+      "policy": { "version": 1, "dry_run": true, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/new.txt", "content": "n", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "changed", "expect": { "ok": true } },
+        { "op": "append", "path": "${S}/root/a.txt", "content": "!", "expect": { "ok": true } },
+        { "op": "create_dir", "path": "${S}/root/newdir", "expect": { "ok": true } },
+        { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/copy.txt", "expect": { "ok": true } },
+        { "op": "rename", "path": "${S}/root/a.txt", "target": "${S}/root/moved.txt", "expect": { "ok": true } },
+        { "op": "delete_file", "path": "${S}/root/a.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "ok": true, "stats": { "files": 1, "dirs": 1, "bytes": 2 } } },
+        { "op": "open", "path": "${S}/root/a.txt", "mode": "w", "content": "zzz", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/outside/s.txt", "content": "x", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/root/d", "options": { "max_files": 0 }, "expect": { "error": "delete-limit-exceeded" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "a" },
+        { "missing": "root/new.txt" },
+        { "missing": "root/newdir" },
+        { "missing": "root/copy.txt" },
+        { "missing": "root/moved.txt" },
+        { "content": "root/d/x.txt", "equals": "xx" },
+        { "count": "root", "equals": 2 }
+      ]
+    },
+    {
+      "id": "extras/quota",
+      "description": "A root quota limits the total size of its files, counting what already exists.",
+      "setup": [{ "file": "root/existing.txt", "content": "123456" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "quota_bytes": 10 }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/a.txt", "content": "1234", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "1", "expect": { "error": "quota-exceeded" } },
+        { "op": "append", "path": "${S}/root/a.txt", "content": "5", "expect": { "error": "quota-exceeded" } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "12", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "12", "expect": { "ok": true } },
+        { "op": "copy", "path": "${S}/root/b.txt", "target": "${S}/root/c.txt", "expect": { "error": "quota-exceeded" } },
+        { "op": "delete_file", "path": "${S}/root/existing.txt", "expect": { "ok": true } },
+        { "op": "copy", "path": "${S}/root/b.txt", "target": "${S}/root/c.txt", "expect": { "ok": true } },
+        { "op": "explain", "for": "write", "path": "${S}/root/d.txt", "expect": { "allowed": true, "code": "allowed" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "12" },
+        { "content": "root/b.txt", "equals": "12" },
+        { "content": "root/c.txt", "equals": "12" },
+        { "missing": "root/existing.txt" }
+      ]
+    },
+    {
+      "id": "extras/quota-across-roots",
+      "description": "Moving a file into a root with a quota counts against that quota.",
+      "setup": [{ "file": "src/big.txt", "content": "0123456789" }, { "dir": "dst" }],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "src", "path": "${S}/src", "perms": "read-write" },
+          { "name": "dst", "path": "${S}/dst", "perms": "read-write", "quota_bytes": 5 }
+        ]
+      },
+      "steps": [
+        { "op": "rename", "path": "${S}/src/big.txt", "target": "${S}/dst/big.txt", "expect": { "error": "quota-exceeded" } },
+        { "op": "write", "path": "${S}/src/small.txt", "content": "123", "expect": { "ok": true } },
+        { "op": "rename", "path": "${S}/src/small.txt", "target": "${S}/dst/small.txt", "expect": { "ok": true } }
+      ],
+      "after": [{ "exists": "src/big.txt" }, { "missing": "dst/big.txt" }, { "content": "dst/small.txt", "equals": "123" }]
+    },
+    {
+      "id": "extras/backup",
+      "description": "With backup, write keeps the previous content as <name>.bak.",
+      "setup": [{ "file": "root/a.txt", "content": "v1" }, { "file": "plain/p.txt", "content": "p1" }],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "name": "root", "path": "${S}/root", "perms": "read-write", "backup": true },
+          { "name": "plain", "path": "${S}/plain", "perms": "read-write" }
+        ]
+      },
+      "steps": [
+        { "op": "write", "path": "${S}/root/a.txt", "content": "v2", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/a.txt", "content": "v3", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/new.txt", "content": "n", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/plain/p.txt", "content": "p2", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/plain/p.txt", "content": "p3", "options": { "backup": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "v3" },
+        { "content": "root/a.txt.bak", "equals": "v2" },
+        { "missing": "root/new.txt.bak" },
+        { "content": "plain/p.txt", "equals": "p3" },
+        { "content": "plain/p.txt.bak", "equals": "p2" }
+      ]
+    },
+    {
+      "id": "extras/grant-single-file",
+      "description": "A one-off grant for a single file covers exactly that file until it is removed.",
+      "setup": [{ "file": "docs/picked.txt", "content": "p" }, { "file": "docs/other.txt", "content": "o" }, { "dir": "app" }],
+      "policy": { "version": 1, "roots": [{ "name": "app", "path": "${S}/app", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "error": "outside-roots" } },
+        { "op": "add_root", "root": { "name": "picked", "path": "${S}/docs/picked.txt", "perms": "read-only" }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "ok": true, "content": "p" } },
+        { "op": "copy", "path": "${S}/docs/picked.txt", "target": "${S}/app/imported.txt", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/docs/other.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/docs/picked.txt", "content": "x", "expect": { "error": "permission-missing" } },
+        { "op": "remove_root", "name": "picked", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/docs/picked.txt", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "content": "docs/picked.txt", "equals": "p" }, { "content": "app/imported.txt", "equals": "p" }]
+    }
+  ]
+}

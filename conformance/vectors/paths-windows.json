@@ -1,0 +1,153 @@
+{
+  "vectors": [
+    {
+      "id": "windows/trailing-dots-and-spaces",
+      "description": "Windows strips trailing dots and spaces; fsguard rejects such components.",
+      "platforms": ["windows"],
+      "setup": [{ "file": "root/a.txt", "content": "a" }, { "dir": "root/sub" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}\\root\\a.txt.", "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "read", "path": "${S}\\root\\a.txt ", "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "write", "path": "${S}\\root\\sub.\\b.txt", "content": "x", "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "write", "path": "${S}\\root\\...\\b.txt", "content": "x", "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "delete_file", "path": "${S}\\root\\a.txt. . ", "expect": { "error": "trailing-dot-or-space" } }
+      ],
+      "after": [{ "exists": "root/a.txt" }, { "count": "root/sub", "equals": 0 }]
+    },
+    {
+      "id": "windows/alternate-data-streams",
+      "description": "NTFS alternate data streams are rejected.",
+      "platforms": ["windows"],
+      "setup": [{ "file": "root/a.txt", "content": "a" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}\\root\\a.txt:hidden", "content": "x", "expect": { "error": "alternate-data-stream" } },
+        { "op": "read", "path": "${S}\\root\\a.txt::$DATA", "expect": { "error": "alternate-data-stream" } },
+        { "op": "list_dir", "path": "${S}\\root:$I30:$INDEX_ALLOCATION", "expect": { "error": "alternate-data-stream" } }
+      ],
+      "after": [{ "content": "root/a.txt", "equals": "a" }]
+    },
+    {
+      "id": "windows/device-names",
+      "description": "Reserved device names are rejected in every component, with or without extension.",
+      "platforms": ["windows"],
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}\\root\\CON", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\nul.txt", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\com1", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\Lpt9.log", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\conin$", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\aux\\f.txt", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\PRN .txt", "content": "x", "expect": { "error": "device-name" } },
+        { "op": "write", "path": "${S}\\root\\console.txt", "content": "ok", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}\\root\\com10", "content": "ok", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}\\root\\nullable", "content": "ok", "expect": { "ok": true } }
+      ],
+      "after": [{ "count": "root", "equals": 3 }]
+    },
+    {
+      "id": "windows/invalid-characters",
+      "description": "Characters Windows forbids in names are rejected.",
+      "platforms": ["windows"],
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}\\root\\a?.txt", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a*.txt", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a<b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a>b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a|b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a\"b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a\u0001b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "${S}\\root\\a\u0000b", "content": "x", "expect": { "error": "invalid-path" } },
+        { "op": "write", "path": "", "content": "x", "expect": { "error": "invalid-path" } }
+      ],
+      "after": [{ "count": "root", "equals": 0 }]
+    },
+    {
+      "id": "windows/device-namespace",
+      "description": "Device namespace paths are rejected.",
+      "platforms": ["windows"],
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "\\\\.\\PhysicalDrive0", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "\\\\.\\C:\\Windows\\win.ini", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "//./C:/Windows/win.ini", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "\\\\?\\GLOBALROOT\\Device\\HarddiskVolume1\\x", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "\\??\\C:\\Windows\\win.ini", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "\\\\?\\Volume{00000000-0000-0000-0000-000000000000}\\x", "expect": { "error": "device-namespace" } }
+      ]
+    },
+    {
+      "id": "windows/verbatim-prefix",
+      "description": "\\\\?\\ paths are unwrapped and then follow the normal rules.",
+      "platforms": ["windows"],
+      "setup": [{ "file": "root/a.txt", "content": "hello" }, { "file": "outside/s.txt", "content": "s" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "\\\\?\\${S}\\root\\a.txt", "expect": { "ok": true, "content": "hello" } },
+        { "op": "read", "path": "\\\\?\\${S}\\root\\..\\outside\\s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "read", "path": "\\\\?\\${S}\\root\\a.txt.", "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "write", "path": "\\\\?\\${S}\\root\\CON", "content": "x", "expect": { "error": "device-name" } }
+      ],
+      "after": [{ "count": "root", "equals": 1 }]
+    },
+    {
+      "id": "windows/ambiguous-forms",
+      "description": "Drive-relative and rooted-without-drive paths are rejected.",
+      "platforms": ["windows"],
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "C:root\\a.txt", "expect": { "error": "ambiguous-path" } },
+        { "op": "read", "path": "\\root\\a.txt", "expect": { "error": "ambiguous-path" } },
+        { "op": "read", "path": "/root/a.txt", "expect": { "error": "ambiguous-path" } },
+        { "op": "read", "path": "\\\\server", "expect": { "error": "invalid-path" } }
+      ]
+    },
+    {
+      "id": "windows/separators-and-case",
+      "description": "Mixed separators and different letter case address the same root.",
+      "platforms": ["windows"],
+      "setup": [{ "file": "root/Sub/a.txt", "content": "hello" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root\\Sub/a.txt", "expect": { "ok": true, "content": "hello" } },
+        { "op": "read", "path": "${S}\\ROOT\\SUB\\A.TXT", "expect": { "ok": true, "content": "hello" } },
+        { "op": "write", "path": "${S}\\Root\\sub\\b.txt", "content": "bee", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}\\ROOT", "expect": { "error": "root-protected" } }
+      ],
+      "after": [{ "content": "root/Sub/b.txt", "equals": "bee" }]
+    },
+    {
+      "id": "windows/short-name-root-alias",
+      "description": "8.3 short names in a path resolve to the long names of the root.",
+      "platforms": ["windows"],
+      "requires": ["shortnames"],
+      "setup": [{ "file": "LongDirectoryName/f.txt", "content": "f" }, { "file": "LongDirectoryOther/g.txt", "content": "g" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/LongDirectoryName", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}\\LONGDI~1\\f.txt", "expect": { "ok": true, "content": "f" } },
+        { "op": "write", "path": "${S}\\LONGDI~1\\new.txt", "content": "n", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}\\LONGDI~2\\g.txt", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}\\LONGDI~1", "expect": { "error": "root-protected" } }
+      ],
+      "after": [{ "content": "LongDirectoryName/new.txt", "equals": "n" }, { "exists": "LongDirectoryOther/g.txt" }]
+    },
+    {
+      "id": "windows/short-name-root-registration",
+      "description": "A root registered through its 8.3 short name matches long-name paths.",
+      "platforms": ["windows"],
+      "requires": ["shortnames"],
+      "setup": [{ "file": "LongDirectoryName/f.txt", "content": "f" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}\\LONGDI~1", "perms": "read-only" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/LongDirectoryName/f.txt", "expect": { "ok": true, "content": "f" } }
+      ]
+    }
+  ]
+}

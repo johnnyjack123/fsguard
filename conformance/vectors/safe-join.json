@@ -1,0 +1,56 @@
+{
+  "vectors": [
+    {
+      "id": "safe-join/accepts",
+      "description": "Ordinary relative names are joined below the base on every platform.",
+      "steps": [
+        { "op": "safe_join", "base": "${S}", "parts": ["a/b.txt"], "expect": { "ok": true, "path": "${S}/a/b.txt" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a\\b.txt"], "expect": { "ok": true, "path": "${S}/a/b.txt" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a", "b/c"], "expect": { "ok": true, "path": "${S}/a/b/c" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["./a//b/./c"], "expect": { "ok": true, "path": "${S}/a/b/c" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["ünïcödé ☃.txt"], "expect": { "ok": true, "path": "${S}/ünïcödé ☃.txt" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["~"], "expect": { "ok": true, "path": "${S}/~" } },
+        { "op": "safe_join", "base": "${S}", "parts": [".hidden"], "expect": { "ok": true, "path": "${S}/.hidden" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a..b"], "expect": { "ok": true, "path": "${S}/a..b" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["console.log"], "expect": { "ok": true, "path": "${S}/console.log" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["COM10"], "expect": { "ok": true, "path": "${S}/COM10" } }
+      ]
+    },
+    {
+      "id": "safe-join/rejects",
+      "description": "Traversal, absolute paths and names that are unsafe on any platform are rejected everywhere.",
+      "steps": [
+        { "op": "safe_join", "base": "${S}", "parts": [""], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["."], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["../x"], "expect": { "error": "parent-reference" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a/../../x"], "expect": { "error": "parent-reference" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a/.."], "expect": { "error": "parent-reference" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a", ".."], "expect": { "error": "parent-reference" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["..\\x"], "expect": { "error": "parent-reference" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["/etc/passwd"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["\\Windows"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["C:\\Windows"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["C:x"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["\\\\server\\share\\x"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a", "/b"], "expect": { "error": "absolute-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a.txt:stream"], "expect": { "error": "alternate-data-stream" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a.txt::$DATA"], "expect": { "error": "alternate-data-stream" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["CON"], "expect": { "error": "device-name" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["aux.txt"], "expect": { "error": "device-name" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["x/nul"], "expect": { "error": "device-name" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["com1.tar.gz"], "expect": { "error": "device-name" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a."], "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a "], "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["dir./x"], "expect": { "error": "trailing-dot-or-space" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a?b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a*"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a<b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a>b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a\"b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a|b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a\u0000b"], "expect": { "error": "invalid-path" } },
+        { "op": "safe_join", "base": "${S}", "parts": ["a\u001fb"], "expect": { "error": "invalid-path" } }
+      ]
+    }
+  ]
+}

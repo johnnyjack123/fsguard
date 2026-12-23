@@ -1,0 +1,73 @@
+{
+  "vectors": [
+    {
+      "id": "posix/ordinary-characters",
+      "description": "On POSIX, backslashes, colons, trailing dots and Windows device names are ordinary characters.",
+      "platforms": ["linux", "macos"],
+      "setup": [{ "dir": "root" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/a\\b.txt", "content": "1", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/c:d", "content": "2", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/e.", "content": "3", "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/root/CON", "content": "4", "expect": { "ok": true } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["CON", "a\\b.txt", "c:d", "e."] } },
+        { "op": "write", "path": "${S}/root/a\u0000b", "content": "x", "expect": { "error": "invalid-path" } }
+      ],
+      "after": [{ "count": "root", "equals": 4 }]
+    },
+    {
+      "id": "posix/double-slashes",
+      "description": "Repeated separators collapse.",
+      "platforms": ["linux", "macos"],
+      "setup": [{ "file": "root/sub/a.txt", "content": "a" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-only" }] },
+      "steps": [
+        { "op": "read", "path": "${S}//root///sub//a.txt", "expect": { "ok": true, "content": "a" } }
+      ]
+    },
+    {
+      "id": "posix/case-sensitive",
+      "description": "On a case-sensitive file system, a differently cased path is a different location.",
+      "platforms": ["linux", "macos"],
+      "requires": ["case-sensitive-fs"],
+      "setup": [{ "file": "root/a.txt", "content": "a" }, { "file": "ROOT/a.txt", "content": "other" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "read", "path": "${S}/ROOT/a.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/Root/new.txt", "content": "x", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [{ "missing": "Root" }]
+    },
+    {
+      "id": "posix/case-insensitive",
+      "description": "On a case-insensitive file system (macOS default), a differently cased path is the same location.",
+      "platforms": ["macos"],
+      "requires": ["case-insensitive-fs"],
+      "setup": [{ "file": "root/Sub/a.txt", "content": "a" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/ROOT/SUB/A.TXT", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/Root/sub/b.txt", "content": "b", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/ROOT", "expect": { "error": "root-protected" } }
+      ],
+      "after": [{ "content": "root/Sub/b.txt", "equals": "b" }]
+    },
+    {
+      "id": "linux/proc-magic-links",
+      "description": "Paths through /proc are rejected; they bypass normal resolution.",
+      "platforms": ["linux"],
+      "setup": [{ "file": "root/a.txt", "content": "a" }],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "/proc/self/root${S}/root/a.txt", "expect": { "error": "proc-path" } },
+        { "op": "write", "path": "/proc/self/cwd/x.txt", "content": "x", "expect": { "error": "proc-path" } },
+        { "op": "read", "path": "/proc/self/environ", "expect": { "error": "proc-path" } },
+        { "op": "read", "path": "/proc", "expect": { "error": "proc-path" } },
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } }
+      ],
+      "after": [{ "content": "root/a.txt", "equals": "a" }]
+    }
+  ]
+}
