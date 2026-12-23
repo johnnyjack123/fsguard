@@ -1,6 +1,11 @@
-"""Windows backend: objects are opened without following a final reparse point, the handle is
-verified with GetFinalPathNameByHandleW, and reads, writes, deletes and renames act through the
-verified handle (level "verified")."""
+"""Windows backend.
+
+Below a root every entry is opened with NtCreateFile relative to the handle of its parent
+directory, one component at a time and without following reparse points, so a directory swapped
+for a junction after the check cannot redirect the operation. Reads, writes, deletes and renames
+then act through that handle; renames name their target relative to the destination directory
+handle. GetFinalPathNameByHandleW additionally confirms each handle is where the decision expected.
+"""
 
 from __future__ import annotations
 
@@ -45,9 +50,74 @@ _GetInfoEx.restype = wintypes.BOOL
 _SetInfo = _k32.SetFileInformationByHandle
 _SetInfo.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
 _SetInfo.restype = wintypes.BOOL
-_CreateDirectoryW = _k32.CreateDirectoryW
-_CreateDirectoryW.argtypes = [wintypes.LPCWSTR, wintypes.LPVOID]
-_CreateDirectoryW.restype = wintypes.BOOL
+_ntdll: Any = ctypes.WinDLL("ntdll")  # type: ignore[attr-defined,unused-ignore]
+
+
+class _UnicodeString(ctypes.Structure):
+    _fields_ = [
+        ("Length", ctypes.c_ushort),
+        ("MaximumLength", ctypes.c_ushort),
+        ("Buffer", ctypes.c_wchar_p),
+    ]
+
+
+class _ObjectAttributes(ctypes.Structure):
+    _fields_ = [
+        ("Length", wintypes.ULONG),
+        ("RootDirectory", wintypes.HANDLE),
+        ("ObjectName", ctypes.POINTER(_UnicodeString)),
+        ("Attributes", wintypes.ULONG),
+        ("SecurityDescriptor", ctypes.c_void_p),
+        ("SecurityQualityOfService", ctypes.c_void_p),
+    ]
+
+
+class _IoStatusBlock(ctypes.Structure):
+    _fields_ = [("Status", ctypes.c_void_p), ("Information", ctypes.c_size_t)]
+
+
+_NtCreateFile = _ntdll.NtCreateFile
+_NtCreateFile.argtypes = [
+    ctypes.POINTER(wintypes.HANDLE),
+    wintypes.DWORD,
+    ctypes.POINTER(_ObjectAttributes),
+    ctypes.POINTER(_IoStatusBlock),
+    ctypes.c_void_p,
+    wintypes.ULONG,
+    wintypes.ULONG,
+    wintypes.ULONG,
+    wintypes.ULONG,
+    ctypes.c_void_p,
+    wintypes.ULONG,
+]
+_NtCreateFile.restype = ctypes.c_long
+_NtSetInformationFile = _ntdll.NtSetInformationFile
+_NtSetInformationFile.argtypes = [
+    wintypes.HANDLE,
+    ctypes.POINTER(_IoStatusBlock),
+    ctypes.c_void_p,
+    wintypes.ULONG,
+    ctypes.c_int,
+]
+_NtSetInformationFile.restype = ctypes.c_long
+_FileRenameInformation = 10
+_FileRenameInformationEx = 65
+# STATUS_INVALID_INFO_CLASS, STATUS_INVALID_PARAMETER, STATUS_NOT_SUPPORTED
+_NT_FALLBACK = (0xC0000003, 0xC000000D, 0xC00000BB)
+_RtlNtStatusToDosError = _ntdll.RtlNtStatusToDosError
+_RtlNtStatusToDosError.argtypes = [ctypes.c_ulong]
+_RtlNtStatusToDosError.restype = wintypes.ULONG
+
+OBJ_CASE_INSENSITIVE = 0x40
+FILE_OPEN = 1
+FILE_CREATE = 2
+FILE_OPEN_IF = 3
+FILE_CREATED = 2
+FILE_DIRECTORY_FILE = 0x1
+FILE_SYNCHRONOUS_IO_NONALERT = 0x20
+FILE_OPEN_FOR_BACKUP_INTENT = 0x4000
+FILE_OPEN_REPARSE_POINT = 0x00200000
+FILE_ATTRIBUTE_NORMAL = 0x80
 
 _INVALID = ctypes.c_void_p(-1).value
 
@@ -58,9 +128,7 @@ SYNCHRONIZE = 0x00100000
 FILE_READ_ATTRIBUTES = 0x80
 FILE_LIST_DIRECTORY = 0x1
 SHARE_ALL = 0x1 | 0x2 | 0x4
-CREATE_NEW = 1
 OPEN_EXISTING = 3
-OPEN_ALWAYS = 4
 FLAG_BACKUP_SEMANTICS = 0x02000000
 FLAG_OPEN_REPARSE_POINT = 0x00200000
 ATTR_DIRECTORY = 0x10
@@ -68,15 +136,12 @@ ATTR_REPARSE_POINT = 0x400
 ATTR_READONLY = 0x1
 NAME_SURROGATE = 0x20000000
 
-FileRenameInfo = 3
 FileDispositionInfo = 4
 FileAttributeTagInfo = 9
 FileFullDirectoryInfo = 14
 FileFullDirectoryRestartInfo = 15
 FileDispositionInfoEx = 21
-FileRenameInfoEx = 22
 
-ERROR_ALREADY_EXISTS = 183
 ERROR_NO_MORE_FILES = 18
 _FALLBACK_ERRORS = (1, 50, 87, 124)  # invalid function, not supported, invalid parameter, level
 
@@ -177,29 +242,77 @@ def _delete_handle(h: int) -> None:
         raise _err()
 
 
-def _rename_handle(h: int, target: str, replace: bool) -> None:
-    name = ext(target)
+def _nt_open(
+    parent: int, name: str, access: int, disposition: int, options: int = 0
+) -> tuple[int, bool]:
+    """Open ``name`` inside the directory ``parent`` without following a reparse point.
+
+    Returns the handle and whether the call created the entry.
+    """
+    buf = ctypes.c_wchar_p(name)
+    size = len(name.encode("utf-16-le"))
+    us = _UnicodeString(size, size, buf)
+    oa = _ObjectAttributes(
+        ctypes.sizeof(_ObjectAttributes), parent, ctypes.pointer(us), OBJ_CASE_INSENSITIVE
+    )
+    iosb = _IoStatusBlock()
+    h = wintypes.HANDLE()
+    status = _NtCreateFile(
+        ctypes.byref(h),
+        access | SYNCHRONIZE | FILE_READ_ATTRIBUTES,
+        ctypes.byref(oa),
+        ctypes.byref(iosb),
+        None,
+        FILE_ATTRIBUTE_NORMAL,
+        SHARE_ALL,
+        disposition,
+        options
+        | FILE_SYNCHRONOUS_IO_NONALERT
+        | FILE_OPEN_FOR_BACKUP_INTENT
+        | FILE_OPEN_REPARSE_POINT,
+        None,
+        0,
+    )
+    if status < 0:
+        code = _RtlNtStatusToDosError(status & 0xFFFFFFFF)
+        exc = ctypes.WinError(code)
+        exc.filename = name
+        raise exc
+    assert h.value is not None
+    return int(h.value), iosb.Information == FILE_CREATED
+
+
+def _rename_handle(h: int, root: int, name: str, replace: bool) -> None:
+    """Rename the entry behind ``h`` to ``name`` inside the directory handle ``root``."""
+    size = len(name.encode("utf-16-le"))
 
     class _RenameInfo(ctypes.Structure):
         _fields_ = [
-            ("Flags", wintypes.DWORD),
+            ("Flags", wintypes.ULONG),
             ("RootDirectory", wintypes.HANDLE),
-            ("FileNameLength", wintypes.DWORD),
-            ("FileName", ctypes.c_wchar * (len(name) + 1)),
+            ("FileNameLength", wintypes.ULONG),
+            ("FileName", ctypes.c_wchar * (size // 2 + 1)),
         ]
 
     info = _RenameInfo()
     info.Flags = (0x1 if replace else 0) | 0x2  # REPLACE_IF_EXISTS, POSIX_SEMANTICS
-    info.RootDirectory = None
-    info.FileNameLength = len(name) * 2
+    info.RootDirectory = root
+    info.FileNameLength = size
     info.FileName = name
-    if _SetInfo(h, FileRenameInfoEx, ctypes.byref(info), ctypes.sizeof(info)):
-        return
-    if ctypes.get_last_error() not in _FALLBACK_ERRORS:
-        raise _err(target)
-    info.Flags = 1 if replace else 0  # the union's BOOLEAN ReplaceIfExists
-    if not _SetInfo(h, FileRenameInfo, ctypes.byref(info), ctypes.sizeof(info)):
-        raise _err(target)
+    iosb = _IoStatusBlock()
+    # kernel32's SetFileInformationByHandle rejects a RootDirectory, the NT call accepts it.
+    status = _NtSetInformationFile(
+        h, ctypes.byref(iosb), ctypes.byref(info), ctypes.sizeof(info), _FileRenameInformationEx
+    )
+    if status & 0xFFFFFFFF in _NT_FALLBACK:
+        info.Flags = 1 if replace else 0  # the union's BOOLEAN ReplaceIfExists
+        status = _NtSetInformationFile(
+            h, ctypes.byref(iosb), ctypes.byref(info), ctypes.sizeof(info), _FileRenameInformation
+        )
+    if status < 0:
+        exc = ctypes.WinError(_RtlNtStatusToDosError(status & 0xFFFFFFFF))
+        exc.filename = name
+        raise exc
 
 
 def canonical(path: str) -> str:
@@ -303,9 +416,32 @@ class Dir:
                 off += nxt
         return out
 
+    def _child(
+        self, name: str, access: int, disposition: int = FILE_OPEN, options: int = 0
+    ) -> tuple[int, bool, int, int]:
+        """Open a child relative to this handle; returns handle, created, attributes, tag."""
+        h, created = _nt_open(self.handle, name, access, disposition, options)
+        try:
+            attrs, tag = _tag(h)
+            if not _is_surrogate(attrs, tag):
+                _verify(h, join(self.path, name))
+        except BaseException:
+            if created:
+                _delete_handle(h)
+            _close(h)
+            raise
+        return h, created, attrs, tag
+
     def open_dir(self, name: str) -> Dir:
         path = join(self.path, name)
-        return Dir(_open_dir_handle(path, FILE_LIST_DIRECTORY), path)
+        h, _, attrs, tag = self._child(name, FILE_LIST_DIRECTORY)
+        if _is_surrogate(attrs, tag):
+            _close(h)
+            raise _Rejected("link-in-path", f"{path!r} is a link")
+        if not attrs & ATTR_DIRECTORY:
+            _close(h)
+            raise NotADirectoryError(20, "not a directory", path)
+        return Dir(h, path)
 
     def stat(self, name: str) -> os.stat_result | None:
         return lstat(join(self.path, name))
@@ -323,34 +459,20 @@ class Dir:
             access = GENERIC_READ
         create = bool(flags & os.O_CREAT)
         if create and flags & os.O_EXCL:
-            disposition = CREATE_NEW
+            disposition = FILE_CREATE
         elif create:
-            disposition = OPEN_ALWAYS
+            disposition = FILE_OPEN_IF
         else:
-            disposition = OPEN_EXISTING
+            disposition = FILE_OPEN
         if create:
+            # Lets a file created here be removed again through its handle if it turns out wrong.
             access |= DELETE
-        h = _open(
-            path,
-            access | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-            disposition,
-            FLAG_BACKUP_SEMANTICS | FLAG_OPEN_REPARSE_POINT,
-        )
-        created = disposition == CREATE_NEW or (
-            disposition == OPEN_ALWAYS and ctypes.get_last_error() != ERROR_ALREADY_EXISTS
-        )
+        h, created, attrs, tag = self._child(name, access, disposition)
         try:
-            attrs, tag = _tag(h)
             if _is_surrogate(attrs, tag):
                 raise _Rejected("link-in-path", f"{name!r} is a link")
             if attrs & ATTR_DIRECTORY:
                 raise IsADirectoryError(21, "is a directory", path)
-            try:
-                _verify(h, path)
-            except _Rejected:
-                if created:
-                    _delete_handle(h)
-                raise
             crt = 0
             if accmode == os.O_RDONLY:
                 crt |= os.O_RDONLY
@@ -369,38 +491,13 @@ class Dir:
         return fd
 
     def mkdir(self, name: str) -> None:
-        path = join(self.path, name)
-        if not _CreateDirectoryW(ext(path), None):
-            raise _err(path)
-        h = _open(
-            path,
-            DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-            OPEN_EXISTING,
-            FLAG_BACKUP_SEMANTICS | FLAG_OPEN_REPARSE_POINT,
+        h, _, _, _ = self._child(
+            name, FILE_LIST_DIRECTORY | DELETE, FILE_CREATE, FILE_DIRECTORY_FILE
         )
-        try:
-            try:
-                _verify(h, path)
-            except _Rejected:
-                _delete_handle(h)
-                raise
-        finally:
-            _close(h)
+        _close(h)
 
     def _open_for_delete(self, name: str) -> tuple[int, int, int]:
-        path = join(self.path, name)
-        h = _open(
-            path,
-            DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-            OPEN_EXISTING,
-            FLAG_BACKUP_SEMANTICS | FLAG_OPEN_REPARSE_POINT,
-        )
-        try:
-            attrs, tag = _tag(h)
-            _verify(h, path)
-        except BaseException:
-            _close(h)
-            raise
+        h, _, attrs, tag = self._child(name, DELETE)
         return h, attrs, tag
 
     def unlink(self, name: str) -> None:
@@ -422,18 +519,9 @@ class Dir:
             _close(h)
 
     def rename(self, name: str, dst: Dir, dst_name: str, replace: bool) -> None:
-        src_path = join(self.path, name)
-        dst_path = join(dst.path, dst_name)
-        h = _open(
-            src_path,
-            DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-            OPEN_EXISTING,
-            FLAG_BACKUP_SEMANTICS | FLAG_OPEN_REPARSE_POINT,
-        )
+        h, _, _, _ = self._child(name, DELETE)
         try:
-            _verify(h, src_path)
-            _rename_handle(h, dst_path, replace)
-            _verify(h, dst_path)
+            _rename_handle(h, dst.handle, dst_name, replace)
         finally:
             _close(h)
 

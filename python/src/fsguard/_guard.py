@@ -764,8 +764,6 @@ class Guard:
 
     def _open_parent(self, t: _Target) -> tuple[Any, str]:
         if t.rel:
-            if IS_WINDOWS:
-                return B.open_trusted_dir(P.join(t.root.path, *t.rel[:-1])), t.rel[-1]
             d = B.open_trusted_dir(t.root.path)
             try:
                 for comp in t.rel[:-1]:

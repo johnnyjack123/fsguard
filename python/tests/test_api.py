@@ -572,6 +572,28 @@ def test_swap_to_link_after_check_is_caught(sandbox: str, root: str) -> None:
     assert _read(victim) == "original"
 
 
+def test_rename_into_swapped_directory_is_caught(sandbox: str, root: str) -> None:
+    outside = os.path.join(sandbox, "outside")
+    os.mkdir(outside)
+    src = _file(os.path.join(root, "a.txt"), "a")
+    dst_dir = os.path.join(root, "dst")
+    os.mkdir(dst_dir)
+    guard = Guard()
+    guard.add_root(root, READ_WRITE)
+
+    def swap(event: Event) -> None:
+        if event.allowed:
+            os.rename(dst_dir, dst_dir + ".old")
+            _make_dir_link(dst_dir, outside)
+
+    guard.on_event(swap)
+    with pytest.raises(FsGuardError) as info:
+        guard.rename(src, os.path.join(dst_dir, "a.txt"))
+    assert info.value.code in ("link-in-path", "race-detected")
+    assert os.listdir(outside) == []
+    assert os.path.exists(src)
+
+
 def test_delete_tree_never_follows_links(sandbox: str, root: str) -> None:
     outside = os.path.join(sandbox, "outside")
     victim = _file(os.path.join(outside, "keep.txt"), "keep")
