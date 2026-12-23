@@ -30,6 +30,7 @@ constexpr auto kFileDispositionInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(2
 constexpr auto kFileRenameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
 constexpr DWORD kDispositionDelete = 0x1;
 constexpr DWORD kDispositionPosix = 0x2;
+constexpr DWORD kDispositionIgnoreReadonly = 0x10;
 constexpr DWORD kRenameReplace = 0x1;
 constexpr DWORD kRenamePosix = 0x2;
 
@@ -213,21 +214,47 @@ EntryInfo info_from_find(const WIN32_FIND_DATAW& fd) {
     return e;
 }
 
-// Marks an open file for deletion; POSIX semantics remove the name immediately.
+// Marks an open file for deletion; POSIX semantics remove the name immediately. Deleting
+// ignores the read-only attribute (spec 6.4), like unlink ignores the mode on POSIX.
 bool dispose(HANDLE h, DWORD& error) {
-    DispositionInfoEx ex{kDispositionDelete | kDispositionPosix};
-    if (SetFileInformationByHandle(h, kFileDispositionInfoEx, &ex, sizeof ex)) {
-        return true;
-    }
-    error = GetLastError();
-    if (error != ERROR_INVALID_PARAMETER && error != ERROR_NOT_SUPPORTED && error != ERROR_INVALID_FUNCTION) {
-        return false;
+    auto unsupported = [](DWORD e) {
+        return e == ERROR_INVALID_PARAMETER || e == ERROR_NOT_SUPPORTED || e == ERROR_INVALID_FUNCTION;
+    };
+    // Some file systems reject the read-only flag or the extended class altogether.
+    for (DWORD flags : {kDispositionDelete | kDispositionPosix | kDispositionIgnoreReadonly,
+                        kDispositionDelete | kDispositionPosix}) {
+        DispositionInfoEx ex{flags};
+        if (SetFileInformationByHandle(h, kFileDispositionInfoEx, &ex, sizeof ex)) {
+            return true;
+        }
+        error = GetLastError();
+        if (!unsupported(error)) {
+            return false;
+        }
     }
     FILE_DISPOSITION_INFO legacy{TRUE};
     if (SetFileInformationByHandle(h, FileDispositionInfo, &legacy, sizeof legacy)) {
         return true;
     }
     error = GetLastError();
+    FILE_BASIC_INFO basic{};
+    if (error != ERROR_ACCESS_DENIED || !GetFileInformationByHandleEx(h, FileBasicInfo, &basic, sizeof basic) ||
+        (basic.FileAttributes & FILE_ATTRIBUTE_READONLY) == 0) {
+        return false;
+    }
+    FILE_BASIC_INFO cleared = basic;
+    cleared.FileAttributes &= ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY);
+    if (cleared.FileAttributes == 0) {
+        cleared.FileAttributes = FILE_ATTRIBUTE_NORMAL;
+    }
+    if (!SetFileInformationByHandle(h, FileBasicInfo, &cleared, sizeof cleared)) {
+        return false;
+    }
+    if (SetFileInformationByHandle(h, FileDispositionInfo, &legacy, sizeof legacy)) {
+        return true;
+    }
+    error = GetLastError();
+    SetFileInformationByHandle(h, FileBasicInfo, &basic, sizeof basic);
     return false;
 }
 
@@ -443,7 +470,8 @@ void sync_handle(Handle handle) {
 
 void unlink_entry(const Loc& loc) {
     NPath full = loc.full();
-    Owned h(open_raw(full, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow));
+    Owned h(open_raw(full, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING,
+                     kNoFollow));
     if (!h.valid()) {
         fail_last();
     }
