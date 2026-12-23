@@ -393,7 +393,9 @@ replacing a root's parent directory.
 synchronously, once per operation, **after the decision and before the file system is touched**,
 also for denied operations. The event carries `op`, `path`, `target`, `allowed`, `code`, `root`
 and `dry_run`. If the hook raises, the operation is aborted and the hook's error propagates; a
-hook can therefore veto operations.
+hook can therefore veto operations. In languages where the hook reports failure by returning an
+error value instead of raising (Rust), the operation fails with the code `vetoed` and the hook's
+message.
 
 ### 9.2 Dry run
 
