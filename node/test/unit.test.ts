@@ -357,6 +357,25 @@ test('setTrashDir needs a root that grants create', () => {
   }
 });
 
+test('the trash cannot receive itself or a tree containing it', () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    fs.mkdirSync(path.join(dir, 'data', '.trash'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'data', 'a.txt'), 'a');
+    const guard = new Guard();
+    guard.addRoot(dir, 'read-write');
+    guard.setTrashDir(path.join(dir, 'data', '.trash'));
+    assert.equal(errorCode(() => guard.deleteDirSync(path.join(dir, 'data', '.trash'))), 'root-protected');
+    assert.equal(errorCode(() => guard.deleteTreeSync(path.join(dir, 'data'), { contentsOnly: true })), 'root-protected');
+    assert.equal(guard.explain('delete_tree', path.join(dir, 'data')).code, 'root-protected');
+    assert.ok(fs.existsSync(path.join(dir, 'data', 'a.txt')));
+    guard.deleteDirSync(path.join(dir, 'data', '.trash'), { permanent: true });
+    assert.equal(fs.existsSync(path.join(dir, 'data', '.trash')), false);
+  } finally {
+    cleanup();
+  }
+});
+
 test('quota usage is rescanned by refreshUsage', () => {
   const { dir, cleanup } = sandbox();
   try {

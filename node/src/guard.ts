@@ -253,6 +253,7 @@ interface Request {
   overwrite?: boolean;
   atomic?: boolean;
   contentsOnly?: boolean;
+  permanent?: boolean;
   bytes?: number;
 }
 
@@ -1203,7 +1204,7 @@ export class Guard {
 
   /** Deletes an empty directory; one holding only the ownership marker counts as empty. */
   deleteDirSync(path: string, options: DeleteOptions = {}): void {
-    const side = this.decide({ op: 'delete_dir', path }).source;
+    const side = this.decide({ op: 'delete_dir', path, permanent: options.permanent ?? false }).source;
     const stat = side.stat;
     if (stat === undefined) {
       throw new FsGuardError('not-found', 'delete_dir', side.path);
@@ -1257,7 +1258,7 @@ export class Guard {
       maxFiles: options.maxFiles ?? this.maxDeleteFiles,
       maxBytes: options.maxBytes ?? this.maxDeleteBytes,
     };
-    const request: Request = { op: 'delete_tree', path, contentsOnly };
+    const request: Request = { op: 'delete_tree', path, contentsOnly, permanent: options.permanent ?? false };
     let evaluation = this.evaluate(request);
     let stats: DeleteStats = { files: 0, dirs: 0, bytes: 0 };
     let scanError: FsGuardError | undefined;
@@ -1298,12 +1299,8 @@ export class Guard {
     if (this.trashActive(side, options.permanent)) {
       if (contentsOnly && isRealDir(side.stat)) {
         for (const name of fs.readdirSync(side.path)) {
-          const childPath = joinPath(side.path, name);
-          if (this.isTrashDir(childPath)) {
-            continue;
-          }
-          const child = this.tryResolve(childPath);
-          if (typeof child !== 'string') {
+          const child = this.tryResolve(joinPath(side.path, name), 'delete_tree');
+          if (typeof child !== 'string' && child.stat !== undefined) {
             this.moveToTrash('delete_tree', child);
           }
         }
@@ -1657,6 +1654,7 @@ export class Guard {
     if (
       ((op === 'delete_dir' || op === 'rename') && isRootItself) ||
       (op === 'delete_tree' && ((isRootItself && !request.contentsOnly) || this.hasDirRootBelow(side.path))) ||
+      ((op === 'delete_dir' || op === 'delete_tree') && this.wouldTrashItself(side, request.permanent)) ||
       (op === 'rename' && role === 'source' && this.hasDirRootBelow(side.path))
     ) {
       return result('root-protected');
@@ -2257,9 +2255,6 @@ export class Guard {
       }
       for (const name of names) {
         const child = joinPath(dir, name);
-        if (contentsOnly && dir === side.path && this.isTrashDir(child)) {
-          continue;
-        }
         const childStat = lstatOrUndefined(child);
         if (childStat === undefined) {
           continue;
@@ -2301,9 +2296,6 @@ export class Guard {
       }
       for (const name of names) {
         const child = joinPath(dir, name);
-        if (contentsOnly && dir === side.path && this.isTrashDir(child)) {
-          continue;
-        }
         const childStat = lstatOrUndefined(child);
         if (childStat === undefined) {
           continue;
@@ -2346,8 +2338,9 @@ export class Guard {
     }
   }
 
-  private isTrashDir(path: string): boolean {
-    return this.trashInput !== undefined && pathKey(path) === pathKey(this.trashInput);
+  // Spec 10.5: the trash cannot receive a tree that contains it (or itself).
+  private wouldTrashItself(side: Side, permanent: boolean | undefined): boolean {
+    return this.trashInput !== undefined && !permanent && keyWithin(pathKey(side.path), pathKey(this.trashInput));
   }
 
   private trashActive(side: Side, permanent: boolean | undefined): boolean {
