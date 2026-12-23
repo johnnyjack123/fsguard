@@ -294,6 +294,10 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
     guard when a program legitimately deletes more.
   - **Ownership marker:** with `require_marker`, the top directory must contain the marker
     (10.2), otherwise `marker-missing`.
+- Deleting does not depend on file attributes or modes: the guard's `delete` permission decides.
+  On Windows a file with the read-only attribute is deleted like any other
+  (`FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE`), just as `unlink` on POSIX ignores the file's
+  mode. Git object files, for example, are read-only on Windows.
 
 ### 6.5 Streams
 

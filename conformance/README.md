@@ -41,7 +41,8 @@ Each `vectors/*.json` file is an object with a `vectors` array. A vector:
   the language's plain file APIs (not through the guard):
   - `{ "dir": "a/b" }` creates the directory and its parents;
   - `{ "file": "a/f.txt", "content": "text" }` creates parents and the file (UTF-8, default
-    empty);
+    empty); with `"readonly": true` the file then gets the read-only attribute (Windows) or mode
+    `0444` (POSIX). Runners clear it again when they clean up;
   - `{ "symlink": "a/l", "target": "b", "dir": true }` creates a symbolic link to the absolute
     path of `<sandbox>/b` (`dir` tells Windows the link type);
   - `{ "junction": "a/j", "target": "b" }` creates a junction to `<sandbox>/b` (Windows);
