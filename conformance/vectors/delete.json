@@ -181,6 +181,29 @@
         { "op": "delete_tree", "path": "${S}/root/data", "options": { "permanent": true }, "expect": { "ok": true, "stats": { "files": 1, "dirs": 2, "bytes": 1 } } }
       ],
       "after": [{ "missing": "root/data" }, { "exists": "root" }]
+    },
+    {
+      "id": "delete/read-only-files",
+      "description": "Read-only files are deleted like any other; only the guard's delete permission decides.",
+      "setup": [
+        { "file": "root/ro.txt", "content": "r", "readonly": true },
+        { "file": "root/tree/sub/ro2.txt", "content": "xy", "readonly": true },
+        { "file": "root/tree/w.txt", "content": "w" },
+        { "file": "keep/ro3.txt", "content": "k", "readonly": true }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          { "path": "${S}/root", "perms": "read-write" },
+          { "path": "${S}/keep", "perms": ["read", "create", "modify"] }
+        ]
+      },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/ro.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/tree", "expect": { "ok": true, "stats": { "files": 2, "dirs": 2, "bytes": 3 } } },
+        { "op": "delete_file", "path": "${S}/keep/ro3.txt", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [{ "missing": "root/ro.txt" }, { "missing": "root/tree" }, { "exists": "root" }, { "content": "keep/ro3.txt", "equals": "k" }]
     }
   ]
 }
