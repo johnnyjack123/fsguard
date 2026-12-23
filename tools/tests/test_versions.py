@@ -13,7 +13,10 @@ from _support import REPO
 SOURCES = {
     "rust/Cargo.toml": r'(?m)^version\s*=\s*"([^"]+)"',
     "python/pyproject.toml": r'(?m)^version\s*=\s*"([^"]+)"',
+    "python/src/fsguard/__init__.py": r'(?m)^__version__ = "([^"]+)"',
     "cpp/CMakeLists.txt": r"project\(\s*fsguard\s+VERSION\s+([0-9.]+)",
+    "dart/pubspec.yaml": r"(?m)^version:\s*([0-9][^\s#]*)",
+    "csharp/src/Fsguard/Fsguard.csproj": r"<Version>([^<]+)</Version>",
     "tools/bypass_scan.py": r'(?m)^VERSION = "([^"]+)"',
     "tools/check_update.py": r'(?m)^VERSION = "([^"]+)"',
 }
