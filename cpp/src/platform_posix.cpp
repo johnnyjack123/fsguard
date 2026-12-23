@@ -374,17 +374,20 @@ Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
     if (req.append) {
         flags |= O_APPEND;
     }
-    if (req.create) {
-        flags |= O_CREAT;
-    }
-    if (req.excl) {
-        flags |= O_EXCL;
+    // A missing file is created exclusively: the decision allowed creating, not replacing
+    // something that appeared since, and Landlock would check O_TRUNC as TRUNCATE.
+    const bool fresh = req.excl || (req.create && (expect == nullptr || !expect->exists));
+    if (fresh) {
+        flags |= O_CREAT | O_EXCL;
     }
     int fd = ::openat(parent.get(), loc.rel.back().c_str(), flags, 0666);
     if (fd < 0) {
         int e = errno;
         if (e == ELOOP) {
             fail(Code::link_in_path, posix_ec(e));
+        }
+        if (e == EEXIST && fresh && !req.excl) {
+            fail(Code::race_detected, posix_ec(e), "the file appeared between check and open");
         }
         fail_errno(e);
     }
@@ -399,7 +402,7 @@ Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
     if (!S_ISREG(st.st_mode)) {
         fail(Code::io_error, {}, "not a regular file");
     }
-    if (!req.excl && expect != nullptr && expect->exists && expect->has_id &&
+    if (!fresh && expect != nullptr && expect->exists && expect->has_id &&
         (static_cast<std::uint64_t>(st.st_dev) != expect->dev || static_cast<std::uint64_t>(st.st_ino) != expect->ino)) {
         fail(Code::race_detected, {}, "the file changed between check and open");
     }
@@ -408,7 +411,7 @@ Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
     if (fl >= 0) {
         ::fcntl(file.get(), F_SETFL, fl & ~O_NONBLOCK);
     }
-    if (req.trunc && ::ftruncate(file.get(), 0) != 0) {
+    if (req.trunc && !fresh && ::ftruncate(file.get(), 0) != 0) {
         fail_errno(errno);
     }
     return file.release();

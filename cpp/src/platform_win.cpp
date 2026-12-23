@@ -341,21 +341,21 @@ Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
     } else if (req.write) {
         access |= GENERIC_WRITE;
     }
-    if (req.create) {
-        // Needed to remove a file we created if verification fails.
+    // A missing file is created exclusively: the decision allowed creating, not replacing
+    // something that appeared since.
+    const bool created = req.excl || (req.create && (expect == nullptr || !expect->exists));
+    if (created) {
+        // Needed to remove the new file if verification fails.
         access |= DELETE;
     }
-    DWORD disposition = OPEN_EXISTING;
-    if (req.excl) {
-        disposition = CREATE_NEW;
-    } else if (req.create) {
-        disposition = OPEN_ALWAYS;
-    }
-    HANDLE raw = open_raw(full, access, disposition, kNoFollow);
+    HANDLE raw = open_raw(full, access, created ? CREATE_NEW : OPEN_EXISTING, kNoFollow);
     if (raw == INVALID_HANDLE_VALUE) {
-        fail_last();
+        DWORD e = GetLastError();
+        if ((e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS) && created && !req.excl) {
+            fail(Code::race_detected, win_ec(e), "the file appeared between check and open");
+        }
+        fail_win(e);
     }
-    bool created = disposition == CREATE_NEW || (disposition == OPEN_ALWAYS && GetLastError() != ERROR_ALREADY_EXISTS);
     Owned h(raw);
     auto undo = [&] {
         if (created) {
@@ -381,7 +381,7 @@ Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
         (expect->dev != info.dev || expect->ino != info.ino)) {
         fail(Code::race_detected, {}, "the file changed between check and open");
     }
-    if (req.trunc) {
+    if (req.trunc && !created) {
         FILE_END_OF_FILE_INFO eof{};
         if (!SetFileInformationByHandle(h.get(), FileEndOfFileInfo, &eof, sizeof eof)) {
             fail_last();
