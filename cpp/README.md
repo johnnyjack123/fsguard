@@ -1,0 +1,78 @@
+# fsguard for C++
+
+C++17 implementation of fsguard, the deny-by-default file guard. Behaviour, error codes and policy
+files are shared with the other languages; see the [main README](../README.md) and
+[spec/SPEC.md](../spec/SPEC.md). No dependencies beyond the standard library and the OS.
+
+## Quick start
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(fsguard
+  GIT_REPOSITORY https://github.com/johnnyjack123/fsguard.git
+  GIT_TAG        v0.1.0          # or a commit hash
+  SOURCE_SUBDIR  cpp)
+FetchContent_MakeAvailable(fsguard)
+
+target_link_libraries(my_app PRIVATE fsguard::fsguard)
+```
+
+After `cmake --install`, `find_package(fsguard 0.1 REQUIRED)` provides the same target.
+
+```cpp
+#include <fsguard/fsguard.hpp>
+
+fsguard::Guard guard;
+fsguard::RootOptions data;
+data.name = "data";
+data.create = true;
+data.deny = {".git", "*.key"};
+guard.add_root(app_data_dir, fsguard::Perms::read() | fsguard::Perms::create() | fsguard::Perms::modify(), data);
+guard.add_root(config_dir); // read-only
+
+guard.write(app_data_dir / "state.json", json_text);           // atomic, fsync'd
+std::string config = guard.read_text(config_dir / "app.toml");
+auto upload = guard.join("data", {"uploads", untrusted_name});  // rejects ../, C:\, CON, a:b …
+
+try {
+    guard.delete_tree(app_data_dir / "cache");                  // needs delete: denied here
+} catch (const fsguard::Error& e) {
+    // e.code() == fsguard::Code::permission_missing, e.code_name() == "permission-missing"
+}
+```
+
+Or from a policy file (spec section 10.7):
+
+```cpp
+auto guard = fsguard::Guard::from_policy_file("policy.json", {{"APP", "MyApp"}});
+```
+
+Paths are `std::filesystem::path`; text and names in `DirEntry`, events and errors are UTF-8
+(`fsguard::u8path` and `fsguard::to_utf8` convert). Every `Guard` method is safe to call from
+several threads. `fsguard::File` is a RAII handle for `open`, `fsguard::Grant` revokes its root
+when it goes out of scope, and the temp root is deleted by `close()` or the destructor.
+
+## Guarantees
+
+| platform | level (spec section 8) |
+|---|---|
+| Linux | race-free: `openat2` with `RESOLVE_BENEATH \| RESOLVE_NO_SYMLINKS \| RESOLVE_NO_MAGICLINKS` from the root's descriptor (per-component `O_NOFOLLOW` walk on kernels before 5.6), then `openat`/`unlinkat`/`mkdirat`/`renameat2` relative to the verified parent |
+| macOS | race-free: the same walk with `O_NOFOLLOW_ANY`, `renameatx_np(RENAME_EXCL)` |
+| Windows | verified: no-follow handles on `\\?\` paths checked with `GetFinalPathNameByHandleW`; deletes and renames act through the handle (POSIX semantics); new files and directories are verified and removed again on a mismatch. A rename whose destination directory was swapped after the check is detected afterwards (`race-detected`), not undone |
+
+`exists` answers from the resolution itself and has nothing to act on. `apply_kernel_sandbox()`
+uses Landlock on Linux and returns `applied: false` elsewhere.
+
+## Building and testing
+
+```sh
+cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build cpp/build
+ctest --test-dir cpp/build --output-on-failure
+```
+
+Tests are built when fsguard is the top-level project (`FSGUARD_BUILD_TESTS`). They run the
+shared conformance vectors, unit tests and two consumer projects (installed package and
+`add_subdirectory`). Warnings are errors in the top-level build (`FSGUARD_WERROR`).
+
+Licence: MIT OR Apache-2.0.
