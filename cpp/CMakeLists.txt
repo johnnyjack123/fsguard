@@ -84,3 +84,8 @@ if(FSGUARD_INSTALL)
     ${CMAKE_CURRENT_BINARY_DIR}/fsguardConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/fsguard)
 endif()
+
+if(FSGUARD_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
