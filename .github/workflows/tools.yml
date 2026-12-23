@@ -3,9 +3,9 @@ name: tools
 on:
   push:
     branches: [main]
-    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml"]
+    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
   pull_request:
-    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml"]
+    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
   workflow_dispatch:
 
 permissions:
