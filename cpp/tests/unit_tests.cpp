@@ -101,7 +101,7 @@ TEST(json_tolerates_bom_and_round_trips) {
 // ---- names
 
 TEST(code_names_round_trip) {
-    for (int i = 0; i <= static_cast<int>(Code::unsupported); ++i) {
+    for (int i = 0; i <= static_cast<int>(Code::vetoed); ++i) {
         auto code = static_cast<Code>(i);
         auto back = fsguard::code_from_name(fsguard::code_name(code));
         CHECK(back.has_value() && *back == code);

@@ -50,6 +50,7 @@ constexpr CodeName kCodeNames[] = {
     {Code::race_detected, "race-detected"},
     {Code::invalid_policy, "invalid-policy"},
     {Code::unsupported, "unsupported"},
+    {Code::vetoed, "vetoed"},
 };
 
 std::string format_message(const std::string& op, const std::filesystem::path& path, const std::string& reason) {
@@ -391,6 +392,7 @@ std::string describe(Code code, const std::string& detail) {
     case Code::race_detected: base = "the file system changed between check and use"; break;
     case Code::invalid_policy: base = "invalid policy"; break;
     case Code::unsupported: base = "unsupported"; break;
+    case Code::vetoed: base = "vetoed by the audit hook"; break;
     }
     if (!detail.empty()) {
         base += " (" + detail + ")";
@@ -963,6 +965,8 @@ struct GuardImpl {
         try {
             o = decide(s, t, p, c);
         } catch (const OsFailure& f) {
+            // The hook still sees exactly one event for the call.
+            emit(s, c.op, c.mode, t, nullptr, f.code);
             throw Error(f.code, op_name(c.op), p, std::nullopt, describe(f.code, f.detail), f.ec);
         }
         emit(s, c.op, c.mode, t, nullptr, o.code);
@@ -1581,6 +1585,7 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
             o = g.decide(s, b, destination, cd);
         }
     } catch (const OsFailure& f) {
+        g.emit(s, Op::copy, OpenMode::read, a, &b, f.code);
         throw Error(f.code, "copy", source, destination, detail::describe(f.code, f.detail), f.ec);
     }
     g.emit(s, Op::copy, OpenMode::read, a, &b, o.code);
@@ -1663,6 +1668,7 @@ void Guard::rename(const std::filesystem::path& source, const std::filesystem::p
             o = g.decide(s, b, destination, cd);
         }
     } catch (const OsFailure& f) {
+        g.emit(s, Op::rename, OpenMode::read, a, &b, f.code);
         throw Error(f.code, "rename", source, destination, detail::describe(f.code, f.detail), f.ec);
     }
     g.emit(s, Op::rename, OpenMode::read, a, &b, o.code);
