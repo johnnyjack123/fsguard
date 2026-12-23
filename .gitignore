@@ -1,0 +1,40 @@
+# Rust
+target/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+.coverage
+python/build/
+
+# C++ / CMake
+cpp/build*/
+build/
+out/
+
+# Local worktrees used during development
+.worktrees/
+
+# Editor & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Logs and data
+*.log
