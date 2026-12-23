@@ -16,3 +16,11 @@ updates:
     directory: /python
     schedule:
       interval: weekly
+  - package-ecosystem: pub
+    directory: /dart
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /csharp
+    schedule:
+      interval: weekly
