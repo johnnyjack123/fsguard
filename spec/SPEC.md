@@ -504,11 +504,17 @@ a coarse version of the policy for the rest of the process's life. It is irrever
 - **Linux (Landlock, Rust, C++, Python):** a ruleset handles the write-type rights
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
   from ABI 2) and, with `restrict_reads`, `READ_FILE` and `READ_DIR`. Each root grants:
-  `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`; `modify` → `WRITE_FILE`,
-  `TRUNCATE`, and `MAKE_REG` plus `REMOVE_FILE` because an atomic replace creates a temporary file
-  and renames it over the target, which Landlock sees as a creation and a removal; `delete` →
-  `REMOVE_FILE`, `REMOVE_DIR`; `rename` → `REFER`, `REMOVE_FILE`, `REMOVE_DIR`. `/dev/null` keeps
-  `WRITE_FILE`. Then `PR_SET_NO_NEW_PRIVS` and `landlock_restrict_self`. Landlock restricts the
+  `read` → `READ_FILE`, `READ_DIR`; `create` → `MAKE_REG`, `MAKE_DIR`, and `WRITE_FILE` plus
+  `REMOVE_FILE` because Landlock checks opening a new file for writing as `WRITE_FILE` and the
+  rename that completes an atomic write as a removal from the temporary name; `modify` →
+  `WRITE_FILE`, `TRUNCATE`, and `MAKE_REG` plus `REMOVE_FILE` because an atomic replace creates a
+  temporary file and renames it over the target, which Landlock sees as a creation and a removal;
+  `delete` → `REMOVE_FILE`, `REMOVE_DIR`; `rename` → `REFER`, `REMOVE_FILE`, `REMOVE_DIR`.
+  `/dev/null` keeps `WRITE_FILE`. Then `PR_SET_NO_NEW_PRIVS` and `landlock_restrict_self`. So at
+  kernel level a `create` root also allows overwriting and removing files; the user-space guard
+  keeps the finer distinction. Implementations MUST NOT pass `O_TRUNC` when they create a new file
+  (Landlock checks it as `TRUNCATE`, which a `create`-only root lacks); `O_CREAT | O_EXCL` without
+  `O_TRUNC` is enough for a file that does not exist yet. Landlock restricts the
   calling thread and threads and processes it creates afterwards, so call it early, before
   starting threads. Landlock unions rules, so nested read-only roots inside a read-write root and
   deny patterns are enforced only by the user-space guard. With `restrict_reads` the program must
