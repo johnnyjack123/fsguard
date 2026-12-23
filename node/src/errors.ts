@@ -28,6 +28,7 @@ export const ERROR_CODES = [
   'race-detected',
   'invalid-policy',
   'unsupported',
+  'vetoed',
 ] as const;
 
 /** A stable, language-neutral error code such as `outside-roots`. */
@@ -88,6 +89,7 @@ const REASONS: Record<ErrorCode, string> = {
   'race-detected': 'the file system changed between check and use',
   'invalid-policy': 'invalid policy',
   unsupported: 'not supported',
+  vetoed: 'vetoed by the audit hook',
 };
 
 /** Human-readable explanation of an error code. */
