@@ -437,7 +437,8 @@ test('a parent replaced by a link between check and use is detected', async () =
     });
     assert.equal(errorCode(() => guard.writeSync(path.join(root, 'sub', 'f.txt'), 'x')), 'race-detected');
     assert.deepEqual(fs.readdirSync(outside), []);
-    fs.rmdirSync(path.join(root, 'sub'));
+    // Junctions are removed with rmdir, POSIX symlinks with unlink.
+    (IS_WINDOWS ? fs.rmdirSync : fs.unlinkSync)(path.join(root, 'sub'));
     fs.renameSync(path.join(root, 'moved'), path.join(root, 'sub'));
     armed = true;
     assert.equal(await asyncErrorCode(() => guard.append(path.join(root, 'sub', 'g.txt'), 'x')), 'race-detected');
