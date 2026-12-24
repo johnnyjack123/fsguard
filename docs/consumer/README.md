@@ -8,16 +8,15 @@ Templates in this folder: [`renovate.json`](renovate.json) (update PRs),
 
 A tag can be moved, a commit SHA cannot. Pin the commit of a release and keep its tag as a
 comment on the same line: Renovate and `tools/check_update.py` read the version from that comment.
-`<commit of v1.0.0>` below stands for `git rev-parse v1.0.0^{commit}`; it is filled in once the
-release exists ([`docs/RELEASING.md`](../RELEASING.md), step 6).
+The SHA below is `git rev-parse v1.0.0^{commit}`.
 
 ```text
-Cargo.toml        fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "<commit of v1.0.0>" } # v1.0.0
-requirements.txt  fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit of v1.0.0>#subdirectory=python  # v1.0.0
-pyproject.toml    "fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit of v1.0.0>#subdirectory=python",  # v1.0.0
-CMakeLists.txt    GIT_TAG <commit of v1.0.0> # v1.0.0
-pubspec.yaml      ref: <commit of v1.0.0> # v1.0.0
-workflow          uses: johnnyjack123/fsguard/.github/actions/check-update@<commit of v1.0.0> # v1.0.0
+Cargo.toml        fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "e87a538a2387a3b1158b54f274f3964a7fe098e9" } # v1.0.0
+requirements.txt  fsguard @ git+https://github.com/johnnyjack123/fsguard@e87a538a2387a3b1158b54f274f3964a7fe098e9#subdirectory=python  # v1.0.0
+pyproject.toml    "fsguard @ git+https://github.com/johnnyjack123/fsguard@e87a538a2387a3b1158b54f274f3964a7fe098e9#subdirectory=python",  # v1.0.0
+CMakeLists.txt    GIT_TAG e87a538a2387a3b1158b54f274f3964a7fe098e9 # v1.0.0
+pubspec.yaml      ref: e87a538a2387a3b1158b54f274f3964a7fe098e9 # v1.0.0
+workflow          uses: johnnyjack123/fsguard/.github/actions/check-update@e87a538a2387a3b1158b54f274f3964a7fe098e9 # v1.0.0
 ```
 
 In `pyproject.toml` the dependency array must span several lines for the comment. `package.json`

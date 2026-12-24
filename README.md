@@ -547,13 +547,13 @@ without review, so the recommended setup is:
    `.github/workflows/` (weekly and on pull requests), or use the composite action:
 
    ```yaml
-   - uses: johnnyjack123/fsguard/.github/actions/check-update@<commit of v1.0.0> # v1.0.0
+   - uses: johnnyjack123/fsguard/.github/actions/check-update@e87a538a2387a3b1158b54f274f3964a7fe098e9 # v1.0.0
      with:
        fail-on-security: true
    ```
 
-   `<commit of v1.0.0>` stands for the commit of the release tag (`git rev-parse v1.0.0^{commit}`);
-   it is filled in once the release exists ([`docs/RELEASING.md`](docs/RELEASING.md), step 6).
+   The SHA is the commit of the release tag (`git rev-parse v1.0.0^{commit}`); Renovate moves it
+   with every release.
 
    Locally, before a build: `python check_update.py --path .` (exit 1 on a pending security fix).
 
