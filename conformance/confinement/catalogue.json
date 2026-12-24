@@ -1999,7 +1999,8 @@
           "missing": "${N}/c.txt"
         },
         {
-          "missing": "${N}/a.txt"
+          "content": "${N}/a.txt",
+          "equals": "A"
         }
       ]
     },
