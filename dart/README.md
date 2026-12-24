@@ -104,7 +104,7 @@ anything escapes. It never touches the guard's own roots.
 import 'package:fsguard/testing.dart';
 
 test('file access is confined', () {
-  // Throws ConfinementError (a TestFailure) with a report.
+  // Throws ConfinementError (an Error) whose message lists every failure.
   assertConfined(buildGuard());
 });
 ```

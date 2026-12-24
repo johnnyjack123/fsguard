@@ -13,10 +13,6 @@ topics:
 environment:
   sdk: '>=3.5.0 <4.0.0'
 
-# ConfinementError (package:fsguard/testing.dart) extends package:test's TestFailure.
-dependencies:
-  test_api: '>=0.7.0 <0.8.0'
-
 dev_dependencies:
   lints: '>=4.0.0 <7.0.0'
   test: '>=1.25.0 <2.0.0'

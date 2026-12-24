@@ -197,7 +197,7 @@ void main() {
         throwsCode('invalid-policy'));
   });
 
-  test('ConfinementError is a TestFailure that lists the failures', () {
+  test('ConfinementError is an Error that lists the failures', () {
     const result = ConfinementResult(
         id: 'outside/x',
         probeClass: 'outside',
@@ -220,8 +220,10 @@ void main() {
             probes: 1, passed: 0, failed: 1, escapes: 1, skipped: 0),
         results: [result]);
     final error = ConfinementError(report);
-    expect(error, isA<TestFailure>());
+    expect(error, isA<Error>());
     expect(error.message, contains('outside/x'));
+    expect(error.toString(), startsWith('ConfinementError: '));
+    expect(error.toString(), contains('escape: read'));
     expect(identical(error.report, report), isTrue);
   });
 }

@@ -7,8 +7,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:test_api/hooks.dart' show TestFailure;
-
 import 'catalogue.dart';
 import 'confinement_fs.dart' as fs;
 import 'errors.dart';
@@ -296,9 +294,19 @@ final class ConfinementReport {
 }
 
 /// Thrown by [assertConfined] when a probe failed; [report] holds the details.
-final class ConfinementError extends TestFailure {
-  ConfinementError(this.report) : super(report.describeFailures());
+///
+/// An [Error] of this library rather than `package:test`'s `TestFailure`, so the package needs
+/// no runtime dependency on `test_api`, which `flutter_test` pins per Flutter release. Any throw
+/// fails a test; [toString] carries the failures.
+final class ConfinementError extends Error {
+  ConfinementError(this.report);
   final ConfinementReport report;
+
+  /// The failures and skips of [report] in readable form.
+  String get message => report.describeFailures();
+
+  @override
+  String toString() => 'ConfinementError: $message';
 }
 
 // ---------------------------------------------------------------------------------------------
