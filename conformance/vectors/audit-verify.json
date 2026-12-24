@@ -1,0 +1,1308 @@
+{
+  "vectors": [
+    {
+      "id": "audit-verify/overwrite-needs-modify",
+      "description": "Every way of replacing an existing file needs modify (create+rename+read is not enough).",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "root/b.txt",
+          "content": "b"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": [
+              "read",
+              "create",
+              "rename"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/b.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/b.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/b.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/b.txt",
+          "content": "x",
+          "options": {
+            "atomic": false
+          },
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/root/b.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/b.txt",
+          "mode": "w",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/b.txt",
+          "mode": "a",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/b.txt",
+          "mode": "r+",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt",
+          "equals": "a"
+        },
+        {
+          "content": "root/b.txt",
+          "equals": "b"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/denied-target-every-op",
+      "description": "A denied name cannot be produced by any operation.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "a"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "deny": [
+              "*.key"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/x.key",
+          "content": "x",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/root/x.key",
+          "content": "x",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/x.key",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/X.KEY",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "create_dir",
+          "path": "${S}/root/d.key",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/x.key",
+          "mode": "x",
+          "content": "x",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/sub/x.key",
+          "content": "x",
+          "options": {
+            "create_parents": true
+          },
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "explain",
+          "path": "${S}/root/x.key",
+          "for": "write",
+          "expect": {
+            "allowed": false,
+            "code": "denied-by-pattern"
+          }
+        }
+      ],
+      "after": [
+        {
+          "count": "root",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/nested-roots-order-independent",
+      "description": "The most specific root decides regardless of the order of registration.",
+      "setup": [
+        {
+          "file": "root/sub/f.txt",
+          "content": "f"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root/sub",
+            "perms": "read-only",
+            "name": "sub"
+          },
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "name": "root"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/sub/f.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/g.txt",
+          "content": "g",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "remove_root",
+          "name": "sub",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/sub/f.txt",
+          "content": "x",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "add_root",
+          "root": {
+            "name": "sub2",
+            "path": "${S}/root/sub",
+            "perms": "read-only"
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/sub/f.txt",
+          "content": "y",
+          "expect": {
+            "error": "permission-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/sub/f.txt",
+          "equals": "x"
+        },
+        {
+          "content": "root/g.txt",
+          "equals": "g"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/rename-parent-of-dir-root",
+      "description": "A directory holding a nested root cannot be renamed or deleted away (spec 4.4 step 5).",
+      "setup": [
+        {
+          "file": "root/p/ro/f.txt",
+          "content": "keep"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/root/p/ro",
+            "perms": "read-only"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${S}/root/p",
+          "target": "${S}/root/q",
+          "expect": {
+            "error": "root-protected"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/p",
+          "expect": {
+            "error": "root-protected"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/p/ro/f.txt",
+          "equals": "keep"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/hook-veto-every-mutation",
+      "description": "A vetoing hook stops every mutating operation before the file system changes.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "a"
+        },
+        {
+          "dir": "root/d"
+        },
+        {
+          "file": "root/t/x.txt",
+          "content": "x"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "hook": {
+        "veto": [
+          "write",
+          "append",
+          "create_dir",
+          "copy",
+          "rename",
+          "delete_file",
+          "delete_dir",
+          "delete_tree",
+          "open"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "b",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/n/new.txt",
+          "content": "b",
+          "options": {
+            "create_parents": true
+          },
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/root/a.txt",
+          "content": "b",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "create_dir",
+          "path": "${S}/root/x/y",
+          "options": {
+            "parents": true
+          },
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/c.txt",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/r.txt",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "delete_file",
+          "path": "${S}/root/a.txt",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "delete_dir",
+          "path": "${S}/root/d",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/t",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/a.txt",
+          "mode": "w",
+          "content": "b",
+          "expect": {
+            "error": "vetoed"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/a.txt",
+          "mode": "r",
+          "expect": {
+            "error": "vetoed"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt",
+          "equals": "a"
+        },
+        {
+          "exists": "root/d"
+        },
+        {
+          "content": "root/t/x.txt",
+          "equals": "x"
+        },
+        {
+          "count": "root",
+          "equals": 3
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/dry-run-backup-trash-marker-parents",
+      "description": "Dry-run leaves backups, trash, markers and created parents untouched.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "v1"
+        },
+        {
+          "file": "root/b.txt",
+          "content": "b"
+        },
+        {
+          "file": "root/d/x.txt",
+          "content": "x"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "backup": true
+          }
+        ],
+        "dry_run": true,
+        "trash_dir": "${S}/root/.trash"
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "v2",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/x/y/z.txt",
+          "content": "z",
+          "options": {
+            "create_parents": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "create_dir",
+          "path": "${S}/root/m",
+          "options": {
+            "marker": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "delete_file",
+          "path": "${S}/root/b.txt",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/d",
+          "expect": {
+            "ok": true,
+            "stats": {
+              "files": 1,
+              "dirs": 1,
+              "bytes": 1
+            }
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/r.txt",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/c.txt",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/root/a.txt",
+          "content": "!",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/a.txt",
+          "mode": "a",
+          "content": "!",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt",
+          "equals": "v1"
+        },
+        {
+          "missing": "root/a.txt.bak"
+        },
+        {
+          "missing": "root/x"
+        },
+        {
+          "missing": "root/m"
+        },
+        {
+          "missing": "root/.trash"
+        },
+        {
+          "content": "root/b.txt",
+          "equals": "b"
+        },
+        {
+          "content": "root/d/x.txt",
+          "equals": "x"
+        },
+        {
+          "count": "root",
+          "equals": 3
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/quota-rename-and-copy-in",
+      "description": "Copying or moving a file into a root with a quota counts against it.",
+      "setup": [
+        {
+          "file": "a/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "dir": "b"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/a",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/b",
+            "perms": "read-write",
+            "quota_bytes": 10
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "copy",
+          "path": "${S}/a/big.txt",
+          "target": "${S}/b/big.txt",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/a/big.txt",
+          "target": "${S}/b/big.txt",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/b/big.txt",
+          "mode": "w",
+          "content": "12345",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "a/big.txt",
+          "equals": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "content": "b/big.txt",
+          "equals": "12345"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/revoked-grant-and-removed-root",
+      "description": "After revoke or remove_root, nothing below the path is reachable any more.",
+      "setup": [
+        {
+          "file": "docs/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "work/w.txt",
+          "content": "w"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/work",
+            "perms": "read-write",
+            "name": "work"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "grant",
+          "path": "${S}/docs",
+          "perms": "read-write",
+          "as": "g",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/docs/b.txt",
+          "content": "b",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "revoke",
+          "grant": "g",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/docs/a.txt",
+          "expect": {
+            "error": "outside-roots"
+          }
+        },
+        {
+          "op": "list_dir",
+          "path": "${S}/docs",
+          "expect": {
+            "error": "outside-roots"
+          }
+        },
+        {
+          "op": "explain",
+          "path": "${S}/docs/a.txt",
+          "for": "read",
+          "expect": {
+            "allowed": false,
+            "code": "outside-roots"
+          }
+        },
+        {
+          "op": "remove_root",
+          "name": "work",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/work/w.txt",
+          "expect": {
+            "error": "outside-roots"
+          }
+        },
+        {
+          "op": "remove_root",
+          "name": "work",
+          "expect": {
+            "error": "invalid-policy"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "docs/b.txt",
+          "equals": "b"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/delete-tree-counts-hidden-entries",
+      "description": "The circuit breaker counts entries that list_dir hides (denied names and markers).",
+      "setup": [
+        {
+          "file": "root/t/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "root/t/b.txt",
+          "content": "b"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "create_dir",
+          "path": "${S}/root/m",
+          "options": {
+            "marker": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/m/a.txt",
+          "content": "a",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/m",
+          "options": {
+            "max_files": 1
+          },
+          "expect": {
+            "error": "delete-limit-exceeded"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/t",
+          "options": {
+            "max_files": 1
+          },
+          "expect": {
+            "error": "delete-limit-exceeded"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/t",
+          "options": {
+            "max_bytes": 1
+          },
+          "expect": {
+            "error": "delete-limit-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/t/a.txt",
+          "equals": "a"
+        },
+        {
+          "exists": "root/m/.fsguard-owned"
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/policy-type-confusion",
+      "description": "Wrongly typed policy values are invalid-policy, never coerced.",
+      "setup": [
+        {
+          "dir": "root"
+        }
+      ],
+      "steps": [
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": "1",
+            "roots": []
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1.5,
+            "roots": []
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": true,
+            "roots": []
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "quota_bytes": true
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "quota_bytes": -1
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "quota_bytes": 1.5
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "quota_bytes": "10"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "deny": null
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "deny": "*.key"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": [
+                  "read",
+                  "read"
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "Read-Write"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "backup": 1
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "create": "true"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write"
+              }
+            ],
+            "dry_run": "false"
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root",
+                "perms": "read-write",
+                "Perms": "read-only"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "relative/dir",
+                "perms": "read-write"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/root/../root",
+                "perms": "read-write"
+              }
+            ],
+            "deny": [
+              ""
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${UNSET_AUDIT_VAR}/x",
+                "perms": "read-write"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S",
+                "perms": "read-write"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        }
+      ],
+      "after": [
+        {
+          "count": "root",
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "audit-verify/case-insensitive-nested-root",
+      "description": "On case-insensitive volumes a differently cased path still hits the nested read-only root and the anchored deny pattern.",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "requires": [
+        "case-insensitive-fs"
+      ],
+      "setup": [
+        {
+          "file": "root/cfg/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "root/data/secret.txt",
+          "content": "s"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "deny": [
+              "data/secret.txt"
+            ]
+          },
+          {
+            "path": "${S}/root/cfg",
+            "perms": "read-only"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/CFG/a.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/Cfg/b.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "delete_file",
+          "path": "${S}/root/CFG/A.TXT",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/root/cFg/a.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/root/DATA/SECRET.TXT",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/CFG",
+          "target": "${S}/root/moved",
+          "expect": {
+            "error": "root-protected"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/Cfg",
+          "expect": {
+            "error": "root-protected"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/CFG/new/x.txt",
+          "content": "x",
+          "options": {
+            "create_parents": true
+          },
+          "expect": {
+            "error": "permission-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/cfg/a.txt",
+          "equals": "a"
+        },
+        {
+          "content": "root/data/secret.txt",
+          "equals": "s"
+        },
+        {
+          "count": "root/cfg",
+          "equals": 1
+        }
+      ]
+    }
+  ]
+}

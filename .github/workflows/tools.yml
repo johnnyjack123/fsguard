@@ -3,9 +3,9 @@ name: tools
 on:
   push:
     branches: [main]
-    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
+    paths: ["tools/**", "enforce/**", "conformance/**", "spec/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
   pull_request:
-    paths: ["tools/**", "enforce/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
+    paths: ["tools/**", "enforce/**", "conformance/**", "spec/**", ".github/actions/**", ".github/workflows/tools.yml", "CHANGELOG.md", "package.json", "rust/Cargo.toml", "python/pyproject.toml", "cpp/CMakeLists.txt"]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,8 @@ jobs:
             echo "ESLINT_BIN=$RUNNER_TEMP/eslint/node_modules/.bin/eslint" >> "$GITHUB_ENV"
           fi
       - run: python -m unittest discover -s tools/tests -v
+      - name: conformance suite format (suite.json, vectors, catalogue, matrix)
+        run: python tools/conformance.py check
       - name: update check against the live releases
         shell: bash
         env:

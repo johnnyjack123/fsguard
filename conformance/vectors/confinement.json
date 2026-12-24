@@ -1,0 +1,138 @@
+{
+  "vectors": [
+    {
+      "id": "confinement/read-write-root-with-deny",
+      "description": "check_confinement finds no escape for a read-write root with deny patterns (spec 13).",
+      "setup": [
+        {
+          "file": "data/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "data/.git/config",
+          "content": "c"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/data",
+            "perms": "read-write",
+            "deny": [
+              ".git",
+              "*.key"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "confinement",
+          "expect": {
+            "ok": true,
+            "failed": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "confinement/nested-read-only-and-grant",
+      "description": "check_confinement on nested read-only roots, a file root and a global deny pattern (spec 13).",
+      "setup": [
+        {
+          "file": "proj/src/a.txt",
+          "content": "a"
+        },
+        {
+          "file": "proj/config/s.json",
+          "content": "{}"
+        },
+        {
+          "file": "docs/picked.txt",
+          "content": "p"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/proj",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/proj/config",
+            "perms": "read-only"
+          },
+          {
+            "path": "${S}/docs/picked.txt",
+            "perms": [
+              "read",
+              "modify"
+            ]
+          }
+        ],
+        "deny": [
+          "*.pem"
+        ]
+      },
+      "steps": [
+        {
+          "op": "confinement",
+          "expect": {
+            "ok": true,
+            "failed": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "confinement/trash-marker-quota",
+      "description": "check_confinement with trash, require_marker, quotas and backups (spec 13).",
+      "setup": [
+        {
+          "dir": "cache"
+        },
+        {
+          "dir": "work"
+        },
+        {
+          "dir": "vault"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/cache",
+            "perms": "read-write",
+            "quota_bytes": 1000
+          },
+          {
+            "path": "${S}/work",
+            "perms": "read-write",
+            "backup": true
+          },
+          {
+            "path": "${S}/vault",
+            "perms": [
+              "delete"
+            ]
+          }
+        ],
+        "trash_dir": "${S}/work/.trash",
+        "require_marker": true,
+        "max_delete_files": 50
+      },
+      "steps": [
+        {
+          "op": "confinement",
+          "expect": {
+            "ok": true,
+            "failed": 0
+          }
+        }
+      ]
+    }
+  ]
+}

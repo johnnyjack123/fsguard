@@ -1,0 +1,17 @@
+{
+  "$comment": "Capability names usable in a vector's requires list, and the capabilities every CI runner of a platform must have. With FSGUARD_CONFORMANCE_STRICT=1 a runner fails instead of skipping when an expected capability is missing (see README.md, runner rule 3).",
+  "capabilities": {
+    "symlink": "symbolic links to files and directories can be created",
+    "junction": "Windows directory junctions can be created",
+    "hardlink": "hard links can be created",
+    "shortnames": "8.3 short names exist in the sandbox",
+    "case-insensitive-fs": "the sandbox's file system ignores letter case",
+    "case-sensitive-fs": "the sandbox's file system distinguishes letter case",
+    "posix-modes": "POSIX permission bits can be set and read"
+  },
+  "expected": {
+    "windows": ["symlink", "junction", "hardlink", "shortnames", "case-insensitive-fs"],
+    "linux": ["symlink", "hardlink", "case-sensitive-fs", "posix-modes"],
+    "macos": ["symlink", "hardlink", "case-insensitive-fs", "posix-modes"]
+  }
+}

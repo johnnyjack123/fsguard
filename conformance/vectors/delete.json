@@ -70,7 +70,7 @@
         { "op": "create_dir", "path": "${S}/root/mine", "options": { "marker": true }, "expect": { "ok": true } },
         { "op": "write", "path": "${S}/root/mine/x.txt", "content": "x", "expect": { "ok": true } },
         { "op": "list_dir", "path": "${S}/root/mine", "expect": { "ok": true, "entries": ["x.txt"] } },
-        { "op": "delete_tree", "path": "${S}/root/mine", "options": { "require_marker": true }, "expect": { "ok": true, "stats": { "files": 2, "dirs": 1, "bytes": 1 } } }
+        { "op": "delete_tree", "path": "${S}/root/mine", "options": { "require_marker": true }, "expect": { "ok": true, "stats": { "files": 2, "dirs": 1, "bytes": 23 } } }
       ],
       "after": [{ "exists": "root/foreign/f.txt" }, { "missing": "root/mine" }]
     },

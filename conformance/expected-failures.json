@@ -1,0 +1,9 @@
+{
+  "$comment": "Vectors known to fail per language and platform while the 1.0 audit fixes are in progress (see conformance/README.md, runner rule 5, and docs/AUDIT-FIXES.md). Must be empty before a release.",
+  "rust": {},
+  "python": {},
+  "node": {},
+  "cpp": {},
+  "dart": {},
+  "csharp": {}
+}

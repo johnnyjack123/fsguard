@@ -1,0 +1,949 @@
+{
+  "vectors": [
+    {
+      "id": "audit/F01-nested-root-keeps-parent-deny",
+      "description": "Finding F01: a nested root (or grant) must not unmask what an enclosing root denies.",
+      "setup": [
+        {
+          "file": "root/sub/.git/config",
+          "content": "secret"
+        },
+        {
+          "file": "root/sub/a.txt",
+          "content": "a"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "deny": [
+              ".git"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${S}/root/sub/.git/config",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "add_root",
+          "root": {
+            "name": "sub",
+            "path": "${S}/root/sub",
+            "perms": "read-write"
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/root/sub/.git/config",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/sub/.git/config",
+          "content": "pwned",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "list_dir",
+          "path": "${S}/root/sub",
+          "expect": {
+            "ok": true,
+            "entries": [
+              "a.txt"
+            ]
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/sub/.git/config",
+          "equals": "secret"
+        }
+      ]
+    },
+    {
+      "id": "audit/F01b-grant-keeps-parent-deny",
+      "description": "Finding F01: a scoped grant must not unmask what an enclosing root denies.",
+      "setup": [
+        {
+          "file": "root/sub/.git/config",
+          "content": "secret"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "deny": [
+              ".git"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "grant",
+          "path": "${S}/root/sub",
+          "perms": "read-only",
+          "as": "g",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/root/sub/.git/config",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "revoke",
+          "grant": "g",
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "audit/F02-rename-dir-unmasks-anchored-deny",
+      "description": "Finding F02: renaming a directory must not move denied entries to an undenied name.",
+      "setup": [
+        {
+          "file": "root/cfg/secret.txt",
+          "content": "secret"
+        },
+        {
+          "file": "root/cfg/ok.txt",
+          "content": "ok"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "deny": [
+              "cfg/secret.txt"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${S}/root/cfg/secret.txt",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/cfg",
+          "target": "${S}/root/moved",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/root/moved/secret.txt",
+          "expect": {
+            "error": "not-found"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/cfg/secret.txt",
+          "equals": "secret"
+        },
+        {
+          "missing": "root/moved"
+        }
+      ]
+    },
+    {
+      "id": "audit/F02b-rename-dir-into-root-without-patterns",
+      "description": "Finding F02: moving a directory with denied entries into a root without that pattern.",
+      "setup": [
+        {
+          "file": "a/d/k.key",
+          "content": "key"
+        },
+        {
+          "dir": "b"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/a",
+            "perms": "read-write",
+            "deny": [
+              "*.key"
+            ]
+          },
+          {
+            "path": "${S}/b",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${S}/a/d/k.key",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/a/d",
+          "target": "${S}/b/d",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/b/d/k.key",
+          "expect": {
+            "error": "not-found"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "a/d/k.key",
+          "equals": "key"
+        },
+        {
+          "missing": "b/d"
+        }
+      ]
+    },
+    {
+      "id": "audit/F03-quota-nested-root",
+      "description": "Finding F03: a nested root without quota must not bypass the enclosing root's quota.",
+      "setup": [
+        {
+          "dir": "root/sub"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "quota_bytes": 10
+          },
+          {
+            "path": "${S}/root/sub",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/sub/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxx",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/sub/big.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit/F03b-quota-grant",
+      "description": "Finding F03: a scoped grant must not bypass the enclosing root's quota.",
+      "setup": [
+        {
+          "dir": "root/sub"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "quota_bytes": 10
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "grant",
+          "path": "${S}/root/sub",
+          "perms": "read-write",
+          "as": "g",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/sub/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxx",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        },
+        {
+          "op": "revoke",
+          "grant": "g",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/sub/big.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit/F04-quota-after-open-stream",
+      "description": "Finding F04: bytes written through open() must count for the next quota check.",
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "quota_bytes": 10
+          }
+        ]
+      },
+      "setup": [
+        {
+          "dir": "root"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "12345",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/root/b.txt",
+          "mode": "w",
+          "content": "12345",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/c.txt",
+          "content": "1",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/c.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit/F05-backup-respects-deny",
+      "description": "Finding F05: the backup must not overwrite a file the policy denies.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "v1"
+        },
+        {
+          "file": "root/a.txt.bak",
+          "content": "precious"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "backup": true,
+            "deny": [
+              "*.bak"
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${S}/root/a.txt.bak",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "v2",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt.bak",
+          "equals": "precious"
+        },
+        {
+          "content": "root/a.txt",
+          "equals": "v1"
+        }
+      ]
+    },
+    {
+      "id": "audit/F05b-backup-respects-nested-read-only-root",
+      "description": "Finding F05: the backup must not overwrite a file protected by a nested read-only root.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "v1"
+        },
+        {
+          "file": "root/a.txt.bak",
+          "content": "precious"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "backup": true
+          },
+          {
+            "path": "${S}/root/a.txt.bak",
+            "perms": "read-only"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt.bak",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "v2",
+          "expect": {
+            "error": "permission-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt.bak",
+          "equals": "precious"
+        },
+        {
+          "content": "root/a.txt",
+          "equals": "v1"
+        }
+      ]
+    },
+    {
+      "id": "audit/F06-backup-non-atomic-write",
+      "description": "Finding F06: backup applies to every write that replaces content, also atomic: false.",
+      "setup": [
+        {
+          "file": "root/a.txt",
+          "content": "v1"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "backup": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/a.txt",
+          "content": "v2",
+          "options": {
+            "atomic": false
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/a.txt",
+          "equals": "v2"
+        },
+        {
+          "content": "root/a.txt.bak",
+          "equals": "v1"
+        }
+      ]
+    },
+    {
+      "id": "audit/F07-trash-needs-read-on-source",
+      "description": "Finding F07: moving into a readable trash turns delete-only data into readable data.",
+      "setup": [
+        {
+          "file": "vault/secret.txt",
+          "content": "s"
+        },
+        {
+          "dir": "work"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/vault",
+            "perms": [
+              "delete"
+            ]
+          },
+          {
+            "path": "${S}/work",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/work/.trash"
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${S}/vault/secret.txt",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "delete_file",
+          "path": "${S}/vault/secret.txt",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "delete_file",
+          "path": "${S}/vault/secret.txt",
+          "options": {
+            "permanent": true
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "vault/secret.txt"
+        },
+        {
+          "missing": "work/.trash"
+        }
+      ]
+    },
+    {
+      "id": "audit/F08-trash-respects-quota",
+      "description": "Finding F08: moving into the trash must respect the quota of the trash's root.",
+      "setup": [
+        {
+          "file": "src/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "dir": "bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/src",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/bin",
+            "perms": "read-write",
+            "quota_bytes": 100
+          }
+        ],
+        "trash_dir": "${S}/bin/.trash"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/src/big.txt",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "src/big.txt",
+          "equals": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    {
+      "id": "audit/F09-unsupported-glob-syntax-rejected",
+      "description": "Finding F09: character classes, negation and braces are not supported and must be rejected, not matched literally.",
+      "setup": [
+        {
+          "dir": "root"
+        }
+      ],
+      "steps": [
+        {
+          "op": "add_root",
+          "root": {
+            "path": "${S}/root",
+            "perms": "read-only",
+            "deny": [
+              "*.[ch]"
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "add_root",
+          "root": {
+            "path": "${S}/root",
+            "perms": "read-only",
+            "deny": [
+              "!keep.txt"
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        },
+        {
+          "op": "add_root",
+          "root": {
+            "path": "${S}/root",
+            "perms": "read-only",
+            "deny": [
+              "*.{key,pem}"
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "audit/F10-marker-name-reserved",
+      "description": "Finding F10: the ownership marker cannot be forged through write/copy/rename.",
+      "setup": [
+        {
+          "file": "root/data/f.txt",
+          "content": "f"
+        },
+        {
+          "file": "root/empty.txt",
+          "content": ""
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/data/.fsguard-owned",
+          "content": "",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "copy",
+          "path": "${S}/root/empty.txt",
+          "target": "${S}/root/data/.fsguard-owned",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/data",
+          "options": {
+            "require_marker": true
+          },
+          "expect": {
+            "error": "marker-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/data/f.txt",
+          "equals": "f"
+        },
+        {
+          "missing": "root/data/.fsguard-owned"
+        }
+      ]
+    },
+    {
+      "id": "audit/F10b-delete-dir-keeps-user-file-named-like-marker",
+      "description": "Finding F10: a user file that happens to be called .fsguard-owned is not a marker.",
+      "setup": [
+        {
+          "file": "root/d/.fsguard-owned",
+          "content": "user data"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_dir",
+          "path": "${S}/root/d",
+          "expect": {
+            "error": "directory-not-empty"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/d/.fsguard-owned",
+          "equals": "user data"
+        }
+      ]
+    },
+    {
+      "id": "audit/F10c-delete-tree-on-file-honours-require-marker",
+      "description": "Finding F10: delete_tree with require_marker on a file must not delete it.",
+      "setup": [
+        {
+          "file": "root/f.txt",
+          "content": "f"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/f.txt",
+          "options": {
+            "require_marker": true
+          },
+          "expect": {
+            "error": "marker-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/f.txt",
+          "equals": "f"
+        }
+      ]
+    },
+    {
+      "id": "audit/F11-rename-parent-of-file-root",
+      "description": "Finding F11: renaming the parent of a read-only file root moves the file out of its protection.",
+      "setup": [
+        {
+          "file": "root/p/ro.txt",
+          "content": "keep"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/root/p/ro.txt",
+            "perms": "read-only"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/p/ro.txt",
+          "content": "x",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "rename",
+          "path": "${S}/root/p",
+          "target": "${S}/root/q",
+          "expect": {
+            "error": "root-protected"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/q/ro.txt",
+          "content": "pwned",
+          "options": {
+            "overwrite": true,
+            "create_parents": false
+          },
+          "expect": {
+            "error": "not-found"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/p/ro.txt",
+          "equals": "keep"
+        },
+        {
+          "missing": "root/q"
+        }
+      ]
+    },
+    {
+      "id": "audit/F12-file-root-hard-link-in-place",
+      "description": "Finding F12: writes to a file root are in place and must refuse a file with several hard links.",
+      "requires": [
+        "hardlink"
+      ],
+      "setup": [
+        {
+          "file": "outside/f.txt",
+          "content": "original"
+        },
+        {
+          "hardlink": "h.txt",
+          "target": "outside/f.txt"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/h.txt",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/h.txt",
+          "content": "X",
+          "expect": {
+            "error": "hard-link"
+          }
+        },
+        {
+          "op": "append",
+          "path": "${S}/h.txt",
+          "content": "X",
+          "expect": {
+            "error": "hard-link"
+          }
+        },
+        {
+          "op": "open",
+          "path": "${S}/h.txt",
+          "mode": "w",
+          "content": "X",
+          "expect": {
+            "error": "hard-link"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/f.txt",
+          "equals": "original"
+        }
+      ]
+    }
+  ]
+}
