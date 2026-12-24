@@ -46,7 +46,11 @@ def handle_name(fd: int):
     if sys.platform.startswith("linux"):
         return os.readlink(f"/proc/self/fd/{fd}")
     if sys.platform == "darwin":
-        buf = fcntl.fcntl(fd, F_GETPATH, b"\0" * 1024)
+        try:
+            buf = fcntl.fcntl(fd, F_GETPATH, b"\0" * 1024)
+        except FileNotFoundError:
+            # macOS answers ENOENT once the name the file was opened by is gone.
+            return " (deleted)"
         return buf.split(b"\0", 1)[0].decode()
     return None
 
