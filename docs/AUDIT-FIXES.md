@@ -134,6 +134,10 @@ revocation; Node.js: `removeRoot("temp")`), D30, `describe()`, `canonical()`, `f
 ## Known limits after 1.0
 
 - Node.js namespace operations are checked, not verified (D12).
+- On Linux and macOS, an in-place modification can reach a file that another process hard-links
+  into a root and unlinks right after the guard opened it; POSIX cannot keep the name in place
+  (specification section 8, "Hard links on POSIX"). Windows closes it by opening without delete
+  sharing (`system/race-extra/hardlink-unlink/*`).
 - `nodePermissionFlags` and the kernel sandboxes (Landlock, Seatbelt, AppContainer) restrict whole
   roots; deny patterns and nested read-only roots are enforced by the guard only (11).
 - The bypass scanner and the linters find direct file access in source code; reflection, FFI and

@@ -69,6 +69,10 @@ fsguard does **not** protect against:
   operation runs (see [Platform guarantees](#platform-guarantees));
 - reading through a hard link to a file outside the roots (in-place writes through hard links
   are refused, atomic writes replace the link);
+- on Linux and macOS, an in-place write (`append`, `open` for writing, `write` with
+  `atomic: false`) to a file that another process hard-links into a root from outside and unlinks
+  again right after the open; atomic writes are not affected (specification section 8, "Hard links
+  on POSIX");
 - paths you hand to a third-party library that opens files itself. Call `check()` first; the
   gap between check and use is then yours.
 
@@ -354,7 +358,9 @@ Every implementation pins a registered root by its file identity: a root that an
 replaces matches nothing afterwards. The guard refuses to delete or rename a root or any folder
 that contains one; protecting them against other programs is up to the system's permissions.
 Type and link count are checked on the opened file, so a FIFO never blocks and a file cannot be
-swapped for a hard link between the check and the write.
+swapped for a hard link between the check and the write. On Windows, in-place writes open the file
+without delete sharing, so its name cannot be removed or renamed until the write ends; a stream
+from `open` in a writing mode does the same until it is closed.
 
 Node.js has no `openat`, `O_PATH` or handle-based deletes. Its content operations (read, in-place
 writes, `open`) open with `O_NOFOLLOW` (POSIX), compare device and inode of the opened handle with

@@ -25,6 +25,9 @@ work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow befor
   through the full decision (L06, L07, L08, L16, L17, L25).
 - Hard-link and file-type checks on the opened file; FIFOs and devices never block and are never
   read or written (F-05, F-07, L11, H-04). New error code `special-file`.
+- On Windows, in-place modifications open the file without delete sharing, so a process cannot
+  remove the opened hard link between the open and the link-count check. On Linux and macOS this
+  window is a documented limit (specification section 8, "Hard links on POSIX").
 - POSIX modes: atomic writes keep the target's mode, copies and backups get the source's, the temp
   root is private (F-08, F-09, F-10).
 - `\\?\UNC\.\…` and `\\?\UNC\?\…` are rejected as device paths (F-11).

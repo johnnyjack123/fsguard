@@ -18,7 +18,10 @@ recursive delete that walks into a link, a race between checking a path and usin
 It also holds against **other processes that change the file system concurrently** (a user, a
 sync client, an attacker with write access inside a root): links, junctions, renames and swapped
 directories never lead an operation outside the registered roots. Section 8 defines how far each
-implementation closes the window between check and use; Node.js has documented limits there.
+implementation closes the window between check and use; Node.js has documented limits there, and
+on Linux and macOS an in-place modification of a file that another process hard-links into a root
+and unlinks again right after the open can reach the linked file (section 8 lists the conditions;
+atomic writes are not affected).
 
 It is **not** a security boundary against malicious code in the same process. Code that wants to
 bypass the guard can call the operating system directly. The optional kernel sandbox (section 11)
@@ -563,7 +566,14 @@ Requirements for every implementation, independent of the level:
   (`O_NONBLOCK`, cleared after the check) and check the type with `fstat` (`special-file`), so a
   FIFO can never hang the program; in-place modifications check the link count on the opened
   handle before the first byte is changed (`hard-link`). A check on the path alone could be
-  raced by replacing the file with a hard link after the check.
+  raced by replacing the file with a hard link after the check. A process that removes the opened
+  name right after the open lowers the count on the handle to 1 while the file keeps its name
+  outside the root; on Windows, in-place modifications therefore open the file without
+  `FILE_SHARE_DELETE`, so the opened name can be neither removed nor renamed until the operation
+  ends. Delete sharing is checked per name: other names of the file can still be removed, which
+  only leaves the file with its name inside the root. A stream returned by `open` in a writing
+  mode blocks deleting and renaming its file the same way until the caller closes it. POSIX has no
+  such interface; see "Hard links on POSIX" below.
 - **Own artifacts are cleaned up.** When an operation detects a race after it created something
   (a directory, an empty file, a temporary file), it removes what it created through its handle
   before raising `race-detected`.
@@ -578,6 +588,26 @@ On Windows, deletes SHOULD use `SetFileInformationByHandle` with `FileDispositio
 FILE_FLAG_BACKUP_SEMANTICS` and verified; renames SHOULD use `FileRenameInfoEx` on the verified
 source handle; the parent directory of a target SHOULD be held open without `FILE_SHARE_DELETE`
 for the duration of the operation.
+
+**Hard links on POSIX.** No POSIX interface keeps a name from being removed while the file is
+open, so the link-count check of in-place modifications has a window on Linux and macOS: a
+process hard-links a file from outside the roots into a root, waits until the guard has opened
+it, and removes the link before the count is read. The count then reads 1 and the modification
+goes into the outside file. This is a documented limit of every implementation, not a bug of one.
+It needs all of the following:
+
+- the process may create the hard link: Linux with `fs.protected_hardlinks=1` (the default of
+  common distributions) allows it only for files the process owns or may read and write; macOS has
+  no such restriction;
+- the process may remove the link again: in a sticky directory only if it owns the file or the
+  directory;
+- the guarded program may write the outside file;
+- the operation modifies the file in place: `append`, `open` in a writing mode, `write` with
+  `atomic: false` or on a file root, and backups and copies into a file root.
+
+The default atomic `write` creates a new file and renames it over the entry, so it never writes
+through an existing file. Programs whose roots are writable by untrusted processes SHOULD use
+atomic writes there.
 
 **Node.js** has no `openat`, `unlinkat` or `renameat` in its standard library. Its level is
 **verified** for content operations (`read`, in-place writes, `open`) and only **checked** for
