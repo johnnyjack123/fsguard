@@ -1,13 +1,45 @@
-# fsguard enforcement for C++ (optional; needs clang-tidy >= 19 for CustomFunctions). The tested
-# enforcement for C++ is tools/bypass_scan.py; this config adds compiler-accurate matching on top.
-# Copy to your source root, or merge the check and its options into your .clang-tidy.
-# A justified exception: `// NOLINT(bugprone-unsafe-functions) fsguard: allow(<reason>)`.
-Checks: '-*,bugprone-unsafe-functions'
-WarningsAsErrors: 'bugprone-unsafe-functions'
+# fsguard enforcement for C++ (optional; needs clang-tidy >= 21: CustomFunctions arrived in 20, member
+# functions such as std::ofstream::open in 21). The tested enforcement for C++ is
+# tools/bypass_scan.py; this config adds compiler-accurate matching on top. Run it as a pass of its
+# own, `clang-tidy --config-file=<this file> <sources> -- <flags>`, because SystemHeaders and
+# HeaderFilterRegex below also change what your other checks report. A justified exception:
+# `// NOLINT(bugprone-unsafe-functions) fsguard: allow(<reason>)`, for the include
+# `// NOLINT(portability-restrict-system-includes) fsguard: allow(<reason>)`.
+#
+# Win32 names such as DeleteFile and CreateFile, and the TCHAR names such as _tfopen, are macros from
+# system headers. clang-tidy drops every diagnostic that comes from a system-header macro unless
+# SystemHeaders is on; with it on, an empty HeaderFilterRegex keeps the diagnostics inside system and
+# third-party headers out and checks only the files you pass. To check your own headers too, set
+# HeaderFilterRegex to a regex for their paths that matches no system or third-party header.
+#
+# CustomFunctions matches calls and function references, not constructors: `std::ofstream out(p)`
+# and `std::filesystem::directory_iterator it(p)` cannot be matched. That is why <fstream> is banned
+# as a whole (fsguard::File replaces the file streams); a directory_iterator is caught where it is
+# iterated (range-for, ++). Also out of reach: functions declared by hand (`extern "C" int unlink(...)`
+# is still caught, a pointer from GetProcAddress/dlsym is not), syscall(), and libraries that open
+# files themselves (check their paths with fsguard::Guard::check). Run the bypass scanner as well.
+#
+# Optional: programs can change any file (`rm -rf`, `del /s`). Banning them flags every program
+# start, which is too much for most applications; the bypass scanner flags file commands run through
+# processes either way. To ban them, add `;` and this entry after the last CustomFunctions entry:
+#   ^::(std::)?(system|_wsystem|popen|_popen|_wpopen|exec[lv]p?e?|execvpe|posix_spawnp?|CreateProcess[AW]|CreateProcessAsUser[AW]|CreateProcessWithLogonW|ShellExecute[AW]|ShellExecuteEx[AW]|WinExec)$,,starts a program that bypasses fsguard
+Checks: '-*,bugprone-unsafe-functions,portability-restrict-system-includes'
+WarningsAsErrors: 'bugprone-unsafe-functions,portability-restrict-system-includes'
+SystemHeaders: true
+HeaderFilterRegex: ''
 CheckOptions:
+  portability-restrict-system-includes.Includes: '*,-fstream'
   bugprone-unsafe-functions.ReportDefaultFunctions: false
   bugprone-unsafe-functions.CustomFunctions: >-
-    ::std::.*filesystem::(remove|remove_all|rename|create_directory|create_directories|copy|copy_file|create_symlink|create_directory_symlink|create_hard_link|resize_file|permissions)$,fsguard::Guard,bypasses fsguard;
-    ^::std::(fopen|freopen|remove|rename)$,fsguard::Guard,bypasses fsguard;
-    ^::(fopen|_wfopen|freopen|remove|rename|unlink|unlinkat|rmdir|mkdir|mkdirat|creat|open|openat|truncate|link|symlink)$,fsguard::Guard,bypasses fsguard;
-    ^::(DeleteFile[AW]|RemoveDirectory[AW]|MoveFile[AW]|MoveFileEx[AW]|CopyFile[AW]|CopyFileEx[AW]|CreateDirectory[AW]|CreateFile[AW]|CreateFile2|ReplaceFile[AW]|SHFileOperation[AW])$,fsguard::Guard,bypasses fsguard
+    ^::std::(.*::)?filesystem::(__[a-z0-9_]+::)?(remove|remove_all|rename|create_directory|create_directories|copy|copy_file|copy_symlink|create_symlink|create_directory_symlink|create_hard_link|resize_file|permissions|last_write_time|current_path|temp_directory_path)$,fsguard::Guard,bypasses fsguard;
+    ^::std::(.*::)?filesystem::(__[a-z0-9_]+::)?(exists|status|symlink_status|file_size|hard_link_count|is_directory|is_regular_file|is_symlink|is_empty|is_other|is_block_file|is_character_file|is_fifo|is_socket|read_symlink|canonical|weakly_canonical|equivalent|space|begin)$,fsguard::Guard,bypasses fsguard;
+    ^::std::(.*::)?filesystem::(__[a-z0-9_]+::)?(recursive_)?directory_iterator::(increment|operator\+\+)$,fsguard::Guard::list_dir,bypasses fsguard;
+    ^::std::(.*::)?basic_((i|o)?fstream|filebuf)<.*>::open$,fsguard::Guard::open,bypasses fsguard;
+    ^::std::(fopen|freopen|rename|tmpfile)$,fsguard::Guard,bypasses fsguard;
+    ^::(fopen|fopen64|freopen|freopen64|fopen_s|freopen_s|_fsopen|_wfopen|_wfopen_s|_wfreopen|_wfreopen_s|_wfsopen|tmpfile|tmpfile64|tmpfile_s|remove|_wremove|rename|_wrename|renameat|renameat2)$,fsguard::Guard,bypasses fsguard;
+    ^::(open|open64|openat|openat64|_open|_wopen|_sopen|_wsopen|_sopen_s|_wsopen_s|creat|creat64|_creat|_wcreat|truncate|truncate64|unlink|_unlink|_wunlink|unlinkat|rmdir|_rmdir|_wrmdir|mkdir|_mkdir|_wmkdir|mkdirat|link|linkat|symlink|symlinkat|mkfifo|mkfifoat|mknod|mknodat)$,fsguard::Guard,bypasses fsguard;
+    ^::(chmod|_chmod|_wchmod|fchmodat|lchmod|chown|lchown|fchownat|utime|utimes|lutimes|utimensat|_w?utime(32|64)?|mkstemp|mkstemp64|mkostemp|mkstemps|mkostemps|mkdtemp|chdir|_chdir|_wchdir|chroot)$,fsguard::Guard,bypasses fsguard;
+    ^::(stat|stat64|lstat|lstat64|fstatat|fstatat64|statx|access|faccessat|euidaccess|eaccess|readlink|readlinkat|realpath|opendir|scandir|ftw|nftw|_w?stat(32|64|32i64|64i32|i64)?|_w?access(_s)?|_w?findfirst(32|64|32i64|64i32|i64)?)$,fsguard::Guard,bypasses fsguard;
+    ^::(DeleteFile[AW]|RemoveDirectory[AW]|MoveFile[AW]|MoveFileEx[AW]|MoveFileWithProgress[AW]|CopyFile[AW]|CopyFileEx[AW]|CopyFile2|CreateDirectory[AW]|CreateDirectoryEx[AW]|CreateFile[AW]|CreateFile2|CreateFile3|ReplaceFile[AW]|SHFileOperation[AW]|SHCreateDirectory|SHCreateDirectoryEx[AW]|OpenFile|_lopen|_lcreat)$,fsguard::Guard,bypasses fsguard;
+    ^::(CreateHardLink[AW]|CreateSymbolicLink[AW]|SetFileAttributes[AW]|SetFileInformationByHandle|SetCurrentDirectory[AW]|[A-Za-z]+Transacted[AW]|(Nt|Zw)(CreateFile|OpenFile|DeleteFile|SetInformationFile))$,fsguard::Guard,bypasses fsguard;
+    ^::(GetFileAttributes[AW]|GetFileAttributesEx[AW]|FindFirstFile[AW]|FindFirstFileEx[AW]|PathFileExists[AW])$,fsguard::Guard,bypasses fsguard

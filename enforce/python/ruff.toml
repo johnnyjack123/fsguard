@@ -1,15 +1,22 @@
 # fsguard enforcement for Python (ruff >= 0.5): merge into your ruff.toml, or the [tool.ruff] tables
 # of pyproject.toml (prefix the table names with "tool.ruff."). Every file-system call must go through
-# fsguard.Guard. Ruff resolves imported names, but cannot see the type of an object, so method calls
-# on pathlib.Path objects (p.write_text(), p.unlink(), ...) and the builtin open() are caught by
-# tools/bypass_scan.py instead; run both in CI.
-# A justified exception: `# noqa: TID251  fsguard: allow(<reason>)` on that line.
+# fsguard.Guard. Ruff resolves imported names (also `from os import remove as rm`, flagged at the
+# import), but cannot see the type of an object or the builtins: method calls on pathlib.Path objects
+# (p.write_text(), p.unlink(), ...), the bare builtin open() (only `builtins.open(...)` is caught
+# here), getattr(os, "remove"), __import__ and exec are caught by tools/bypass_scan.py instead; run
+# both in CI.
+# A justified exception: `# noqa: TID251  fsguard: allow(<reason>)` on that line. For a library that
+# opens a path itself (sqlite3, zipfile, logging), check the path with Guard.check(op, path) first.
 
 [lint]
 extend-select = ["TID251"]
 
 [lint.flake8-tidy-imports.banned-api]
+"builtins.open".msg = "use fsguard: Guard.open"
 "io.open".msg = "use fsguard: Guard.open"
+"io.open_code".msg = "use fsguard: Guard.open"
+"io.FileIO".msg = "use fsguard: Guard.open"
+"codecs.open".msg = "use fsguard: Guard.open (it takes encoding=)"
 "os.open".msg = "use fsguard: Guard.open"
 "os.fdopen".msg = "use fsguard: Guard.open"
 "os.remove".msg = "use fsguard: Guard.delete_file"
@@ -21,34 +28,94 @@ extend-select = ["TID251"]
 "os.replace".msg = "use fsguard: Guard.rename(overwrite=True)"
 "os.mkdir".msg = "use fsguard: Guard.create_dir"
 "os.makedirs".msg = "use fsguard: Guard.create_dir(parents=True)"
+"os.mkfifo".msg = "not covered by fsguard; justify an exception"
+"os.mknod".msg = "not covered by fsguard; justify an exception"
 "os.truncate".msg = "use fsguard: Guard.write"
 "os.link".msg = "links are not created through fsguard; justify an exception"
 "os.symlink".msg = "links are not created through fsguard; justify an exception"
+"os.readlink".msg = "use fsguard: Guard.metadata"
 "os.chmod".msg = "not covered by fsguard; justify an exception"
+"os.lchmod".msg = "not covered by fsguard; justify an exception"
 "os.chown".msg = "not covered by fsguard; justify an exception"
+"os.lchown".msg = "not covered by fsguard; justify an exception"
+"os.chflags".msg = "not covered by fsguard; justify an exception"
+"os.lchflags".msg = "not covered by fsguard; justify an exception"
+"os.setxattr".msg = "not covered by fsguard; justify an exception"
+"os.removexattr".msg = "not covered by fsguard; justify an exception"
 "os.utime".msg = "not covered by fsguard; justify an exception"
+"os.chdir".msg = "changes what every relative path means; pass absolute paths to fsguard"
+"os.fchdir".msg = "changes what every relative path means; pass absolute paths to fsguard"
+"os.chroot".msg = "changes what every path means; justify an exception"
 "os.listdir".msg = "use fsguard: Guard.list_dir"
 "os.scandir".msg = "use fsguard: Guard.list_dir"
 "os.walk".msg = "use fsguard: Guard.list_dir"
+"os.fwalk".msg = "use fsguard: Guard.list_dir"
 "os.stat".msg = "use fsguard: Guard.metadata"
 "os.lstat".msg = "use fsguard: Guard.metadata"
+"os.access".msg = "use fsguard: Guard.exists, Guard.metadata or Guard.explain"
 "os.path.exists".msg = "use fsguard: Guard.exists"
 "os.path.lexists".msg = "use fsguard: Guard.exists"
 "os.path.isfile".msg = "use fsguard: Guard.metadata"
 "os.path.isdir".msg = "use fsguard: Guard.metadata"
+"os.path.islink".msg = "use fsguard: Guard.metadata"
+"os.path.isjunction".msg = "use fsguard: Guard.metadata"
+"os.path.ismount".msg = "use fsguard: Guard.metadata"
 "os.path.getsize".msg = "use fsguard: Guard.metadata"
+"os.path.getmtime".msg = "use fsguard: Guard.metadata"
+"os.path.getctime".msg = "use fsguard: Guard.metadata"
+"os.path.getatime".msg = "use fsguard: Guard.metadata"
+"os.path.samefile".msg = "use fsguard: Guard.metadata"
+"os.path.realpath".msg = "fsguard resolves paths itself; use Guard.explain to see the resolved path"
+"glob.glob".msg = "use fsguard: Guard.list_dir and fnmatch"
+"glob.iglob".msg = "use fsguard: Guard.list_dir and fnmatch"
 "shutil.rmtree".msg = "use fsguard: Guard.delete_tree (circuit breaker, never follows links)"
 "shutil.move".msg = "use fsguard: Guard.rename"
 "shutil.copy".msg = "use fsguard: Guard.copy"
 "shutil.copy2".msg = "use fsguard: Guard.copy"
 "shutil.copyfile".msg = "use fsguard: Guard.copy"
+"shutil.copymode".msg = "not covered by fsguard; justify an exception"
+"shutil.copystat".msg = "not covered by fsguard; justify an exception"
+"shutil.chown".msg = "not covered by fsguard; justify an exception"
 "shutil.copytree".msg = "copy files one by one with fsguard: Guard.copy"
 "shutil.make_archive".msg = "write archives through fsguard: Guard.open"
 "shutil.unpack_archive".msg = "extract with fsguard.safe_join and Guard.write"
+"zipfile.ZipFile".msg = "pass a file from fsguard: Guard.open; extract entries with fsguard.safe_join and Guard.write"
+"tarfile.open".msg = "pass a file from fsguard: Guard.open (fileobj=); extract entries with fsguard.safe_join and Guard.write"
+"tarfile.TarFile".msg = "pass a file from fsguard: Guard.open (fileobj=); extract entries with fsguard.safe_join and Guard.write"
 "tempfile.mkstemp".msg = "use fsguard: Guard.enable_temp / temp_file"
 "tempfile.mkdtemp".msg = "use fsguard: Guard.enable_temp / temp_dir"
 "tempfile.NamedTemporaryFile".msg = "use fsguard: Guard.temp_file"
 "tempfile.TemporaryFile".msg = "use fsguard: Guard.temp_file"
 "tempfile.SpooledTemporaryFile".msg = "use fsguard: Guard.temp_file"
 "tempfile.TemporaryDirectory".msg = "use fsguard: Guard.temp_dir"
+"tempfile.gettempdir".msg = "use fsguard: Guard.enable_temp"
+"tempfile.gettempdirb".msg = "use fsguard: Guard.enable_temp"
+"sqlite3.connect".msg = "sqlite opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"dbm.open".msg = "dbm opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"dbm.dumb.open".msg = "dbm opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"dbm.gnu.open".msg = "dbm opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"dbm.ndbm.open".msg = "dbm opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"dbm.sqlite3.open".msg = "dbm opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"shelve.open".msg = "shelve opens the file itself: check the path with fsguard: Guard.check('write', path) and justify an exception"
+"fileinput.input".msg = "read the files with fsguard: Guard.open (inplace=True rewrites them)"
+"fileinput.FileInput".msg = "read the files with fsguard: Guard.open (inplace=True rewrites them)"
+"logging.FileHandler".msg = "use logging.StreamHandler on a file from fsguard: Guard.open"
+"logging.handlers.RotatingFileHandler".msg = "rotating renames and deletes files outside fsguard; justify an exception after Guard.check"
+"logging.handlers.TimedRotatingFileHandler".msg = "rotating renames and deletes files outside fsguard; justify an exception after Guard.check"
+"logging.handlers.WatchedFileHandler".msg = "use logging.StreamHandler on a file from fsguard: Guard.open"
 "send2trash".msg = "use fsguard: Guard.delete_file with a trash_dir"
+
+# Optional: programs can change any file (`rm -rf`, `del /s`). Banning them flags every program
+# start, which is too much for most applications, so the block is off; the bypass scanner flags file
+# commands run through processes either way. Uncomment it in projects that start no programs.
+# "os.system".msg = "programs bypass fsguard; justify an exception"
+# "os.popen".msg = "programs bypass fsguard; justify an exception"
+# "os.startfile".msg = "programs bypass fsguard; justify an exception"
+# "os.execv".msg = "programs bypass fsguard; justify an exception"
+# "os.execve".msg = "programs bypass fsguard; justify an exception"
+# "os.execvp".msg = "programs bypass fsguard; justify an exception"
+# "os.spawnv".msg = "programs bypass fsguard; justify an exception"
+# "os.posix_spawn".msg = "programs bypass fsguard; justify an exception"
+# "subprocess".msg = "programs bypass fsguard; justify an exception"
+# "asyncio.create_subprocess_exec".msg = "programs bypass fsguard; justify an exception"
+# "asyncio.create_subprocess_shell".msg = "programs bypass fsguard; justify an exception"

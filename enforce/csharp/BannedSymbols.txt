@@ -1,7 +1,10 @@
-T:System.IO.File;Use Fsguard.Guard (Read, ReadText, Write, Append, Copy, Rename, DeleteFile, Exists, Metadata, Open): https://github.com/johnnyjack123/fsguard
-T:System.IO.Directory;Use Fsguard.Guard (ListDir, CreateDir, DeleteDir, DeleteTree, Exists, EnableTemp): https://github.com/johnnyjack123/fsguard
-T:System.IO.FileInfo;Use Fsguard.Guard (Metadata, Read, Write, Rename, DeleteFile): https://github.com/johnnyjack123/fsguard
-T:System.IO.DirectoryInfo;Use Fsguard.Guard (ListDir, CreateDir, DeleteTree): https://github.com/johnnyjack123/fsguard
+// fsguard enforcement for .NET: the banned-symbol list for Microsoft.CodeAnalysis.BannedApiAnalyzers
+// (rule RS0030); setup and limits in README.md next to this file. `//` starts a comment anywhere
+// on a line, so messages carry no URLs.
+T:System.IO.File;Use Fsguard.Guard (Read, ReadText, Write, Append, Copy, Rename, DeleteFile, Exists, Metadata, Open)
+T:System.IO.Directory;Use Fsguard.Guard (ListDir, CreateDir, DeleteDir, DeleteTree, Exists, EnableTemp)
+T:System.IO.FileInfo;Use Fsguard.Guard (Metadata, Read, Write, Rename, DeleteFile)
+T:System.IO.DirectoryInfo;Use Fsguard.Guard (ListDir, CreateDir, DeleteTree)
 M:System.IO.FileSystemInfo.Delete;Use Fsguard.Guard.DeleteFile or DeleteTree
 M:System.IO.FileSystemInfo.CreateAsSymbolicLink(System.String);fsguard does not create links
 P:System.IO.FileSystemInfo.Attributes;Use Fsguard.Guard.Metadata
@@ -45,3 +48,41 @@ M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,Syst
 M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode,System.String,System.Int64);Open the file with Fsguard.Guard.Open and map its handle
 M:System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(System.String,System.IO.FileMode,System.String,System.Int64,System.IO.MemoryMappedFiles.MemoryMappedFileAccess);Open the file with Fsguard.Guard.Open and map its handle
 T:Microsoft.VisualBasic.FileIO.FileSystem;Use Fsguard.Guard
+M:System.Xml.XmlDocument.Load(System.String);Load from a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlDocument.Save(System.String);Save to a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XDocument.Load(System.String);Load from a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XDocument.Load(System.String,System.Xml.Linq.LoadOptions);Load from a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XDocument.Save(System.String);Save to a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XDocument.Save(System.String,System.Xml.Linq.SaveOptions);Save to a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XElement.Load(System.String);Load from a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XElement.Load(System.String,System.Xml.Linq.LoadOptions);Load from a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XElement.Save(System.String);Save to a stream opened with Fsguard.Guard.Open
+M:System.Xml.Linq.XElement.Save(System.String,System.Xml.Linq.SaveOptions);Save to a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlWriter.Create(System.String);Create the writer on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlWriter.Create(System.String,System.Xml.XmlWriterSettings);Create the writer on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlReader.Create(System.String);Create the reader on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings);Create the reader on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings,System.Xml.XmlParserContext);Create the reader on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlTextWriter.#ctor(System.String,System.Text.Encoding);Create the writer on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlTextReader.#ctor(System.String);Create the reader on a stream opened with Fsguard.Guard.Open
+M:System.Xml.XmlTextReader.#ctor(System.String,System.Xml.XmlNameTable);Create the reader on a stream opened with Fsguard.Guard.Open
+M:System.Xml.Xsl.XslCompiledTransform.Load(System.String);Load the stylesheet from a stream opened with Fsguard.Guard.Open
+M:System.Xml.Xsl.XslCompiledTransform.Transform(System.String,System.String);Transform between streams opened with Fsguard.Guard.Open
+T:System.IO.IsolatedStorage.IsolatedStorageFile;Use Fsguard.Guard with a root for the application's data folder
+T:System.IO.IsolatedStorage.IsolatedStorageFileStream;Use Fsguard.Guard with a root for the application's data folder
+T:System.IO.Enumeration.FileSystemEnumerable`1;Use Fsguard.Guard.ListDir
+T:System.IO.Enumeration.FileSystemEnumerator`1;Use Fsguard.Guard.ListDir
+// The analyzer checks a property as a whole (not its set_ accessor), so reading CurrentDirectory is
+// flagged as well; Path.GetFullPath(".") reads it without the ban.
+P:System.Environment.CurrentDirectory;Setting it changes what every relative path means. To read it use Path.GetFullPath(".")
+// Optional: programs can change any file (`rm -rf`, `del /s`). Banning them flags every program
+// start, which is too much for most applications; tools/bypass_scan.py flags file commands run
+// through processes either way. Remove the leading `// ` of the following lines in projects that
+// start no programs.
+// M:System.Diagnostics.Process.Start;Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo);Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.String);Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.String,System.String);Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.String,System.Collections.Generic.IEnumerable{System.String});Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.SecureString,System.String);Programs bypass fsguard, justify an exception
+// M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);Programs bypass fsguard, justify an exception

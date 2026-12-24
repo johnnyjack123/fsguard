@@ -5,6 +5,8 @@ use std::fs;
 use std::fs::{File, OpenOptions}; // SCAN
 use std::path::Path;
 
+pub mod clippy_only;
+
 pub fn bypasses(p: &Path) -> std::io::Result<()> {
     fs::write(p, b"x")?; // BYPASS
     let _ = fs::read_to_string(p)?; // BYPASS READ

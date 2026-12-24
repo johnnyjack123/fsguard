@@ -37,8 +37,8 @@ jobs:
       - name: install linters
         shell: bash
         run: |
-          python -m pip install ruff "clang-tidy>=19"
-          npm install --prefix "$RUNNER_TEMP/eslint" --no-save --no-package-lock eslint@9
+          python -m pip install ruff "clang-tidy>=21"
+          npm install --prefix "$RUNNER_TEMP/eslint" --no-save --no-package-lock eslint@9 typescript-eslint typescript
           rustup component add clippy
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "ESLINT_BIN=$RUNNER_TEMP/eslint/node_modules/.bin/eslint.cmd" >> "$GITHUB_ENV"

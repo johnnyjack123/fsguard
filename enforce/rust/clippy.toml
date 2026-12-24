@@ -1,8 +1,28 @@
-# fsguard enforcement for Rust: copy into your crate or workspace root (next to Cargo.toml) and run
-# `cargo clippy -- -D clippy::disallowed_methods -D clippy::disallowed_types`.
+# fsguard enforcement for Rust (clippy from Rust 1.88, for `allow-invalid`): copy into your crate or
+# workspace root (next to Cargo.toml) and run
+#   cargo clippy --workspace --all-targets -- -D clippy::disallowed_methods -D clippy::disallowed_types
+# Without --all-targets, tests, examples and benches are not checked; build scripts always are.
 # Every file-system call must go through fsguard::Guard. A justified exception gets
 # `#[allow(clippy::disallowed_methods)] // fsguard: allow(<reason>)` on the smallest possible item.
 # If you depend on tokio or async-std, add their `fs` functions the same way.
+#
+# What switches these rules off without a trace (checked with clippy 1.100):
+# - `#[allow(clippy::all)]`, `#[allow(clippy::style)]` (both lints belong to `style`) or
+#   `#[allow(clippy::disallowed_methods)]`, also as `#[expect(...)]`, inside `cfg_attr` and at crate
+#   level (`#![allow(clippy::all)]`). Attributes in the source win over `-D` on the command line.
+#   `-D` does win over `[lints]` in Cargo.toml and `-A` in RUSTFLAGS or .cargo/config.toml.
+#   `-F clippy::disallowed_methods` (forbid) or `--force-warn` cannot be overridden, but they also
+#   turn every justified `#[allow]` above into a hard error (E0453) or ignore it. fsguard's bypass
+#   scanner does not look for these attributes either, so check for them in CI, for example:
+#     ! git grep -nE '(allow|expect)\(.*clippy::(all|style)([^_a-z]|$)' -- '*.rs'
+#     ! git grep -nE '(allow|expect)\(.*clippy::disallowed_(methods|types)' -- '*.rs' | grep -v 'fsguard: allow('
+# - `extern "C"` declarations of libc or Win32 functions (`unlink`, `DeleteFileW`) and crates that
+#   wrap them: clippy cannot ban an FFI declaration. Programs started with std::process::Command
+#   (`rm`, `del`) pass too unless you enable the optional entry at the end. Run tools/bypass_scan.py
+#   next to clippy.
+# `include_str!`/`include_bytes!` read files at compile time, not at run time; they stay allowed.
+# Entries with `allow-invalid = true` exist only on some platforms or toolchains; the flag keeps
+# clippy from warning about them where they do not exist.
 
 disallowed-methods = [
     { path = "std::fs::read", reason = "use fsguard::Guard::read" },
@@ -28,6 +48,8 @@ disallowed-methods = [
     { path = "std::fs::File::create", reason = "use fsguard::Guard::open or fsguard::Guard::write" },
     { path = "std::fs::File::create_new", reason = "use fsguard::Guard::open with OpenMode::CreateNew" },
     { path = "std::fs::File::options", reason = "use fsguard::Guard::open" },
+    { path = "std::fs::File::open_buffered", reason = "use fsguard::Guard::open", allow-invalid = true },
+    { path = "std::fs::File::create_buffered", reason = "use fsguard::Guard::open", allow-invalid = true },
     { path = "std::fs::OpenOptions::open", reason = "use fsguard::Guard::open" },
     { path = "std::fs::DirBuilder::create", reason = "use fsguard::Guard::create_dir" },
     { path = "std::path::Path::read_dir", reason = "use fsguard::Guard::list_dir" },
@@ -41,9 +63,23 @@ disallowed-methods = [
     { path = "std::path::Path::is_dir", reason = "use fsguard::Guard::metadata" },
     { path = "std::path::Path::is_symlink", reason = "use fsguard::Guard::metadata" },
     { path = "std::env::temp_dir", reason = "use fsguard::Guard::enable_temp and temp_file" },
+    { path = "std::env::set_current_dir", reason = "changes what every relative path means; pass absolute paths to fsguard::Guard" },
+    { path = "std::os::unix::fs::symlink", reason = "links are not created through fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::unix::fs::chown", reason = "not covered by fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::unix::fs::lchown", reason = "not covered by fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::unix::fs::fchown", reason = "not covered by fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::unix::fs::chroot", reason = "changes what every path means; justify an exception", allow-invalid = true },
+    { path = "std::os::unix::fs::mkfifo", reason = "not covered by fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::windows::fs::symlink_file", reason = "links are not created through fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::windows::fs::symlink_dir", reason = "links are not created through fsguard; justify an exception", allow-invalid = true },
+    { path = "std::os::windows::fs::junction_point", reason = "links are not created through fsguard; justify an exception", allow-invalid = true },
 ]
 
 disallowed-types = [
     { path = "std::fs::OpenOptions", reason = "use fsguard::Guard::open" },
     { path = "std::fs::DirBuilder", reason = "use fsguard::Guard::create_dir" },
+    # Optional: programs started with Command can change any file (`rm -rf`, `del /s`). Banning the
+    # type flags every program start, so enable it only if your project starts no or few programs;
+    # the bypass scanner reports file commands run through processes either way.
+    # { path = "std::process::Command", reason = "programs bypass fsguard; justify an exception" },
 ]
