@@ -175,6 +175,11 @@ class Attacker:
         if not kinds:
             return
         self.stats["hits"] += 1
+        samples = self.stats.setdefault("samples", [])
+        if len(samples) < 5:
+            # Audit branch: what the decoy holds now, to tell a write of the victim from the prep.
+            changed = {k: repr(now.get(k))[:60] for k in self.pristine if now.get(k) != self.pristine[k]}
+            samples.append({"at": self.acked, "final": final, "changed": changed})
         for kd in kinds:
             self.stats["damage"][kd] = self.stats["damage"].get(kd, 0) + 1
         if self.stop_file and not os.path.exists(self.stop_file):

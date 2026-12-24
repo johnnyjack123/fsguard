@@ -6,6 +6,7 @@ name: audit-fs-v1
 on:
   push:
     branches: ["audit/fs-v1-reverify"]
+    paths: [".github/workflows/audit-fs-v1.yml"]
   workflow_dispatch:
 
 permissions:

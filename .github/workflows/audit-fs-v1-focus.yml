@@ -1,0 +1,69 @@
+name: audit-fs-v1-focus
+
+# Independent re-verification of the file-system audit against fix/v1-integration (audit branch
+# only; never merged). Runs the tier-2 suite with the audit's full race count, the audit's extra
+# hard-link vectors, the original 0.1.0 audit vectors and deterministic proofs of concept.
+on:
+  push:
+    branches: ["audit/fs-v1-reverify"]
+    paths: ["audit/v1/focus.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FSGUARD_SYSTEM_RACE_N: "300"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  audit:
+    name: audit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: environment
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          { uname -a; umask; id; df -h "$(python -c 'import tempfile; print(tempfile.gettempdir())')" | tail -1
+            if [ "$RUNNER_OS" = Linux ]; then cat /proc/sys/fs/protected_hardlinks /proc/sys/fs/protected_symlinks /proc/sys/fs/protected_fifos; fi
+            rustc --version; node --version; python --version; dart --version; dotnet --version; cmake --version | head -1
+          } 2>&1 | tee "$RUNNER_TEMP/out/environment.txt"
+      - name: build drivers
+        id: build
+        run: python conformance/system/build.py --jobs 4 2>&1 | tail -40
+      - name: focused hard-link vectors
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          read -r N FILTER LANGS < audit/v1/focus.txt
+          python conformance/system/run.py --race-n "$N" --langs "$LANGS" --filter "$FILTER" --json "$RUNNER_TEMP/out/focus.json" \
+            audit/v1/vectors/hardlink-v1.json audit/v1/vectors/file-root-backup.json > "$RUNNER_TEMP/out/focus.log" 2>&1 || true
+          grep summary "$RUNNER_TEMP/out/focus.log"
+          node audit/v1/poc/node_hardlink_relink.cjs 2>&1 | tee "$RUNNER_TEMP/out/poc-node-hardlink-relink.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: focus-${{ matrix.os }}
+          path: ${{ runner.temp }}/out
+          retention-days: 3
