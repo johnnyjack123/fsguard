@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fsguard/fsguard.dart';
+import 'package:fsguard/testing.dart';
 import 'package:test/test.dart';
 
 import 'conformance_support.dart';
@@ -532,12 +533,23 @@ final class Options {
   }
 }
 
-/// The operations of fsguard 1.0 that this package does not have yet.
-///
-/// Phase 2 replaces the body: `canonical` returns `{'path': guard.canonical(path)}`,
-/// `confinement` returns `{'failed': <failed probes of checkConfinement(guard)>}`.
-Json phase2(Guard guard, String op, Json step) =>
-    throw VectorFailure('unsupported op (phase 2): $op');
+/// Runs the confinement helper on [guard]; failures are printed for the log.
+Json confinement(Guard guard) {
+  final report = checkConfinement(guard);
+  final failed = report.summary.failed;
+  if (failed > 0) print(report.describeFailures());
+  return {'failed': failed};
+}
+
+/// [Perms.parse] for a vector's `perms`; an unknown name is what the typed Dart API turns into
+/// an `ArgumentError` before the guard sees it, which the vectors call `invalid-policy`.
+Perms parsePerms(Object value, String op) {
+  try {
+    return Perms.parse(value);
+  } on ArgumentError catch (e) {
+    throw FsGuardError('invalid-policy', op, null, detail: '${e.message}');
+  }
+}
 
 (Guard, Json) runStep(Guard guard, Json step, Context ctx) {
   final op = step['op'] as String;
@@ -619,7 +631,7 @@ Json phase2(Guard guard, String op, Json step) =>
     case 'add_root':
       final r = Options(step['root'] as Json, 'add_root root');
       guard.addRoot(r.get<String>('path')!,
-          perms: Perms.parse(r.get<Object>('perms') ?? 'read-only'),
+          perms: parsePerms(r.get<Object>('perms') ?? 'read-only', op),
           name: r.get<String>('name'),
           deny: [
             for (final p in r.get<List<Object?>>('deny') ?? const <Object?>[])
@@ -627,13 +639,14 @@ Json phase2(Guard guard, String op, Json step) =>
           ],
           quotaBytes: r.get<int>('quota_bytes'),
           create: r.get<bool>('create') ?? false,
-          backup: r.get<bool>('backup') ?? false);
+          backup: r.get<bool>('backup') ?? false,
+          allowFilesystemRoot: r.get<bool>('allow_filesystem_root') ?? false);
       r.done();
     case 'remove_root':
       guard.removeRoot(step['name'] as String);
     case 'grant':
       ctx.grants[step['as'] as String] =
-          guard.grant(path, Perms.parse(step['perms'] ?? 'read-only'));
+          guard.grant(path, parsePerms(step['perms'] ?? 'read-only', op));
     case 'revoke':
       ctx.grants.remove(step['grant'] as String)!.revoke();
     case 'load_policy':
@@ -647,8 +660,10 @@ Json phase2(Guard guard, String op, Json step) =>
       guard.close();
       o.done();
       return (fresh, const {});
-    case 'canonical' || 'confinement':
-      result = phase2(guard, op, step);
+    case 'canonical':
+      result = {'path': guard.canonical(path)};
+    case 'confinement':
+      result = confinement(guard);
     default:
       throw VectorFailure('unsupported vector feature: op $op');
   }

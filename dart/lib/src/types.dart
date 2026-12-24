@@ -193,3 +193,66 @@ final class RootInfo {
   final Perms perms;
   final bool isFile;
 }
+
+/// One root in `Guard.describe()` (spec section 2).
+final class RootDescription {
+  const RootDescription({
+    required this.name,
+    required this.path,
+    required this.kind,
+    required this.perms,
+    required this.deny,
+    required this.quotaBytes,
+    required this.backup,
+    required this.grant,
+    required this.temp,
+  });
+  final String name;
+
+  /// The canonical path.
+  final String path;
+
+  /// [EntryKind.dir] or [EntryKind.file].
+  final EntryKind kind;
+  final Perms perms;
+
+  /// The root's own deny patterns (the guard's global patterns are in [GuardDescription.deny]).
+  final List<String> deny;
+  final int? quotaBytes;
+  final bool backup;
+
+  /// Registered by `Guard.grant`.
+  final bool grant;
+
+  /// The guard's own temp root (spec 10.6).
+  final bool temp;
+
+  @override
+  String toString() => 'RootDescription($name, $path, ${kind.name}, $perms)';
+}
+
+/// The configuration of a guard, returned by `Guard.describe()`; touches nothing.
+final class GuardDescription {
+  const GuardDescription({
+    required this.roots,
+    required this.dryRun,
+    required this.markerId,
+    required this.requireMarker,
+    required this.maxDeleteFiles,
+    required this.maxDeleteBytes,
+    required this.trashDir,
+    required this.tempEnabled,
+    required this.deny,
+  });
+  final List<RootDescription> roots;
+  final bool dryRun;
+  final String markerId;
+  final bool requireMarker;
+  final int maxDeleteFiles;
+  final int maxDeleteBytes;
+  final String? trashDir;
+  final bool tempEnabled;
+
+  /// The guard's global deny patterns.
+  final List<String> deny;
+}

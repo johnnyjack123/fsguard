@@ -3,7 +3,8 @@
 Deny by default: a program registers the locations it needs, each with the smallest set of
 permissions, and performs all file operations through a :class:`Guard`. Paths are resolved
 before every decision, links can never lead out of the roots, recursive deletes never follow
-links and stop at a circuit breaker. See https://github.com/johnnyjack123/fsguard.
+links and stop at a circuit breaker. ``fsguard.testing`` attacks a mirror of a guard's
+configuration in a program's own tests. See https://github.com/johnnyjack123/fsguard.
 """
 
 from ._errors import (
@@ -31,8 +32,10 @@ from ._types import (
     DeleteStats,
     DirEntry,
     Event,
+    GuardDescription,
     Metadata,
     Perm,
+    RootDescription,
     SandboxStatus,
 )
 
@@ -54,6 +57,7 @@ __all__ = [
     "FsGuardError",
     "Grant",
     "Guard",
+    "GuardDescription",
     "InvalidPath",
     "IsADirectory",
     "LimitExceeded",
@@ -63,6 +67,7 @@ __all__ = [
     "Perm",
     "PolicyError",
     "RaceDetected",
+    "RootDescription",
     "SandboxStatus",
     "Unsupported",
     "__version__",

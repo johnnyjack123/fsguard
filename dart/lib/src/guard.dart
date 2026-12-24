@@ -1,23 +1,30 @@
 // The Guard: decisions (spec section 4) and operations (section 6).
 
+import 'dart:async' show Future;
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException;
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'errors.dart';
+import 'fold.dart';
+import 'json.dart';
 import 'native/backend.dart';
 import 'paths.dart' hide join;
 import 'paths.dart' as paths show join;
 import 'policy.dart';
 import 'types.dart';
 
-/// The audit hook; throwing from it vetoes the operation (spec 9.1).
+/// The audit hook (spec 9.1). Throwing from it vetoes the operation with the hook's error; a hook
+/// that returns a [Future] (an `async` function) cannot approve a synchronous operation, which
+/// then fails with the code `vetoed`.
 typedef EventHook = void Function(Event event);
 
 const int _defaultMaxFiles = 10000;
 const int _defaultMaxBytes = 1 << 30;
+const String _defaultMarkerId = 'fsguard';
 const int _chunk = 1 << 20;
+const String _tempRootName = 'temp';
 
 const Set<String> _ops = {
   'read',
@@ -37,7 +44,17 @@ const Set<String> _ops = {
   'temp_dir',
 };
 const List<String> _openModes = ['r', 'w', 'a', 'x', 'r+'];
-const Set<String> _contentOps = {'read', 'list_dir', 'open', 'copy'};
+const Set<String> _deletes = {'delete_file', 'delete_dir', 'delete_tree'};
+const Set<String> _pathCodes = {
+  'invalid-path',
+  'ambiguous-path',
+  'device-namespace',
+  'alternate-data-stream',
+  'trailing-dot-or-space',
+  'device-name',
+  'absolute-path',
+  'parent-reference',
+};
 
 final Random _random = Random.secure();
 
@@ -46,61 +63,110 @@ String _hex(int bytes) => [
         _random.nextInt(256).toRadixString(16).padLeft(2, '0')
     ].join();
 
+Uint8List _markerLine(String markerId) =>
+    ascii.encode('fsguard-owned:$markerId\n');
+
 final class _Root {
   _Root({
     required this.name,
     required this.path,
+    required this.prefix,
+    required this.comps,
     required this.isFile,
+    required this.identity,
     required this.perms,
+    required this.ownDeny,
     required this.deny,
     required this.quota,
     required this.backup,
-  });
+    required this.grant,
+    required this.temp,
+  }) : folded = [for (final c in comps) fold(c)];
+
   final String name;
   final String path;
+  final String prefix;
+  final List<String> comps;
+  final List<String> folded;
   final bool isFile;
+
+  /// A directory root's own identity; a file root's parent directory identity (spec 4.4).
+  final Identity identity;
   final Perms perms;
+  final List<String> ownDeny;
   final List<DenyPattern> deny;
   final int? quota;
   final bool backup;
-  bool owned = false;
+  final bool grant;
+  final bool temp;
   int? usage;
+
+  String get parentPath =>
+      joinParts(prefix, comps.sublist(0, comps.length - 1));
 }
 
+/// A containing root and the relative path below it (spec 4.4).
+typedef _Containing = (_Root, List<String>);
+
 final class _Target {
-  _Target(this.given, this.path, this.root, this.rel, this.st);
-  final String given;
+  _Target(this.norm, this.path, this.prefix, this.comps, this.folded,
+      this.containing, this.st);
+  final String norm;
   final String path;
-  final _Root root;
-  final List<String> rel;
+  final String prefix;
+  final List<String> comps;
+  final List<String> folded;
+
+  /// Every containing root, the governing (deepest) one last.
+  final List<_Containing> containing;
   final StatInfo? st;
 
+  _Root get root => containing.last.$1;
+  List<String> get rel => containing.last.$2;
   EntryKind? get kind => st?.kind;
   bool get exists => st != null;
   int get size => st != null && st!.kind == EntryKind.file ? st!.size : 0;
+  String get name => comps.last;
 }
+
+typedef _TreeEntry = (List<String>, EntryKind, int);
 
 final class _Plan {
   _Plan(this.op, this.given, this.givenTarget);
   final String op;
-  final String given;
+  final String? given;
   final String? givenTarget;
+  String? srcNorm;
+  String? dstNorm;
   _Target? src;
   _Target? dst;
-
-  /// Resolved paths, known even when the check failed after resolution.
-  String? srcPath;
-  String? dstPath;
   String code = 'allowed';
   String? detail;
+  String? deniedSide;
   String? root;
   Perms required = Perms.none;
   Perms granted = Perms.none;
   final List<(_Root, int)> quota = [];
+  _Target? backup;
+  _Target? trash;
+  List<_TreeEntry>? tree;
 
   bool get allowed => code == 'allowed';
-  String get path => src?.path ?? srcPath ?? given;
-  String? get target => dst?.path ?? dstPath ?? givenTarget;
+
+  String? get eventPath {
+    final s = src;
+    if (s != null && deniedSide != 'src') return s.path;
+    return srcNorm ?? given;
+  }
+
+  String? get eventTarget {
+    final d = dst;
+    if (d != null && deniedSide != 'dst') return d.path;
+    return dstNorm ?? givenTarget;
+  }
+
+  String? get errorPath => srcNorm ?? given;
+  String? get errorTarget => dstNorm ?? givenTarget;
 }
 
 final class _Counter {
@@ -163,59 +229,68 @@ void _removeTreeQuietly(String path) {
   }
 }
 
-int _scanSize(String path) {
-  var total = 0;
-  void walk(NativeDir d) {
-    for (final (name, kind, size) in d.entries()) {
-      if (kind == EntryKind.dir) {
-        NativeDir? sub;
-        try {
-          sub = d.openDir(name);
-          walk(sub);
-        } on Rejected {
-          continue;
-        } finally {
-          sub?.close();
-        }
-      } else if (kind == EntryKind.file) {
-        total += size;
+/// Walks the tree below [path] without following links; [visit] gets every entry.
+void _walkTree(String path, void Function(List<String>, EntryKind, int) visit) {
+  void walk(NativeDir d, List<String> rel) {
+    final List<(String, EntryKind, int)> entries;
+    try {
+      entries = d.entries();
+    } on Rejected {
+      return;
+    }
+    for (final (name, kind, size) in entries) {
+      final entry = [...rel, name];
+      visit(entry, kind, size);
+      if (kind != EntryKind.dir) continue;
+      NativeDir? sub;
+      try {
+        sub = d.openDir(name);
+        walk(sub, entry);
+      } on Rejected {
+        continue;
+      } finally {
+        sub?.close();
       }
     }
   }
 
+  final NativeDir d;
   try {
-    final d = backend.openTrustedDir(path);
-    try {
-      walk(d);
-    } finally {
-      d.close();
-    }
+    d = backend.openTrustedDir(path);
   } on Rejected {
-    return total;
+    return;
   }
+  try {
+    walk(d, const []);
+  } finally {
+    d.close();
+  }
+}
+
+/// Total size of the regular files below [path]; links are not followed.
+int _scanSize(String path) {
+  var total = 0;
+  _walkTree(path, (_, kind, size) {
+    if (kind == EntryKind.file) total += size;
+  });
   return total;
 }
 
+/// Every entry below [path] as (relative components, kind, size); links are not followed.
+List<_TreeEntry> _subtree(String path) {
+  final out = <_TreeEntry>[];
+  _walkTree(path, (rel, kind, size) => out.add((rel, kind, size)));
+  return out;
+}
+
 final Finalizer<String> _tempFinalizer = Finalizer(_removeTreeQuietly);
-final Finalizer<(WeakReference<Guard>, String)> _grantFinalizer =
-    Finalizer((token) {
-  final guard = token.$1.target;
-  if (guard == null) return;
-  try {
-    guard.removeRoot(token.$2);
-  } on FsGuardError {
-    // Already removed.
-  }
-});
 
 /// A revocable root, usually a single file the user picked (spec 10.1).
 ///
-/// The root lives until [revoke] is called. A grant that is garbage-collected is revoked as well,
-/// but only whenever the collector gets to it, so call [revoke] (for example in `finally`).
+/// The root stays registered until [revoke] or [Guard.close]; garbage collection never revokes
+/// it, so a program's behaviour does not depend on when the collector runs.
 final class Grant {
-  Grant._(Guard guard, this.name, this.path) : _guard = WeakReference(guard) {
-    _grantFinalizer.attach(this, (_guard, name), detach: this);
-  }
+  Grant._(Guard guard, this.name, this.path) : _guard = WeakReference(guard);
 
   final WeakReference<Guard> _guard;
 
@@ -232,14 +307,7 @@ final class Grant {
   void revoke() {
     if (!_active) return;
     _active = false;
-    _grantFinalizer.detach(this);
-    final guard = _guard.target;
-    if (guard == null) return;
-    try {
-      guard.removeRoot(name);
-    } on FsGuardError {
-      // Already removed through removeRoot.
-    }
+    _guard.target?._dropRoot(name);
   }
 }
 
@@ -271,7 +339,7 @@ final class _OpenFile implements GuardFile {
     try {
       return body();
     } on Rejected catch (r) {
-      throw FsGuardError(r.code, 'open', r.path ?? _path,
+      throw FsGuardError(r.code, 'open', _path,
           detail: r.detail, osError: r.osError);
     }
   }
@@ -347,21 +415,36 @@ final class _NullFile implements GuardFile {
 /// isolate (`Isolate.run`) and create a guard there.
 final class Guard {
   /// Creates a guard without roots, which allows nothing.
+  ///
+  /// [markerId] is written into ownership markers and required of them (spec 10.2): 1 to 64
+  /// characters from `A-Z a-z 0-9 . _ -`.
   Guard({
     this.dryRun = false,
     this.requireMarker = false,
+    String markerId = _defaultMarkerId,
     this.maxDeleteFiles = _defaultMaxFiles,
     this.maxDeleteBytes = _defaultMaxBytes,
     List<String> deny = const [],
     EventHook? onEvent,
-  })  : _hook = onEvent,
+  })  : markerId = _checkMarkerId(markerId),
+        _hook = onEvent,
+        _globalSource = List.unmodifiable(deny),
         _globalDeny = _compileDeny(deny);
+
+  static String _checkMarkerId(String markerId) {
+    if (!markerIdPattern.hasMatch(markerId)) {
+      throw FsGuardError('invalid-policy', 'load_policy', null,
+          detail:
+              'marker_id must be 1 to 64 characters from A-Z a-z 0-9 . _ -');
+    }
+    return markerId;
+  }
 
   static List<DenyPattern> _compileDeny(List<String> deny) {
     try {
       return [for (final p in deny) DenyPattern(p)];
     } on ArgumentError catch (e) {
-      throw FsGuardError('invalid-policy', 'add_root', null,
+      throw FsGuardError('invalid-policy', 'load_policy', null,
           detail: '${e.message}');
     }
   }
@@ -372,6 +455,9 @@ final class Guard {
   /// Default of `deleteTree(requireMarker:)` (spec 10.2).
   bool requireMarker;
 
+  /// The id written into ownership markers and required of them (spec 10.2).
+  final String markerId;
+
   /// Circuit breaker of [deleteTree]: most files per call (spec 6.4).
   int maxDeleteFiles;
 
@@ -379,10 +465,12 @@ final class Guard {
   int maxDeleteBytes;
 
   List<_Root> _roots = const [];
+  final List<String> _globalSource;
   final List<DenyPattern> _globalDeny;
   EventHook? _hook;
   String? _trash;
   String? _temp;
+  final Map<String, Grant> _grants = {};
 
   // ---------------------------------------------------------------------------------------------
   // Registration
@@ -390,7 +478,8 @@ final class Guard {
   /// Registers a directory or file root and returns its name (spec section 2).
   ///
   /// Grant only what the program needs: [Perms.readOnly] unless it must write, and `delete` or
-  /// `rename` only with a reason. [deny] patterns make parts of the root untouchable.
+  /// `rename` only with a reason. [deny] patterns make parts of the root untouchable. A
+  /// file-system root (`/`, `C:\`, a UNC share) needs [allowFilesystemRoot].
   String addRoot(
     String path, {
     Perms perms = Perms.readOnly,
@@ -399,18 +488,44 @@ final class Guard {
     int? quotaBytes,
     bool create = false,
     bool backup = false,
+    bool allowFilesystemRoot = false,
+  }) =>
+      _register('add_root', path, perms,
+              name: name,
+              deny: deny,
+              quotaBytes: quotaBytes,
+              create: create,
+              backup: backup,
+              allowFilesystemRoot: allowFilesystemRoot)
+          .name;
+
+  _Root _register(
+    String op,
+    String given,
+    Perms perms, {
+    required String? name,
+    required List<String> deny,
+    required int? quotaBytes,
+    required bool create,
+    required bool backup,
+    required bool allowFilesystemRoot,
+    bool grant = false,
+    bool temp = false,
   }) {
-    Never fail(String detail) =>
-        throw FsGuardError('invalid-policy', 'add_root', path, detail: detail);
-    final String normalized;
+    Never fail(String detail, [String code = 'invalid-policy']) =>
+        throw FsGuardError(code, op, given, detail: detail);
+
+    // Everything that needs no file-system access comes first (spec 2).
+    final String norm;
     try {
-      normalized = normalize(path);
+      norm = normalize(given);
     } on Rejected catch (r) {
-      fail(r.detail == null ? r.code : '${r.code}: ${r.detail}');
+      fail(r.detail ?? r.code, r.code);
     }
+    final List<String> own = List.unmodifiable(deny);
     final List<DenyPattern> patterns;
     try {
-      patterns = [for (final p in deny) DenyPattern(p)];
+      patterns = [for (final p in own) DenyPattern(p)];
     } on ArgumentError catch (e) {
       fail('${e.message}');
     }
@@ -418,52 +533,220 @@ final class Guard {
       fail('quota_bytes must be a non-negative integer');
     }
     if (name != null && name.isEmpty) fail('name must be a non-empty string');
-    if (create) {
-      try {
-        Directory(normalized).createSync(recursive: true);
-      } on FileSystemException catch (e) {
-        fail('cannot create the root: ${e.message}');
-      }
+    final roots = _roots;
+    if (name != null && roots.any((r) => r.name == name)) {
+      fail('a root named "$name" already exists');
     }
-    final String canonical;
-    final StatInfo? st;
+    final exists = _statFollow(norm, op, given) != null;
+    if (!exists) {
+      if (!create) fail('the root does not exist');
+      if (dryRun) fail('a dry-run guard does not create the root');
+    }
+    final planned = _rootCandidate(norm, op, given, exists);
+    if (isFsRoot(planned) && !allowFilesystemRoot) {
+      fail('a file-system root needs allow_filesystem_root');
+    }
+    final rootName = name ?? planned;
+    if (name == null && roots.any((r) => r.name == rootName)) {
+      fail('a root named "$rootName" already exists');
+    }
+    final allDeny = [...patterns, ..._globalDeny];
+    _checkRegistrationDeny(planned, allDeny, roots, given, op);
+
+    var created = <String>[];
     try {
-      if (!backend.existsFollow(normalized)) fail('the root does not exist');
-      canonical = backend.canonical(normalized);
-      st = backend.lstat(canonical);
-    } on Rejected catch (r) {
-      fail('cannot resolve the root: ${r.code} ${r.detail ?? ''}'.trim());
-    }
-    if (st == null) fail('the root does not exist');
-    final root = _Root(
-      name: name ?? canonical,
-      path: canonical,
-      isFile: st.kind != EntryKind.dir,
-      perms: perms,
-      deny: patterns,
-      quota: quotaBytes,
-      backup: backup,
-    );
-    for (final other in _roots) {
-      if (other.name == root.name) {
-        fail('a root named "${root.name}" already exists');
+      if (!exists) created = _createDirs(norm, op, given);
+      final st = _statFollow(norm, op, given);
+      if (st == null) fail('the root does not exist');
+      if (st.kind != EntryKind.dir && st.kind != EntryKind.file) {
+        fail('the root is neither a directory nor a regular file');
       }
-      if (samePath(other.path, root.path)) {
-        fail('"${root.path}" is already registered as "${other.name}"');
+      final String canonical;
+      try {
+        canonical = backend.canonical(norm);
+        checkLength(canonical);
+      } on Rejected catch (r) {
+        if (_pathCodes.contains(r.code)) fail(r.detail ?? r.code, r.code);
+        fail('cannot resolve the root: ${r.code} ${r.detail ?? ''}'.trim());
       }
+      final (prefix, comps) = split(canonical);
+      final isFile = st.kind == EntryKind.file;
+      final identPath = isFile
+          ? joinParts(prefix, comps.sublist(0, comps.length - 1))
+          : canonical;
+      final ident = backend.identity(identPath);
+      if (ident == null) fail('cannot read the identity of the root');
+      final root = _Root(
+        name: name ?? canonical,
+        path: canonical,
+        prefix: prefix,
+        comps: comps,
+        isFile: isFile,
+        identity: ident,
+        perms: perms,
+        ownDeny: own,
+        deny: allDeny,
+        quota: quotaBytes,
+        backup: backup,
+        grant: grant,
+        temp: temp,
+      );
+      if (canonical != planned) {
+        if (isFsRoot(canonical) && !allowFilesystemRoot) {
+          fail('a file-system root needs allow_filesystem_root');
+        }
+        _checkRegistrationDeny(canonical, allDeny, roots, given, op);
+      }
+      final current = _roots;
+      for (final other in current) {
+        if (other.name == root.name) {
+          fail('a root named "${root.name}" already exists');
+        }
+        if (other.isFile == root.isFile &&
+            other.identity == root.identity &&
+            (!root.isFile || other.comps.last == root.comps.last)) {
+          fail('"${root.path}" is already registered as "${other.name}"');
+        }
+      }
+      if (!identical(current, roots)) {
+        _checkRegistrationDeny(root.path, allDeny, current, given, op);
+      }
+      _roots = List.unmodifiable([...current, root]);
+      return root;
+    } catch (_) {
+      for (final path in created.reversed) {
+        try {
+          backend.rmdirPath(path);
+        } on Rejected {
+          // Leave what cannot be removed; the original failure matters more.
+        }
+      }
+      rethrow;
     }
-    _roots = [..._roots, root];
-    return root.name;
   }
 
-  /// Unregisters the root called [name].
+  StatInfo? _statFollow(String norm, String op, String given) {
+    try {
+      return backend.statFollow(norm);
+    } on Rejected catch (r) {
+      final code = _pathCodes.contains(r.code) ? r.code : 'invalid-policy';
+      throw FsGuardError(code, op, given,
+          detail: r.detail ?? r.code, osError: r.osError);
+    }
+  }
+
+  /// The canonical path a root at [norm] will have, computed before anything exists.
+  String _rootCandidate(String norm, String op, String given, bool exists) {
+    try {
+      return exists ? backend.canonical(norm) : _canonicalize(norm);
+    } on Rejected catch (r) {
+      throw FsGuardError('invalid-policy', op, given,
+          detail: r.detail ?? r.code);
+    }
+  }
+
+  /// A root must not lie in an area another root denies, nor deny another root (spec 2).
+  void _checkRegistrationDeny(String path, List<DenyPattern> patterns,
+      List<_Root> roots, String given, String op) {
+    final String prefix;
+    final List<String> comps;
+    try {
+      (prefix, comps) = split(path);
+    } on Rejected catch (r) {
+      throw FsGuardError('invalid-policy', op, given, detail: r.detail);
+    }
+    final folded = [for (final c in comps) fold(c)];
+    final cache = <String, Identity?>{};
+    for (final (r, rel) in _containing(prefix, comps, folded, roots, cache)) {
+      if (rel.isNotEmpty) {
+        final relFolded = [for (final c in rel) fold(c)];
+        if (r.deny.any((p) => p.matches(relFolded))) {
+          throw FsGuardError('denied-by-pattern', op, given,
+              detail: 'inside an area "${r.name}" denies');
+        }
+      }
+    }
+    if (patterns.isEmpty) return;
+    final ident = backend.identity(path);
+    for (final r in roots) {
+      if (r.comps.length <= comps.length ||
+          !lenientPrefixEqual(r.prefix, prefix)) {
+        continue;
+      }
+      if (!_listEq(r.folded.sublist(0, comps.length), folded)) continue;
+      if (ident != null &&
+          backend.identity(
+                  joinParts(r.prefix, r.comps.sublist(0, comps.length))) !=
+              ident) {
+        continue;
+      }
+      final rel = r.folded.sublist(comps.length);
+      if (patterns.any((p) => p.matches(rel))) {
+        throw FsGuardError('denied-by-pattern', op, given,
+            detail: 'its patterns deny the root "${r.name}"');
+      }
+    }
+  }
+
+  /// Creates [norm] and its missing parents; returns what was created, outermost first.
+  List<String> _createDirs(String norm, String op, String given) {
+    final missing = <String>[];
+    var current = norm;
+    try {
+      while (backend.statFollow(current) == null) {
+        missing.add(current);
+        final (parent, name) = splitParent(current);
+        if (name == null) break;
+        current = parent;
+      }
+    } on Rejected catch (r) {
+      throw FsGuardError('invalid-policy', op, given,
+          detail: 'cannot create the root: ${r.code}', osError: r.osError);
+    }
+    final created = <String>[];
+    try {
+      for (final path in missing.reversed) {
+        try {
+          backend.mkdirPath(path);
+        } on Rejected catch (r) {
+          if (r.code == 'already-exists') continue;
+          rethrow;
+        }
+        created.add(path);
+      }
+    } on Rejected catch (r) {
+      for (final path in created.reversed) {
+        try {
+          backend.rmdirPath(path);
+        } on Rejected {
+          // Best effort.
+        }
+      }
+      throw FsGuardError('invalid-policy', op, given,
+          detail: 'cannot create the root: ${r.code} ${r.detail ?? ''}'.trim(),
+          osError: r.osError);
+    }
+    return created;
+  }
+
+  /// Unregisters the root called [name]; the temp root cannot be removed this way.
   void removeRoot(String name) {
-    final remaining = _roots.where((r) => r.name != name).toList();
-    if (remaining.length == _roots.length) {
+    final match = _roots.where((r) => r.name == name).toList();
+    if (match.isEmpty) {
       throw FsGuardError('invalid-policy', 'remove_root', name,
           detail: 'no such root');
     }
-    _roots = remaining;
+    if (match.first.temp) {
+      throw FsGuardError('invalid-policy', 'remove_root', name,
+          detail: 'close() removes the temp root');
+    }
+    _roots = List.unmodifiable(_roots.where((r) => r.name != name));
+    _grants.remove(name)?._active = false;
+  }
+
+  void _dropRoot(String name) {
+    _roots = List.unmodifiable(_roots.where((r) => r.name != name));
+    _grants.remove(name);
   }
 
   /// The registered roots.
@@ -472,11 +755,49 @@ final class Guard {
           RootInfo(r.name, r.path, r.perms, isFile: r.isFile)
       ];
 
+  /// The current configuration (spec 2); touches nothing and reports no event.
+  GuardDescription describe() => GuardDescription(
+        roots: List.unmodifiable([
+          for (final r in _roots)
+            RootDescription(
+              name: r.name,
+              path: r.path,
+              kind: r.isFile ? EntryKind.file : EntryKind.dir,
+              perms: r.perms,
+              deny: r.ownDeny,
+              quotaBytes: r.quota,
+              backup: r.backup,
+              grant: r.grant,
+              temp: r.temp,
+            )
+        ]),
+        dryRun: dryRun,
+        markerId: markerId,
+        requireMarker: requireMarker,
+        maxDeleteFiles: maxDeleteFiles,
+        maxDeleteBytes: maxDeleteBytes,
+        trashDir: _trash,
+        tempEnabled: _temp != null,
+        deny: _globalSource,
+      );
+
   /// Registers a one-off root and returns a handle that unregisters it (spec 10.1).
+  ///
+  /// The root stays until the handle is revoked or the guard is closed; garbage collection never
+  /// revokes it.
   Grant grant(String path, [Perms perms = Perms.readOnly]) {
     final name = 'grant-${_hex(6)}';
-    addRoot(path, perms: perms, name: name);
-    return Grant._(this, name, _rootByName(name).path);
+    final root = _register('grant', path, perms,
+        name: name,
+        deny: const [],
+        quotaBytes: null,
+        create: false,
+        backup: false,
+        allowFilesystemRoot: false,
+        grant: true);
+    final handle = Grant._(this, name, root.path);
+    _grants[name] = handle;
+    return handle;
   }
 
   _Root _rootByName(String name) {
@@ -487,7 +808,11 @@ final class Guard {
         detail: 'no such root');
   }
 
-  /// Installs the audit hook (spec 9.1); null removes it. Throwing from it vetoes.
+  /// Installs the audit hook (spec 9.1); null removes it.
+  ///
+  /// Throwing from the hook vetoes the operation with the hook's error. A hook that returns a
+  /// [Future] (an `async` function) vetoes it with the code `vetoed`: a synchronous operation
+  /// cannot wait for it.
   void onEvent(EventHook? hook) => _hook = hook;
 
   /// Where deletes move entries to (spec 10.5); null deletes for real.
@@ -501,13 +826,14 @@ final class Guard {
     }
     final _Target target;
     try {
-      target = _resolve(value, _roots);
+      target = _resolveNorm(normalize(value), _roots, {});
+      _denyCheck(target);
     } on Rejected catch (r) {
       throw FsGuardError('invalid-policy', 'load_policy', value,
           detail: 'trash_dir: ${r.code}');
     }
     if (!target.root.perms.contains(Perms.create) || target.root.isFile) {
-      throw FsGuardError('invalid-policy', 'load_policy', target.path,
+      throw FsGuardError('invalid-policy', 'load_policy', value,
           detail: 'trash_dir must lie inside a root that grants create');
     }
     _trash = target.path;
@@ -516,27 +842,26 @@ final class Guard {
   // ---------------------------------------------------------------------------------------------
   // Policy files
 
-  /// Builds a guard from a policy document, a decoded JSON map or JSON text (spec 10.7).
+  /// Builds a guard from a policy document: JSON text or a decoded map (spec 10.7).
   ///
-  /// [vars] fill `${NAME}` placeholders before the built-in variables; relative root paths are
-  /// resolved against [baseDir] (default: the current directory).
+  /// [vars] fill `${NAME}` placeholders before the built-in variables. Relative root paths need
+  /// [baseDir] ([fromPolicyFile] passes the file's folder); without it only absolute paths are
+  /// accepted.
   static Guard fromPolicy(Object policy,
       {Map<String, String> vars = const {}, String? baseDir}) {
-    Object? doc = policy;
-    if (policy is String) {
-      try {
-        doc = jsonDecode(policy);
-      } on FormatException catch (e) {
-        throw FsGuardError('invalid-policy', 'load_policy', null,
-            detail: e.message);
-      }
-    }
     final PolicySpec spec;
     try {
-      spec = parsePolicy(doc, vars, baseDir ?? Directory.current.path);
+      final doc = policy is String ? strictJsonDecode(policy) : policy;
+      spec = parsePolicy(doc, vars, baseDir);
+    } on JsonError catch (e) {
+      throw FsGuardError('invalid-policy', 'load_policy', null,
+          detail: e.message);
     } on PolicyInvalid catch (e) {
       throw FsGuardError('invalid-policy', 'load_policy', null,
           detail: e.message);
+    } on StackOverflowError {
+      throw FsGuardError('invalid-policy', 'load_policy', null,
+          detail: 'nesting too deep');
     }
     return _fromSpec(spec);
   }
@@ -561,6 +886,7 @@ final class Guard {
       guard = Guard(
         dryRun: spec.dryRun ?? false,
         requireMarker: spec.requireMarker ?? false,
+        markerId: spec.markerId ?? _defaultMarkerId,
         maxDeleteFiles: spec.maxDeleteFiles ?? _defaultMaxFiles,
         maxDeleteBytes: spec.maxDeleteBytes ?? _defaultMaxBytes,
         deny: spec.deny,
@@ -577,7 +903,8 @@ final class Guard {
             deny: root.deny,
             quotaBytes: root.quotaBytes,
             create: root.create,
-            backup: root.backup);
+            backup: root.backup,
+            allowFilesystemRoot: root.allowFilesystemRoot);
       }
       if (spec.trashDir != null) guard.trashDir = spec.trashDir;
       if (spec.temp) guard.enableTemp();
@@ -585,16 +912,23 @@ final class Guard {
       guard.close();
       throw FsGuardError('invalid-policy', 'load_policy', e.path,
           detail: e.detail ?? e.code);
+    } on Object catch (e) {
+      // Spec 7: nothing but invalid-policy may escape from loading a policy.
+      guard.close();
+      throw FsGuardError('invalid-policy', 'load_policy', null,
+          detail: '${e.runtimeType}: $e');
     }
     return guard;
   }
 
   /// Registers a root given in policy-document form (the keys of an entry in `roots`).
+  ///
+  /// Relative paths are not accepted: there is no policy file to resolve them against.
   String addRootFromPolicy(Map<String, Object?> root,
       {Map<String, String> vars = const {}}) {
     final RootSpec spec;
     try {
-      spec = parseRoot(root, vars, Directory.current.path);
+      spec = parseRoot(root, vars, null);
     } on PolicyInvalid catch (e) {
       throw FsGuardError('invalid-policy', 'add_root', null, detail: e.message);
     }
@@ -604,25 +938,26 @@ final class Guard {
         deny: spec.deny,
         quotaBytes: spec.quotaBytes,
         create: spec.create,
-        backup: spec.backup);
+        backup: spec.backup,
+        allowFilesystemRoot: spec.allowFilesystemRoot);
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Resolution and decisions
+  // Resolution (spec 4.2 to 4.4)
 
-  String _canonicalize(String normalized) {
-    final (parent, name) = splitParent(normalized);
-    if (name == null) {
-      return backend.existsFollow(normalized)
-          ? backend.canonical(normalized)
-          : normalized;
+  /// The resolved path `C` of spec 4.3: links in the parent followed, stored names.
+  String _canonicalize(String norm) {
+    final (parent, last) = splitParent(norm);
+    if (last == null) {
+      return backend.statFollow(norm) != null ? backend.canonical(norm) : norm;
     }
+    var name = last;
     var ancestor = parent;
     final rest = <String>[];
-    while (!backend.existsFollow(ancestor)) {
+    while (backend.statFollow(ancestor) == null) {
       final (up, comp) = splitParent(ancestor);
       // Not even the volume exists; nothing can be registered there.
-      if (comp == null) return normalized;
+      if (comp == null) return norm;
       rest.insert(0, comp);
       ancestor = up;
     }
@@ -632,72 +967,119 @@ final class Guard {
     } on Rejected catch (r) {
       throw Rejected('io-error', 'cannot resolve "$ancestor": ${r.detail}');
     }
-    var path = paths.join(resolved, [...rest, name]);
-    if (rest.isEmpty && (isWindows || isMacOS) && backend.lstat(path) != null) {
-      // An 8.3 alias or a differently cased name must not dodge root and deny matching.
-      final stored = backend.storedName(path);
-      if (stored.isNotEmpty) path = paths.join(resolved, [stored]);
+    if (rest.isEmpty) {
+      final stored = backend.storedName(resolved, name);
+      if (stored != null) name = stored;
     }
-    return path;
+    return paths.join(resolved, [...rest, name]);
   }
 
-  (_Root, List<String>)? _match(String path, List<_Root> roots) {
-    (_Root, List<String>)? best;
-    for (final root in roots) {
-      final List<String>? rel = root.isFile
-          ? (samePath(path, root.path) ? const <String>[] : null)
-          : within(path, root.path);
-      if (rel != null &&
-          (best == null || root.path.length > best.$1.path.length)) {
-        best = (root, rel);
+  Identity? _identity(String path, Map<String, Identity?> cache) =>
+      cache.putIfAbsent(path, () => backend.identity(path));
+
+  /// Every root that contains the resolved path, the governing (deepest) one last.
+  List<_Containing> _containing(String prefix, List<String> comps,
+      List<String> folded, List<_Root> roots, Map<String, Identity?> cache) {
+    final out = <_Containing>[];
+    for (final r in roots) {
+      final k = r.comps.length;
+      if (r.isFile) {
+        if (comps.length != k || comps.last != r.comps.last) continue;
+      } else if (comps.length < k) {
+        continue;
+      }
+      if (!_listEq(r.folded, folded.sublist(0, k)) ||
+          !lenientPrefixEqual(r.prefix, prefix)) {
+        continue;
+      }
+      final where = joinParts(prefix, comps.sublist(0, r.isFile ? k - 1 : k));
+      if (_identity(where, cache) != r.identity) continue;
+      out.add((r, comps.sublist(k)));
+    }
+    // Stable: List.sort is not.
+    final indexed = [for (var i = 0; i < out.length; i++) (i, out[i])];
+    indexed.sort((a, b) {
+      final c = a.$2.$1.comps.length.compareTo(b.$2.$1.comps.length);
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+    return [for (final e in indexed) e.$2];
+  }
+
+  _Target _resolveNorm(
+      String norm, List<_Root> roots, Map<String, Identity?> cache) {
+    final procOk = isLinux && roots.any((r) => isProc(r.path));
+    if (isLinux && isProc(norm) && !procOk) throw Rejected('proc-path');
+    final path = _canonicalize(norm);
+    checkLength(path);
+    if (isLinux && isProc(path) && !procOk) throw Rejected('proc-path');
+    final (prefix, comps) = split(path);
+    final folded = [for (final c in comps) fold(c)];
+    final containing = _containing(prefix, comps, folded, roots, cache);
+    if (containing.isEmpty) throw Rejected('outside-roots');
+    return _Target(
+        norm, path, prefix, comps, folded, containing, backend.lstat(path));
+  }
+
+  static bool _deniedRel(Iterable<_Containing> containing,
+      [List<String> extra = const []]) {
+    final foldedExtra = [for (final c in extra) fold(c)];
+    for (final (r, rel) in containing) {
+      if (r.deny.isEmpty) continue;
+      final full = [for (final c in rel) fold(c), ...foldedExtra];
+      if (full.isNotEmpty && r.deny.any((p) => p.matches(full))) return true;
+    }
+    return false;
+  }
+
+  void _denyCheck(_Target t) {
+    if ((t.comps.isNotEmpty && isMarkerName(t.comps.last)) ||
+        _deniedRel(t.containing)) {
+      throw Rejected('denied-by-pattern');
+    }
+  }
+
+  bool _rootsBelow(_Target t, List<_Root> roots) {
+    final n = t.comps.length;
+    for (final r in roots) {
+      if (r.comps.length > n &&
+          _listEq(r.folded.sublist(0, n), t.folded) &&
+          lenientPrefixEqual(r.prefix, t.prefix)) {
+        return true;
       }
     }
-    return best;
+    return false;
   }
 
-  bool _denied(_Root root, List<String> rel) =>
-      root.deny.any((p) => p.matches(rel)) ||
-      _globalDeny.any((p) => p.matches(rel));
+  static bool _isDirRoot(_Target t) =>
+      t.containing.any((c) => !c.$1.isFile && c.$2.isEmpty);
 
-  _Target _resolve(String given, List<_Root> roots) {
-    final normalized = normalize(given);
-    final procOk = isLinux && roots.any((r) => isProc(r.path));
-    if (isLinux && isProc(normalized) && !procOk) {
-      throw Rejected('proc-path', null, normalized);
-    }
-    final path = _canonicalize(normalized);
-    if (isLinux && isProc(path) && !procOk) {
-      throw Rejected('proc-path', null, path);
-    }
-    final match = _match(path, roots);
-    if (match == null) throw Rejected('outside-roots', null, path);
-    final (root, rel) = match;
-    if (_denied(root, rel)) throw Rejected('denied-by-pattern', null, path);
-    return _Target(given, path, root, rel, backend.lstat(path));
-  }
+  // ---------------------------------------------------------------------------------------------
+  // Quotas (spec 10.4)
 
-  bool _rootBelow(String path, List<_Root> roots) => roots.any((r) {
-        if (r.isFile) return false;
-        final rel = within(r.path, path);
-        return rel != null && rel.isNotEmpty;
-      });
-
-  List<_Root> _quotaRoots(String path) => [
-        for (final r in _roots)
-          if (!r.isFile && r.quota != null && within(path, r.path) != null) r
+  static List<_Root> _quotaRoots(_Target t) => [
+        for (final (r, _) in t.containing)
+          if (r.quota != null && !r.isFile) r
       ];
 
   int _usage(_Root root) => root.usage ??= _scanSize(root.path);
 
-  void _checkQuota(_Plan plan, String path, int delta, {bool atOpen = false}) {
-    for (final root in _quotaRoots(path)) {
-      final usage = _usage(root);
+  void _checkQuota(_Plan plan, Map<_Root, int> deltas, bool explain) {
+    for (final MapEntry(key: root, value: delta) in deltas.entries) {
       final quota = root.quota!;
-      if ((atOpen && usage > quota) || (!atOpen && usage + delta > quota)) {
-        throw Rejected('quota-exceeded',
-            '${root.name}: $usage + $delta > $quota bytes', path);
+      final usage = _usage(root);
+      final over = explain ? usage > quota : usage + delta > quota;
+      if (over) {
+        throw Rejected(
+            'quota-exceeded', '${root.name}: $usage + $delta > $quota bytes');
       }
       plan.quota.add((root, delta));
+    }
+  }
+
+  static void _addDelta(
+      Map<_Root, int> deltas, Iterable<_Root> roots, int delta) {
+    for (final r in roots) {
+      deltas[r] = (deltas[r] ?? 0) + delta;
     }
   }
 
@@ -708,22 +1090,24 @@ final class Guard {
     }
   }
 
-  void _forgetUsage(List<String> paths) {
-    for (final root in _roots) {
-      if (root.quota != null &&
-          paths.any((p) =>
-              within(p, root.path) != null || within(root.path, p) != null)) {
-        root.usage = null;
+  void _forgetUsage(List<_Target?> targets) {
+    for (final t in targets) {
+      if (t == null) continue;
+      for (final r in _quotaRoots(t)) {
+        r.usage = null;
       }
     }
   }
 
-  void _usageDelta(String path, int delta) {
-    for (final root in _quotaRoots(path)) {
+  void _usageDelta(_Target t, int delta) {
+    for (final root in _quotaRoots(t)) {
       final usage = root.usage;
       if (usage != null) root.usage = max(0, usage + delta);
     }
   }
+
+  // ---------------------------------------------------------------------------------------------
+  // Decisions (spec 4.5)
 
   _Plan _check(
     String op,
@@ -736,92 +1120,143 @@ final class Guard {
     bool permanent = false,
     int size = 0,
     bool? backup,
+    bool explain = false,
   }) {
     final roots = _roots;
     final plan = _Plan(op, path, target);
+    final cache = <String, Identity?>{};
+    var side = 'src';
     try {
-      final _Target src;
-      try {
-        src = plan.src = _resolve(path, roots);
-      } on Rejected catch (r) {
-        plan.srcPath = r.path;
-        rethrow;
-      }
+      final srcNorm = plan.srcNorm = normalize(path);
+      final src = plan.src = _resolveNorm(srcNorm, roots, cache);
       plan.root = src.root.name;
       plan.granted = src.root.perms;
-      final isDirRoot = !src.root.isFile && src.rel.isEmpty;
-      if (((op == 'delete_dir' || op == 'rename') && isDirRoot) ||
-          (op == 'delete_tree' && isDirRoot && !contentsOnly)) {
-        throw Rejected('root-protected', null, src.path);
+      _denyCheck(src);
+      if (op == 'rename' &&
+          src.kind == EntryKind.dir &&
+          src.containing.any((c) => c.$1.deny.isNotEmpty)) {
+        final tree = plan.tree = _subtree(src.path);
+        _treeDenied(src.containing, tree);
       }
-      if ((op == 'delete_tree' || op == 'rename') &&
-          _rootBelow(src.path, roots)) {
-        throw Rejected(
-            'root-protected', 'a registered root lies below', src.path);
+      side = '';
+      final trash = _deletes.contains(op) && !permanent ? _trash : null;
+      // 5. root-protected
+      final removesRoot = op == 'delete_dir' ||
+          op == 'rename' ||
+          (op == 'delete_tree' && !contentsOnly);
+      if (removesRoot && _isDirRoot(src)) {
+        throw Rejected('root-protected', 'a registered root');
       }
-      final trash = _trash;
+      if ((op == 'delete_dir' || op == 'delete_tree' || op == 'rename') &&
+          _rootsBelow(src, roots)) {
+        throw Rejected('root-protected', 'a registered root lies below');
+      }
       if ((op == 'delete_dir' || op == 'delete_tree') &&
           trash != null &&
-          !permanent &&
-          within(trash, src.path) != null) {
-        throw Rejected(
-            'root-protected', 'the trash directory lies inside', src.path);
+          lenientWithin(trash, src.path) != null) {
+        throw Rejected('root-protected', 'the trash directory lies inside');
       }
-      if (src.kind == EntryKind.link &&
-          (_contentOps.contains(op) ||
-              op == 'append' ||
-              (op == 'write' && overwrite))) {
-        throw Rejected('link-in-path', null, src.path);
+      // 6. link-in-path and 7. special-file
+      final replacesSrc = op == 'append' || (op == 'write' && overwrite);
+      final contentOp =
+          op == 'read' || op == 'list_dir' || op == 'open' || op == 'copy';
+      if (src.kind == EntryKind.link && (contentOp || replacesSrc)) {
+        throw Rejected('link-in-path');
       }
-      final required = plan.required = _required(op, src, mode, overwrite);
+      if (src.kind == EntryKind.other && (contentOp || replacesSrc)) {
+        throw Rejected('special-file');
+      }
+      // 8. permission-missing
+      var required = _required(op, src, mode, overwrite);
+      if (trash != null) required = required | Perms.read;
+      plan.required = required;
       if (!src.root.perms.contains(required)) {
-        throw Rejected('permission-missing', null, src.path);
+        throw Rejected('permission-missing');
       }
+      // 9. hard-link
       final st = src.st;
       if (src.kind == EntryKind.file && st != null && st.nlink > 1) {
         final inPlace = op == 'append' ||
             (op == 'open' && (mode == 'w' || mode == 'a' || mode == 'r+')) ||
             (op == 'write' && overwrite && (!atomic || src.root.isFile));
-        if (inPlace) {
-          throw Rejected('hard-link', '${st.nlink} links', src.path);
-        }
+        if (inPlace) throw Rejected('hard-link', '${st.nlink} links');
       }
+      // 10. quota-exceeded
+      final deltas = <_Root, int>{};
+      var useBackup = false;
+      var quotaExplain = explain;
       if (op == 'write') {
         final replaced = overwrite && src.kind == EntryKind.file ? src.size : 0;
-        var delta = size - replaced;
-        final useBackup = backup ?? src.root.backup;
-        if (useBackup && replaced > 0 && !src.root.isFile && atomic) {
-          final bak = backend.lstat('${src.path}.bak');
-          delta += src.size - (bak?.size ?? 0);
-        }
-        _checkQuota(plan, src.path, delta);
+        _addDelta(deltas, _quotaRoots(src), size - replaced);
+        useBackup = (backup ?? src.root.backup) &&
+            overwrite &&
+            src.kind == EntryKind.file;
       } else if (op == 'append') {
-        _checkQuota(plan, src.path, size);
-      } else if (op == 'open' &&
-          (mode == 'w' || mode == 'a' || mode == 'x' || mode == 'r+')) {
-        _checkQuota(plan, src.path, 0, atOpen: true);
+        _addDelta(deltas, _quotaRoots(src), size);
+      } else if (op == 'open' && mode != 'r') {
+        // A stream may write anything: it fails only if a quota is already exceeded.
+        _addDelta(deltas, _quotaRoots(src), 0);
+        quotaExplain = true;
+      }
+      if (op != 'rename' && op != 'copy' && !useBackup && trash == null) {
+        _checkQuota(plan, deltas, quotaExplain);
+      }
+      // The backup target of a write (spec 10.3).
+      if (useBackup) {
+        side = 'bak';
+        final bak = plan.backup = _resolveNorm('$srcNorm.bak', roots, cache);
+        _denyCheck(bak);
+        side = '';
+        if (bak.kind == EntryKind.link) {
+          throw Rejected('link-in-path', 'the backup target is a link');
+        }
+        if (bak.kind == EntryKind.other) {
+          throw Rejected('special-file', 'the backup target');
+        }
+        final need = bak.exists ? Perms.modify : Perms.create;
+        if (!bak.root.perms.contains(need)) {
+          plan.root = bak.root.name;
+          plan.required = need;
+          plan.granted = bak.root.perms;
+          throw Rejected('permission-missing', 'the backup target');
+        }
+        _addDelta(deltas, _quotaRoots(bak), src.size - bak.size);
+        _checkQuota(plan, deltas, quotaExplain);
+      }
+      // The trash target of a delete (spec 10.5).
+      if (trash != null) {
+        side = 'trash';
+        _checkTrash(plan, src, trash, roots, cache, deltas, quotaExplain);
+        side = '';
       }
       if (target == null) return plan;
-
-      final _Target dst;
-      try {
-        dst = plan.dst = _resolve(target, roots);
-      } on Rejected catch (r) {
-        plan.dstPath = r.path;
-        rethrow;
+      // The destination of copy and rename.
+      side = 'dst';
+      final dstNorm = plan.dstNorm = normalize(target);
+      final dst = plan.dst = _resolveNorm(dstNorm, roots, cache);
+      _denyCheck(dst);
+      if (op == 'rename' &&
+          src.kind == EntryKind.dir &&
+          dst.containing.any((c) => c.$1.deny.isNotEmpty)) {
+        final tree = plan.tree ??= _subtree(src.path);
+        _treeDenied(dst.containing, tree);
       }
+      side = '';
       plan.root = dst.root.name;
       plan.granted = dst.root.perms;
-      if (op == 'rename' && !dst.root.isFile && dst.rel.isEmpty) {
-        throw Rejected('root-protected', null, dst.path);
+      if (op == 'rename' && (_isDirRoot(dst) || _rootsBelow(dst, roots))) {
+        throw Rejected('root-protected', 'a registered root');
       }
-      if (op == 'copy' && dst.kind == EntryKind.link && overwrite) {
-        throw Rejected('link-in-path', null, dst.path);
+      if (op == 'copy' && overwrite && dst.kind == EntryKind.link) {
+        throw Rejected('link-in-path');
+      }
+      if (op == 'copy' && overwrite && dst.kind == EntryKind.other) {
+        throw Rejected('special-file');
       }
       final replaces = dst.exists && overwrite;
       plan.required = replaces ? Perms.modify : Perms.create;
       if (!dst.root.perms.contains(plan.required)) {
-        throw Rejected('permission-missing', null, dst.path);
+        throw Rejected('permission-missing');
       }
       final dstSt = dst.st;
       if (op == 'copy' &&
@@ -830,68 +1265,124 @@ final class Guard {
           dstSt != null &&
           dstSt.nlink > 1 &&
           overwrite) {
-        throw Rejected('hard-link', null, dst.path);
+        throw Rejected('hard-link', '${dstSt.nlink} links');
       }
-      final moved = op == 'copy' ? src.size : _movedSize(src, dst);
-      final replacedDst = replaces && dst.kind == EntryKind.file ? dst.size : 0;
+      final replacedDst = replaces ? dst.size : 0;
       if (op == 'copy') {
-        _checkQuota(plan, dst.path, moved - replacedDst);
+        _addDelta(deltas, _quotaRoots(dst), src.size - replacedDst);
       } else {
-        final srcQuota = _quotaRoots(src.path).toSet();
-        for (final root in _quotaRoots(dst.path)) {
-          final delta = (srcQuota.contains(root) ? 0 : moved) - replacedDst;
-          if (_usage(root) + delta > root.quota!) {
-            throw Rejected('quota-exceeded', null, dst.path);
-          }
-          plan.quota.add((root, delta));
+        final srcQ = _quotaRoots(src).toSet();
+        final dstQ = _quotaRoots(dst).toSet();
+        var moved = 0;
+        if (!_setEq(srcQ, dstQ)) {
+          moved = src.kind != EntryKind.dir ? src.size : _scanSize(src.path);
         }
-        final dstQuota = _quotaRoots(dst.path).toSet();
-        for (final root in _quotaRoots(src.path)) {
-          if (!dstQuota.contains(root)) plan.quota.add((root, -moved));
+        for (final r in _quotaRoots(dst)) {
+          _addDelta(deltas, [r], (srcQ.contains(r) ? 0 : moved) - replacedDst);
+        }
+        for (final r in _quotaRoots(src)) {
+          if (!dstQ.contains(r)) _addDelta(deltas, [r], -moved);
         }
       }
+      _checkQuota(plan, deltas, quotaExplain);
     } on Rejected catch (r) {
       plan.code = r.code;
       plan.detail = r.detail;
+      if (r.code == 'denied-by-pattern') {
+        plan.deniedSide = side.isEmpty ? null : side;
+      }
     }
     return plan;
   }
 
-  int _movedSize(_Target src, _Target dst) {
-    if (src.kind != EntryKind.dir) return src.size;
-    final srcQuota = _quotaRoots(src.path).toSet();
-    if (_quotaRoots(dst.path).every(srcQuota.contains)) return 0;
-    return _scanSize(src.path);
+  /// Deny check of every entry of a moved directory at a place (spec 6.3, 10.5).
+  void _treeDenied(List<_Containing> containing, List<_TreeEntry> tree) {
+    final active = [
+      for (final (r, rel) in containing)
+        if (r.deny.isNotEmpty) (r, [for (final c in rel) fold(c)])
+    ];
+    if (active.isEmpty) return;
+    for (final (entry, _, _) in tree) {
+      if (isMarkerName(entry.last)) continue;
+      final folded = [for (final c in entry) fold(c)];
+      for (final (r, rel) in active) {
+        final full = [...rel, ...folded];
+        if (r.deny.any((p) => p.matches(full))) {
+          throw Rejected(
+              'denied-by-pattern', 'an entry of the moved directory');
+        }
+      }
+    }
+  }
+
+  String _trashName(String name) {
+    final t = DateTime.now().toUtc();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp = '${t.year.toString().padLeft(4, '0')}${two(t.month)}'
+        '${two(t.day)}T${two(t.hour)}${two(t.minute)}${two(t.second)}Z';
+    return '$stamp-${_hex(3)}-$name';
+  }
+
+  void _checkTrash(
+    _Plan plan,
+    _Target src,
+    String trash,
+    List<_Root> roots,
+    Map<String, Identity?> cache,
+    Map<_Root, int> deltas,
+    bool explain,
+  ) {
+    final entryName = _trashName(src.name);
+    final entry =
+        plan.trash = _resolveNorm(paths.join(trash, [entryName]), roots, cache);
+    if (_deniedRel(entry.containing)) {
+      throw Rejected('denied-by-pattern', 'at its place in the trash');
+    }
+    if (src.kind == EntryKind.dir &&
+        entry.containing.any((c) => c.$1.deny.isNotEmpty)) {
+      final tree = plan.tree ??= _subtree(src.path);
+      _treeDenied(entry.containing, tree);
+    }
+    if (!entry.root.perms.contains(Perms.create) || entry.root.isFile) {
+      plan.root = entry.root.name;
+      plan.granted = entry.root.perms;
+      plan.required = Perms.create;
+      throw Rejected('permission-missing', 'the trash directory');
+    }
+    final srcQ = _quotaRoots(src).toSet();
+    final entryQ = _quotaRoots(entry).toSet();
+    var moved = 0;
+    if (!_setEq(srcQ, entryQ)) {
+      moved = src.kind != EntryKind.dir ? src.size : _scanSize(src.path);
+    }
+    for (final r in _quotaRoots(entry)) {
+      if (!srcQ.contains(r)) _addDelta(deltas, [r], moved);
+    }
+    for (final r in _quotaRoots(src)) {
+      if (!entryQ.contains(r)) _addDelta(deltas, [r], -moved);
+    }
+    _checkQuota(plan, deltas, explain);
   }
 
   static Perms _required(String op, _Target t, String? mode, bool overwrite) {
     switch (op) {
-      case 'read':
-      case 'list_dir':
-      case 'metadata':
-      case 'exists':
-      case 'copy':
+      case 'read' || 'list_dir' || 'metadata' || 'exists' || 'copy':
         return Perms.read;
       case 'write':
         return t.exists && overwrite ? Perms.modify : Perms.create;
       case 'append':
         return t.exists ? Perms.modify : Perms.create;
-      case 'create_dir':
-      case 'temp_file':
-      case 'temp_dir':
+      case 'create_dir' || 'temp_file' || 'temp_dir':
         return Perms.create;
       case 'rename':
         return Perms.rename;
-      case 'delete_file':
-      case 'delete_dir':
-      case 'delete_tree':
+      case 'delete_file' || 'delete_dir' || 'delete_tree':
         return Perms.delete;
       case 'open':
         switch (mode) {
           case 'r':
             return Perms.read;
-          case 'w':
-          case 'a':
+          case 'w' || 'a':
             return t.exists ? Perms.modify : Perms.create;
           case 'x':
             return Perms.create;
@@ -903,21 +1394,31 @@ final class Guard {
   }
 
   void _event(_Plan plan) {
-    final hook = _hook;
+    final EventHook? hook = _hook;
     if (hook == null) return;
-    hook(Event(
+    // A `void Function` may still be an async function that returns a Future.
+    final Object? Function(Event) call = hook;
+    final result = call(Event(
       op: plan.op,
-      path: plan.path,
-      target: plan.target,
+      path: plan.eventPath,
+      target: plan.eventTarget,
       allowed: plan.allowed,
       code: plan.code,
       root: plan.root,
       dryRun: dryRun,
     ));
+    if (result is Future<Object?>) {
+      result.ignore();
+      throw FsGuardError('vetoed', plan.op, plan.errorPath,
+          target: plan.errorTarget,
+          detail:
+              'an asynchronous hook cannot approve a synchronous operation');
+    }
   }
 
-  FsGuardError _error(_Plan plan) => FsGuardError(plan.code, plan.op, plan.path,
-      target: plan.target, detail: plan.detail);
+  FsGuardError _error(_Plan plan) =>
+      FsGuardError(plan.code, plan.op, plan.errorPath,
+          target: plan.errorTarget, detail: plan.detail);
 
   _Plan _authorize(
     String op,
@@ -950,40 +1451,55 @@ final class Guard {
     try {
       return body();
     } on Rejected catch (r) {
-      throw FsGuardError(r.code, plan.op, r.path ?? plan.path,
-          target: plan.target, detail: r.detail, osError: r.osError);
+      throw FsGuardError(r.code, plan.op, plan.errorPath,
+          target: plan.errorTarget, detail: r.detail, osError: r.osError);
     }
   }
 
   // ---------------------------------------------------------------------------------------------
   // Opening directories on the checked location
 
-  (NativeDir, String) _openParent(_Target t) {
-    if (t.rel.isNotEmpty) {
-      var d = backend.openTrustedDir(t.root.path);
-      try {
-        for (final comp in t.rel.sublist(0, t.rel.length - 1)) {
-          final next = d.openDir(comp);
-          d.close();
-          d = next;
-        }
-      } catch (_) {
-        d.close();
-        rethrow;
+  /// Opens a root's directory (a file root's parent) and confirms it is still that object.
+  NativeDir _openRoot(_Root root) {
+    final d = backend.openTrustedDir(root.isFile ? root.parentPath : root.path);
+    try {
+      if (d.identity() != root.identity) {
+        throw Rejected('race-detected', 'the root "${root.name}" was replaced');
       }
-      return (d, t.rel.last);
+    } catch (_) {
+      d.close();
+      rethrow;
     }
-    final (parent, name) = splitParent(t.root.path);
-    if (name == null) {
-      throw Rejected('io-error', 'cannot act on a volume root itself');
+    return d;
+  }
+
+  (NativeDir, String) _openParent(_Target t) {
+    final root = t.root;
+    final rel = t.rel;
+    if (root.isFile) return (_openRoot(root), root.comps.last);
+    if (rel.isEmpty) {
+      final (parent, name) = splitParent(root.path);
+      if (name == null) {
+        throw Rejected('io-error', 'cannot act on a volume root itself');
+      }
+      return (backend.openTrustedDir(parent), name);
     }
-    return (backend.openTrustedDir(parent), name);
+    var d = _openRoot(root);
+    try {
+      for (final comp in rel.sublist(0, rel.length - 1)) {
+        final next = d.openDir(comp);
+        d.close();
+        d = next;
+      }
+    } catch (_) {
+      d.close();
+      rethrow;
+    }
+    return (d, rel.last);
   }
 
   NativeDir _openAsDir(_Target t) {
-    if (t.rel.isEmpty && !t.root.isFile) {
-      return backend.openTrustedDir(t.root.path);
-    }
+    if (t.rel.isEmpty && !t.root.isFile) return _openRoot(t.root);
     final (d, name) = _openParent(t);
     try {
       return d.openDir(name);
@@ -992,15 +1508,9 @@ final class Guard {
     }
   }
 
-  void _makeParents(_Target t) {
-    if (!t.root.isFile && t.rel.length >= 2) {
-      _ensureRel(t.root, t.rel.sublist(0, t.rel.length - 1));
-    }
-  }
-
   /// Creates the directories [rel] below a root, walking without following links.
-  void _ensureRel(_Root root, List<String> rel) {
-    var d = backend.openTrustedDir(root.path);
+  void _ensureDirs(_Root root, List<String> rel) {
+    var d = _openRoot(root);
     try {
       for (final comp in rel) {
         if (d.stat(comp) == null) {
@@ -1019,11 +1529,28 @@ final class Guard {
     }
   }
 
+  void _makeParents(_Target t) {
+    if (!t.root.isFile && t.rel.length >= 2) {
+      _ensureDirs(t.root, t.rel.sublist(0, t.rel.length - 1));
+    }
+  }
+
+  /// Writes a temp file next to [name] and renames it over; [mode] is set before.
   int _atomicWrite(NativeDir d, String name, Iterable<List<int>> chunks,
-      {required bool replace, required bool fsync, StatInfo? modeFrom}) {
-    final tmp = '.$name.fsguard-${_hex(4)}.tmp';
+      {required bool replace, required bool fsync, int? mode}) {
+    var tmp = '.$name.fsguard-${_hex(4)}.tmp';
+    if (componentCode(tmp, utf8Limit: true) != null) {
+      // A name near the length limit leaves no room for the usual temp name.
+      tmp = '.fsguard-${_hex(8)}.tmp';
+    }
+    // A private temp file never exposes data, even for a moment (spec 6.2).
     final f = d.open(
-        tmp, const OpenFlags(write: true, create: true, exclusive: true));
+        tmp,
+        OpenFlags(
+            write: true,
+            create: true,
+            exclusive: true,
+            mode: mode != null ? 0x180 : 0x1b6));
     var done = false;
     var written = 0;
     try {
@@ -1032,7 +1559,7 @@ final class Guard {
           f.write(chunk);
           written += chunk.length;
         }
-        if (modeFrom != null && !isWindows) f.chmod(modeFrom.mode);
+        if (mode != null) f.chmod(mode);
         if (fsync) f.fsync();
       } finally {
         f.close();
@@ -1054,19 +1581,48 @@ final class Guard {
 
   void _writeInPlace(NativeDir d, String name, Iterable<List<int>> chunks,
       {required bool exists, required bool fsync}) {
-    // O_TRUNC only on existing files: Landlock checks it as TRUNCATE even on a new file.
-    final f = d.open(
-        name,
-        OpenFlags(
-            write: true,
-            truncate: exists,
-            create: !exists,
-            exclusive: !exists));
+    // Opened without O_TRUNC; the link count and type are checked on the handle first.
+    final f = exists
+        ? d.open(name, const OpenFlags(write: true, checkLinks: true))
+        : d.open(
+            name, const OpenFlags(write: true, create: true, exclusive: true));
     try {
+      if (exists) f.truncate(0);
       for (final chunk in chunks) {
         f.write(chunk);
       }
       if (fsync) f.fsync();
+    } finally {
+      f.close();
+    }
+  }
+
+  /// Whether the open directory holds a valid ownership marker of this guard (spec 10.2).
+  bool _validMarker(NativeDir d) {
+    final line = _markerLine(markerId);
+    final NativeFile f;
+    try {
+      final st = d.stat(markerName);
+      if (st == null ||
+          st.kind != EntryKind.file ||
+          st.nlink != 1 ||
+          st.size != line.length) {
+        return false;
+      }
+      f = d.open(markerName, const OpenFlags(read: true, checkLinks: true));
+    } on Rejected {
+      return false;
+    }
+    try {
+      final got = BytesBuilder(copy: false);
+      while (got.length <= line.length) {
+        final c = f.read(line.length + 1 - got.length);
+        if (c.isEmpty) break;
+        got.add(c);
+      }
+      return _listEq(got.takeBytes(), line);
+    } on Rejected {
+      return false;
     } finally {
       f.close();
     }
@@ -1103,11 +1659,12 @@ final class Guard {
   /// Reads a whole file as UTF-8 text; line endings are returned unchanged.
   String readText(String path) => utf8.decode(read(path));
 
-  /// Entries of a directory, sorted by name, without denied entries and the marker.
+  /// Entries of a directory sorted by name, without denied entries and marker names.
+  ///
+  /// [DirEntry.path] is [path] exactly as passed, joined with the stored name (spec 6.1).
   List<DirEntry> listDir(String path) {
     final plan = _authorize('list_dir', path);
     final t = plan.src!;
-    final roots = _roots;
     final raw = _acting(plan, () {
       if (t.st == null) throw Rejected('not-found');
       if (t.kind != EntryKind.dir) throw Rejected('not-a-directory');
@@ -1118,14 +1675,11 @@ final class Guard {
         d.close();
       }
     });
-    final out = <DirEntry>[];
-    for (final (name, kind, _) in raw) {
-      if (name == markerName && kind == EntryKind.file) continue;
-      final child = paths.join(t.path, [name]);
-      final match = _match(child, roots);
-      if (match != null && _denied(match.$1, match.$2)) continue;
-      out.add(DirEntry(name, child, kind));
-    }
+    final out = <DirEntry>[
+      for (final (name, kind, _) in raw)
+        if (!isMarkerName(name) && !_deniedRel(t.containing, [name]))
+          DirEntry(name, callerJoin(path, name), kind)
+    ];
     out.sort((a, b) => a.name.compareTo(b.name));
     return out;
   }
@@ -1136,15 +1690,20 @@ final class Guard {
     final t = plan.src!;
     final st = _acting(plan, () {
       final StatInfo? st;
-      if (t.rel.isNotEmpty || t.root.isFile) {
+      if (t.rel.isEmpty && !t.root.isFile) {
+        final d = _openRoot(t.root);
+        try {
+          st = d.fstat();
+        } finally {
+          d.close();
+        }
+      } else {
         final (d, name) = _openParent(t);
         try {
           st = d.stat(name);
         } finally {
           d.close();
         }
-      } else {
-        st = backend.lstat(t.path);
       }
       if (st == null) throw Rejected('not-found');
       return st;
@@ -1155,6 +1714,24 @@ final class Guard {
 
   /// Whether an entry exists (a dangling link does). A path outside the roots is an error.
   bool exists(String path) => _authorize('exists', path).src!.exists;
+
+  /// The resolved path of spec 4.3 in the DOS form; needs no permission and reports no event.
+  ///
+  /// Links in intermediate components are followed, 8.3 names expanded, existing components
+  /// carry their stored spelling and the last component is not followed. Fails like the
+  /// decision up to `denied-by-pattern`.
+  String canonical(String path) {
+    String? norm;
+    try {
+      norm = normalize(path);
+      final t = _resolveNorm(norm, _roots, {});
+      _denyCheck(t);
+      return t.path;
+    } on Rejected catch (r) {
+      throw FsGuardError(r.code, 'canonical', norm ?? path,
+          detail: r.detail, osError: r.osError);
+    }
+  }
 
   // ---------------------------------------------------------------------------------------------
   // Writing
@@ -1180,29 +1757,60 @@ final class Guard {
     _acting(plan, () {
       if (t.kind == EntryKind.dir) throw Rejected('is-a-directory');
       if (t.exists && !overwrite) throw Rejected('already-exists');
+      final bak = plan.backup;
+      if (bak != null && bak.kind == EntryKind.dir) {
+        throw Rejected('is-a-directory', 'the backup target is a directory');
+      }
       if (createParents) _makeParents(t);
       final (d, name) = _openParent(t);
       try {
         final current = d.stat(name);
-        if (current != null && !overwrite) throw Rejected('already-exists');
+        if (current != null) {
+          if (!overwrite) throw Rejected('already-exists');
+          if (current.kind == EntryKind.dir) throw Rejected('is-a-directory');
+          if (current.kind == EntryKind.link) {
+            throw Rejected('link-in-path', 'the target became a link');
+          }
+          if (current.kind == EntryKind.other) throw Rejected('special-file');
+        }
+        if (bak != null && current != null) _writeBackup(d, name, bak);
         if (t.root.isFile || !atomic) {
           _writeInPlace(d, name, [payload],
               exists: current != null, fsync: fsync);
         } else {
-          final useBackup = backup ?? t.root.backup;
-          if (useBackup && current != null && current.kind == EntryKind.file) {
-            _copyBetween(d, name, d, '$name.bak', replace: true, fsync: fsync);
-          }
-          final mayModify = t.root.perms.contains(Perms.modify);
-          final replace = overwrite && (current != null || mayModify);
+          // Replacing needs modify: a file that appeared after a create-only decision is not
+          // replaced.
+          final replace = overwrite && t.root.perms.contains(Perms.modify);
           _atomicWrite(d, name, [payload],
-              replace: replace, fsync: fsync, modeFrom: current);
+              replace: replace, fsync: fsync, mode: current?.mode);
         }
       } finally {
         d.close();
       }
     });
     _applyQuota(plan);
+  }
+
+  /// Copies the current file to its backup target: atomically, with the source's mode.
+  void _writeBackup(NativeDir d, String name, _Target bak) {
+    final src = d.open(name, const OpenFlags(read: true));
+    try {
+      final mode = src.mode;
+      final (bd, bname) = _openParent(bak);
+      try {
+        if (bak.root.isFile) {
+          _writeInPlace(bd, bname, _chunksOf(src),
+              exists: bd.stat(bname) != null, fsync: true);
+        } else {
+          _atomicWrite(bd, bname, _chunksOf(src),
+              replace: true, fsync: true, mode: mode);
+        }
+      } finally {
+        bd.close();
+      }
+    } finally {
+      src.close();
+    }
   }
 
   /// Appends to a file, creating it unless [create] is false (spec 6.2).
@@ -1217,13 +1825,10 @@ final class Guard {
       final (d, name) = _openParent(t);
       final NativeFile f;
       try {
-        f = d.open(
-            name,
-            OpenFlags(
-                write: true,
-                append: true,
-                create: !t.exists,
-                exclusive: !t.exists));
+        f = t.exists
+            ? d.open(name, const OpenFlags(append: true, checkLinks: true))
+            : d.open(name,
+                const OpenFlags(append: true, create: true, exclusive: true));
       } finally {
         d.close();
       }
@@ -1236,7 +1841,7 @@ final class Guard {
     _applyQuota(plan);
   }
 
-  /// Creates a directory (spec 6.2); [marker] drops the ownership marker into it.
+  /// Creates a directory (spec 6.2); [marker] writes the ownership marker into it.
   void createDir(String path,
       {bool parents = false, bool existOk = false, bool marker = false}) {
     final plan = _authorize('create_dir', path);
@@ -1253,20 +1858,21 @@ final class Guard {
         try {
           d.mkdir(name);
         } on Rejected catch (r) {
-          if (r.code == 'already-exists' &&
-              existOk &&
-              d.stat(name)?.kind == EntryKind.dir) {
-            return;
-          }
+          if (r.code != 'already-exists') rethrow;
+          final st = d.stat(name);
+          if (existOk && st != null && st.kind == EntryKind.dir) return;
           rethrow;
         }
         if (marker) {
           final nd = d.openDir(name);
           try {
-            nd
-                .open(markerName,
-                    const OpenFlags(write: true, create: true, exclusive: true))
-                .close();
+            final f = nd.open(markerName,
+                const OpenFlags(write: true, create: true, exclusive: true));
+            try {
+              f.write(_markerLine(markerId));
+            } finally {
+              f.close();
+            }
           } finally {
             nd.close();
           }
@@ -1277,17 +1883,6 @@ final class Guard {
     });
   }
 
-  int _copyBetween(NativeDir sd, String sname, NativeDir dd, String dname,
-      {required bool replace, required bool fsync}) {
-    final src = sd.open(sname, const OpenFlags(read: true));
-    try {
-      return _atomicWrite(dd, dname, _chunksOf(src),
-          replace: replace, fsync: fsync);
-    } finally {
-      src.close();
-    }
-  }
-
   /// Copies a regular file; the destination is written atomically (spec 6.3).
   void copy(String src, String dst, {bool overwrite = false}) {
     final plan = _authorize('copy', src, target: dst, overwrite: overwrite);
@@ -1295,38 +1890,44 @@ final class Guard {
     final t = plan.dst!;
     if (dryRun) return;
     _acting(plan, () {
-      if (!s.exists) throw Rejected('not-found', null, s.path);
-      if (s.kind == EntryKind.dir) {
-        throw Rejected('is-a-directory', null, s.path);
-      }
-      if (t.kind == EntryKind.dir) {
-        throw Rejected('is-a-directory', null, t.path);
-      }
-      if (t.exists && !overwrite) {
-        throw Rejected('already-exists', null, t.path);
-      }
+      if (!s.exists) throw Rejected('not-found');
+      if (s.kind == EntryKind.dir) throw Rejected('is-a-directory');
+      if (t.kind == EntryKind.dir) throw Rejected('is-a-directory');
+      if (t.exists && !overwrite) throw Rejected('already-exists');
       final (sd, sname) = _openParent(s);
+      final NativeFile f;
       try {
+        f = sd.open(sname, const OpenFlags(read: true));
+      } finally {
+        sd.close();
+      }
+      try {
+        final mode = f.mode;
         final (dd, dname) = _openParent(t);
         try {
-          if (t.root.isFile) {
-            final f = sd.open(sname, const OpenFlags(read: true));
-            try {
-              _writeInPlace(dd, dname, _chunksOf(f),
-                  exists: dd.stat(dname) != null, fsync: true);
-            } finally {
-              f.close();
+          final current = dd.stat(dname);
+          if (current != null) {
+            if (!overwrite) throw Rejected('already-exists');
+            if (current.kind == EntryKind.link) {
+              throw Rejected('link-in-path', 'the target became a link');
             }
+            if (current.kind == EntryKind.other) {
+              throw Rejected('special-file');
+            }
+          }
+          if (t.root.isFile) {
+            _writeInPlace(dd, dname, _chunksOf(f),
+                exists: current != null, fsync: true);
           } else {
-            final replace =
-                overwrite && (t.exists || t.root.perms.contains(Perms.modify));
-            _copyBetween(sd, sname, dd, dname, replace: replace, fsync: true);
+            final replace = overwrite && t.root.perms.contains(Perms.modify);
+            _atomicWrite(dd, dname, _chunksOf(f),
+                replace: replace, fsync: true, mode: mode);
           }
         } finally {
           dd.close();
         }
       } finally {
-        sd.close();
+        f.close();
       }
     });
     _applyQuota(plan);
@@ -1339,15 +1940,12 @@ final class Guard {
     final t = plan.dst!;
     if (dryRun) return;
     _acting(plan, () {
-      if (!s.exists) throw Rejected('not-found', null, s.path);
+      if (!s.exists) throw Rejected('not-found');
       if (t.exists) {
-        if (!overwrite) throw Rejected('already-exists', null, t.path);
-        if (t.kind == EntryKind.dir) {
-          throw Rejected('is-a-directory', null, t.path);
-        }
+        if (!overwrite) throw Rejected('already-exists');
+        if (t.kind == EntryKind.dir) throw Rejected('is-a-directory');
         if (s.kind == EntryKind.dir) {
-          throw Rejected(
-              'already-exists', 'a directory cannot replace a file', t.path);
+          throw Rejected('already-exists', 'a directory cannot replace a file');
         }
       }
       final (sd, sname) = _openParent(s);
@@ -1365,7 +1963,7 @@ final class Guard {
       }
     });
     if (s.kind == EntryKind.dir) {
-      _forgetUsage([s.path, t.path]);
+      _forgetUsage([s, t]);
     } else {
       _applyQuota(plan);
     }
@@ -1374,46 +1972,32 @@ final class Guard {
   // ---------------------------------------------------------------------------------------------
   // Deleting
 
-  String _trashName(String name) {
-    final now = DateTime.now().toUtc();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final stamp = '${now.year.toString().padLeft(4, '0')}${two(now.month)}'
-        '${two(now.day)}T${two(now.hour)}${two(now.minute)}${two(now.second)}Z';
-    return '$stamp-${_hex(3)}-$name';
-  }
-
-  NativeDir _openTrash() {
-    final t = _resolve(_trash!, _roots);
-    if (!t.root.perms.contains(Perms.create)) {
-      throw Rejected('permission-missing', 'trash_dir', t.path);
+  /// Moves [name] from [d] to the trash entry checked by the decision.
+  void _moveToTrash(NativeDir d, String name, _Target entry) {
+    if (!entry.root.isFile && entry.rel.length >= 2) {
+      _ensureDirs(entry.root, entry.rel.sublist(0, entry.rel.length - 1));
     }
-    if (t.st == null) _ensureRel(t.root, t.rel);
-    return _openAsDir(t);
-  }
-
-  void _moveToTrash(NativeDir d, String name) {
-    final trash = _openTrash();
+    final (td, tname) = _openParent(entry);
     try {
-      d.rename(name, trash, _trashName(name), replace: false);
+      d.rename(name, td, tname, replace: false);
     } finally {
-      trash.close();
+      td.close();
     }
   }
 
-  bool _useTrash(bool permanent) => _trash != null && !permanent;
-
-  /// Deletes a file or link (spec 6.4); with a trash directory it is moved there instead.
+  /// Deletes a file, link or special file (spec 6.4); with a trash it is moved there.
   void deleteFile(String path, {bool permanent = false}) {
     final plan = _authorize('delete_file', path, permanent: permanent);
     final t = plan.src!;
     if (dryRun) return;
+    final trash = plan.trash;
     _acting(plan, () {
       if (!t.exists) throw Rejected('not-found');
       if (t.kind == EntryKind.dir) throw Rejected('is-a-directory');
       final (d, name) = _openParent(t);
       try {
-        if (_useTrash(permanent)) {
-          _moveToTrash(d, name);
+        if (trash != null) {
+          _moveToTrash(d, name, trash);
         } else {
           d.unlink(name);
         }
@@ -1421,38 +2005,39 @@ final class Guard {
         d.close();
       }
     });
-    if (_useTrash(permanent)) {
-      _forgetUsage([t.path, _trash ?? t.path]);
+    if (trash != null) {
+      _applyQuota(plan);
     } else {
-      _usageDelta(t.path, -t.size);
+      _usageDelta(t, -t.size);
     }
   }
 
-  /// Deletes an empty directory; one that holds only the ownership marker counts as empty.
+  /// Deletes an empty directory; one holding only a valid ownership marker counts as empty.
   void deleteDir(String path, {bool permanent = false}) {
     final plan = _authorize('delete_dir', path, permanent: permanent);
     final t = plan.src!;
     if (dryRun) return;
+    final trash = plan.trash;
     _acting(plan, () {
       if (!t.exists) throw Rejected('not-found');
       if (t.kind != EntryKind.dir) throw Rejected('not-a-directory');
       final sub = _openAsDir(t);
       try {
         final entries = sub.entries();
-        final others = entries
-            .where((e) => !(e.$1 == markerName && e.$2 == EntryKind.file))
-            .toList();
-        if (others.isNotEmpty) throw Rejected('directory-not-empty');
-        if (entries.length != others.length && !_useTrash(permanent)) {
-          sub.unlink(markerName);
+        if (entries.isNotEmpty &&
+            !(entries.length == 1 &&
+                entries.first.$1 == markerName &&
+                _validMarker(sub))) {
+          throw Rejected('directory-not-empty');
         }
+        if (entries.isNotEmpty && trash == null) sub.unlink(markerName);
       } finally {
         sub.close();
       }
       final (d, name) = _openParent(t);
       try {
-        if (_useTrash(permanent)) {
-          _moveToTrash(d, name);
+        if (trash != null) {
+          _moveToTrash(d, name, trash);
         } else {
           d.rmdir(name);
         }
@@ -1460,13 +2045,14 @@ final class Guard {
         d.close();
       }
     });
+    if (trash != null) _forgetUsage([t, trash]);
   }
 
-  /// Deletes recursively without following links, all or nothing by policy (spec 6.4).
+  /// Deletes recursively without following links or crossing devices (spec 6.4).
   ///
-  /// Refuses with `delete-limit-exceeded` when more than [maxFiles] files or [maxBytes] bytes
-  /// would go, and with `marker-missing` when [requireMarker] is set and the directory lacks the
-  /// ownership marker; nothing is deleted then. [contentsOnly] keeps the directory itself.
+  /// The tree is walked once to check and count everything; nothing is deleted when an entry is
+  /// denied, the circuit breaker ([maxFiles], [maxBytes]) trips or the ownership marker is
+  /// missing. With [contentsOnly] the directory itself stays.
   DeleteStats deleteTree(
     String path, {
     int? maxFiles,
@@ -1482,58 +2068,96 @@ final class Guard {
     final limitFiles = maxFiles ?? maxDeleteFiles;
     final limitBytes = maxBytes ?? maxDeleteBytes;
     final needMarker = requireMarker ?? this.requireMarker;
-    final roots = _roots;
-    final trash = _useTrash(permanent);
+    final trash = plan.trash;
     final stats = _acting(plan, () {
       if (!t.exists) {
         if (missingOk) return const DeleteStats(0, 0, 0);
         throw Rejected('not-found');
       }
       if (t.kind != EntryKind.dir) {
+        if (needMarker) {
+          throw Rejected(
+              'marker-missing', 'only a directory can carry the marker');
+        }
         final stats = DeleteStats(1, 0, t.size);
         if (stats.files > limitFiles || stats.bytes > limitBytes) {
-          throw Rejected('delete-limit-exceeded', null, t.path);
+          throw Rejected('delete-limit-exceeded');
         }
         if (dryRun) return stats;
         final (d, name) = _openParent(t);
         try {
-          if (trash) {
-            _moveToTrash(d, name);
+          if (trash != null) {
+            _moveToTrash(d, name, trash);
           } else {
             d.unlink(name);
           }
         } finally {
           d.close();
         }
+        _forgetUsage([t, trash]);
         return stats;
       }
+      if (t.rel.isNotEmpty && !t.root.isFile) {
+        final (parent, name) = _openParent(t);
+        try {
+          if (parent.isMountPoint(name)) {
+            throw Rejected('cross-device', 'the directory is a mount point');
+          }
+        } finally {
+          parent.close();
+        }
+      }
+      // Entries are judged at their place now and, with a trash, at their place there.
+      final movedNames = <String, String>{};
+      final trashDir = trash == null
+          ? const <_Containing>[]
+          : [
+              for (final (r, rel) in trash.containing)
+                (r, rel.sublist(0, rel.length - 1))
+            ];
 
-      void check(String entry, EntryKind kind, int size, _Counter counter) {
-        final match = _match(entry, roots);
-        if (match == null) throw Rejected('outside-roots', null, entry);
-        final (root, rel) = match;
-        if (_denied(root, rel)) {
-          throw Rejected('denied-by-pattern', null, entry);
+      void check(List<String> rel, EntryKind kind, NativeDir d) {
+        final name = rel.last;
+        if (isMarkerName(name)) {
+          if (name == markerName && kind == EntryKind.file && _validMarker(d)) {
+            return;
+          }
+          throw Rejected('denied-by-pattern', 'an entry named like the marker');
         }
-        if (!root.perms.contains(Perms.delete)) {
-          throw Rejected('permission-missing', null, entry);
+        if (_deniedRel(t.containing, rel)) {
+          throw Rejected('denied-by-pattern', 'an entry of the tree');
         }
-        if (kind == EntryKind.dir) {
-          counter.dirs++;
+        if (trash == null) return;
+        final List<String> where;
+        if (contentsOnly) {
+          final first =
+              movedNames.putIfAbsent(rel.first, () => _trashName(rel.first));
+          where = [first, ...rel.sublist(1)];
         } else {
-          counter.files++;
-          counter.bytes += size;
+          where = [trash.name, ...rel];
         }
-        if (counter.files > limitFiles || counter.bytes > limitBytes) {
-          throw Rejected('delete-limit-exceeded',
-              'more than $limitFiles files or $limitBytes bytes', t.path);
+        if (_deniedRel(trashDir, where)) {
+          throw Rejected('denied-by-pattern', 'at its place in the trash');
         }
       }
 
-      void walk(NativeDir d, String at, bool delete, _Counter counter) {
+      void walk(NativeDir d, List<String> rel, bool delete, _Counter counter) {
         for (final (name, kind, size) in d.entries()) {
-          final entry = paths.join(at, [name]);
-          check(entry, kind, size, counter);
+          final entry = [...rel, name];
+          check(entry, kind, d);
+          if (kind == EntryKind.dir) {
+            if (d.isMountPoint(name)) {
+              throw Rejected('cross-device', 'a mount point in the tree');
+            }
+            counter.dirs++;
+          } else {
+            counter.files++;
+            counter.bytes += size;
+          }
+          if (counter.files > limitFiles || counter.bytes > limitBytes) {
+            throw Rejected('delete-limit-exceeded',
+                'more than $limitFiles files or $limitBytes bytes');
+          }
           if (kind == EntryKind.dir) {
             final sub = d.openDir(name);
             try {
@@ -1541,9 +2165,13 @@ final class Guard {
             } finally {
               sub.close();
             }
-            if (delete) d.rmdir(name);
-          } else if (delete) {
-            d.unlink(name);
+          }
+          if (delete) {
+            if (kind == EntryKind.dir) {
+              d.rmdir(name);
+            } else {
+              d.unlink(name);
+            }
           }
         }
       }
@@ -1551,22 +2179,21 @@ final class Guard {
       DeleteStats stats;
       final top = _openAsDir(t);
       try {
-        if (needMarker && top.stat(markerName)?.kind != EntryKind.file) {
-          throw Rejected('marker-missing', null, t.path);
-        }
+        if (needMarker && !_validMarker(top)) throw Rejected('marker-missing');
         final scan = _Counter(dirs: contentsOnly ? 0 : 1);
-        walk(top, t.path, false, scan);
+        walk(top, const [], false, scan);
         stats = DeleteStats(scan.files, scan.dirs, scan.bytes);
         if (dryRun) return stats;
-        if (trash) {
+        if (trash != null) {
           if (contentsOnly) {
             for (final (name, _, _) in top.entries()) {
-              _moveToTrash(top, name);
+              final entryName = movedNames[name] ?? _trashName(name);
+              _moveToTrash(top, name, _trashEntry(trash, entryName));
             }
           }
         } else {
           final done = _Counter(dirs: contentsOnly ? 0 : 1);
-          walk(top, t.path, true, done);
+          walk(top, const [], true, done);
           stats = DeleteStats(done.files, done.dirs, done.bytes);
         }
       } finally {
@@ -1575,8 +2202,8 @@ final class Guard {
       if (!contentsOnly) {
         final (d, name) = _openParent(t);
         try {
-          if (trash) {
-            _moveToTrash(d, name);
+          if (trash != null) {
+            _moveToTrash(d, name, trash);
           } else {
             d.rmdir(name);
           }
@@ -1584,12 +2211,28 @@ final class Guard {
           d.close();
         }
       }
+      _forgetUsage([t, trash]);
       return stats;
     });
-    if (!dryRun) {
-      _forgetUsage([t.path, if (trash && _trash != null) _trash!]);
-    }
     return stats;
+  }
+
+  /// The trash target [trash] with another entry name (same folder, same roots).
+  static _Target _trashEntry(_Target trash, String name) {
+    final containing = [
+      for (final (r, rel) in trash.containing)
+        (r, [...rel.sublist(0, rel.length - 1), name])
+    ];
+    final comps = [...trash.comps.sublist(0, trash.comps.length - 1), name];
+    final path = joinParts(trash.prefix, comps);
+    return _Target(
+        path,
+        path,
+        trash.prefix,
+        comps,
+        [...trash.folded.sublist(0, trash.folded.length - 1), fold(name)],
+        containing,
+        null);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1599,7 +2242,8 @@ final class Guard {
   ///
   /// [mode] is `r` (read, must exist), `w` (truncate or create), `a` (append, create if
   /// missing), `x` (create, must not exist) or `r+` (read and write, must exist); a `b` is
-  /// accepted and ignored.
+  /// accepted and ignored. The file is opened without blocking and without truncation; its type
+  /// and, for writing modes, its link count are checked on the handle before `w` truncates.
   GuardFile open(String path, [String mode = 'r']) {
     final base = _parseMode(mode);
     final plan = _authorize('open', path, mode: base);
@@ -1615,20 +2259,31 @@ final class Guard {
       final create = base == 'x' || ((base == 'w' || base == 'a') && !exists);
       final flags = OpenFlags(
         read: base == 'r' || base == 'r+',
-        write: base != 'r',
+        write: base != 'r' && base != 'a',
         append: base == 'a',
         create: create,
         exclusive: create,
-        // Only existing files are truncated; Landlock checks O_TRUNC as TRUNCATE.
-        truncate: base == 'w' && exists,
+        checkLinks: base != 'r' && !create,
       );
       final (d, name) = _openParent(t);
+      final NativeFile f;
       try {
-        return d.open(name, flags);
+        f = d.open(name, flags);
       } finally {
         d.close();
       }
+      if (base == 'w' && !create) {
+        try {
+          f.truncate(0);
+        } catch (_) {
+          f.close();
+          rethrow;
+        }
+      }
+      return f;
     });
+    // Writes through the stream are not tracked: the next quota check rescans.
+    if (base != 'r') _forgetUsage([t]);
     return _OpenFile(file, t.path);
   }
 
@@ -1636,28 +2291,94 @@ final class Guard {
   // Temp root
 
   /// Creates and registers a private temp root named `temp` and returns its path (spec 10.6).
-  String enableTemp() {
+  ///
+  /// Fails with `invalid-policy` if a root named `temp` is already registered.
+  String enableTemp() => _enableTempIn(null);
+
+  // [parent] lets the confinement helper keep its mirror guard's temp root in the mirror.
+  String _enableTempIn(String? parent) {
     final existing = _temp;
     if (existing != null) return existing;
-    final created = Directory.systemTemp.createTempSync('fsguard-').path;
-    var name = 'temp';
-    if (_roots.any((r) => r.name == name)) name = 'temp-${_hex(3)}';
+    if (_roots.any((r) => r.name == _tempRootName)) {
+      throw FsGuardError('invalid-policy', 'add_root', _tempRootName,
+          detail: 'a root named temp exists');
+    }
+    final String created;
     try {
-      addRoot(created, perms: Perms.readWrite, name: name);
+      // createTemp creates the directory exclusively, with mode 0700 on POSIX.
+      final base = parent == null ? Directory.systemTemp : Directory(parent);
+      created = base.createTempSync('fsguard-').path;
+    } on FileSystemException catch (e) {
+      throw FsGuardError('io-error', 'add_root', null,
+          detail: e.message, osError: e.osError?.errorCode);
+    }
+    final _Root root;
+    try {
+      root = _register('add_root', created, Perms.readWrite,
+          name: _tempRootName,
+          deny: const [],
+          quotaBytes: null,
+          create: false,
+          backup: false,
+          allowFilesystemRoot: false,
+          temp: true);
     } on FsGuardError {
-      Directory(created).deleteSync();
+      try {
+        Directory(created).deleteSync();
+      } on FileSystemException {
+        // Best effort.
+      }
       rethrow;
     }
-    final root = _rootByName(name)..owned = true;
     _temp = root.path;
     _tempFinalizer.attach(this, root.path, detach: this);
     return root.path;
   }
 
-  /// Creates an empty file in the temp root exclusively and returns its path.
-  String tempFile({String prefix = '', String suffix = ''}) {
+  String _tempName(String op, String prefix, String suffix) {
+    for (final part in [prefix, suffix]) {
+      if (part.contains('/') || part.contains(r'\')) {
+        throw FsGuardError('invalid-path', op, part,
+            detail: 'prefix and suffix must not contain separators');
+      }
+      // Each one is validated like one safe_join component (spec 10.6), not only the name.
+      if (part == '..') {
+        throw FsGuardError('parent-reference', op, part,
+            detail: 'invalid prefix or suffix');
+      }
+      final partCode =
+          part.isEmpty ? null : componentCode(part, utf8Limit: true);
+      if (partCode != null) {
+        throw FsGuardError(partCode, op, part,
+            detail: 'invalid prefix or suffix');
+      }
+    }
+    final name = '$prefix${_hex(8)}$suffix';
+    final code = componentCode(name, utf8Limit: true);
+    if (code != null) {
+      throw FsGuardError(code, op, name, detail: 'invalid prefix or suffix');
+    }
+    return name;
+  }
+
+  String _tempTarget(String op, String prefix, String suffix) {
     final base = enableTemp();
-    final path = safeJoin(base, ['$prefix${_hex(8)}$suffix']);
+    final String name;
+    try {
+      name = _tempName(op, prefix, suffix);
+    } on FsGuardError catch (e) {
+      // One event per call, also for a refused prefix (spec 9.1).
+      _event(_Plan(op, e.path, null)
+        ..code = e.code
+        ..detail = e.detail);
+      rethrow;
+    }
+    return paths.join(base, [name]);
+  }
+
+  /// Creates an empty file (mode 0600) in the temp root exclusively and returns its path.
+  String tempFile({String prefix = '', String suffix = ''}) {
+    final path = _tempTarget('temp_file', prefix, suffix);
     final plan = _authorize('temp_file', path);
     final t = plan.src!;
     _acting(plan, () {
@@ -1676,16 +2397,15 @@ final class Guard {
     return t.path;
   }
 
-  /// Creates a directory in the temp root and returns its path.
+  /// Creates a directory (mode 0700) in the temp root and returns its path.
   String tempDir({String prefix = ''}) {
-    final base = enableTemp();
-    final path = safeJoin(base, ['$prefix${_hex(8)}']);
+    final path = _tempTarget('temp_dir', prefix, '');
     final plan = _authorize('temp_dir', path);
     final t = plan.src!;
     _acting(plan, () {
       final (d, name) = _openParent(t);
       try {
-        d.mkdir(name);
+        d.mkdir(name, 0x1c0);
       } finally {
         d.close();
       }
@@ -1693,17 +2413,23 @@ final class Guard {
     return t.path;
   }
 
-  /// Deletes the temp root created by [enableTemp], if any. The guard stays usable.
+  /// Deletes the temp root created by [enableTemp] and revokes every grant. The guard stays
+  /// usable.
   void close() {
     final temp = _temp;
-    if (temp == null) return;
     _temp = null;
-    _tempFinalizer.detach(this);
-    _roots = [
-      for (final r in _roots)
-        if (!r.owned) r
-    ];
-    _removeTreeQuietly(temp);
+    final grants = _grants.values.toList();
+    _grants.clear();
+    final dropped = {for (final g in grants) g.name};
+    _roots = List.unmodifiable(
+        _roots.where((r) => !r.temp && !dropped.contains(r.name)));
+    for (final g in grants) {
+      g._active = false;
+    }
+    if (temp != null) {
+      _tempFinalizer.detach(this);
+      _removeTreeQuietly(temp);
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1727,13 +2453,13 @@ final class Guard {
   /// `open:w`, `open:a`, `open:x` or `open:r+`.
   Decision explain(String op, String path, [String? target]) {
     final (base, mode) = _parseOp(op);
-    final plan = _check(base, path, target: target, mode: mode);
+    final plan = _check(base, path, target: target, mode: mode, explain: true);
     return Decision(
       allowed: plan.allowed,
       code: plan.code,
       op: op,
-      path: plan.path,
-      target: plan.target,
+      path: plan.eventPath,
+      target: plan.eventTarget,
       root: plan.root,
       required: plan.required.names,
       granted: plan.granted.names,
@@ -1745,7 +2471,7 @@ final class Guard {
   /// gap between this check and that code's access is the caller's responsibility.
   void check(String op, String path, [String? target]) {
     final (base, mode) = _parseOp(op);
-    final plan = _check(base, path, target: target, mode: mode);
+    final plan = _check(base, path, target: target, mode: mode, explain: true);
     if (!plan.allowed) throw _error(plan);
   }
 
@@ -1777,7 +2503,30 @@ final class Guard {
   }
 }
 
+/// Internal (confinement helper): whether [guard] has an event hook.
+bool guardHasHook(Guard guard) => guard._hook != null;
+
+/// Internal (confinement helper): sets the trash directory without the checks of
+/// [Guard.trashDir], to mirror a trash that no longer satisfies them.
+void setTrashUnchecked(Guard guard, String path) => guard._trash = path;
+
+/// Internal (confinement helper): enables the temp root inside [parent].
+String enableTempIn(Guard guard, String parent) => guard._enableTempIn(parent);
+
+bool _listEq<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _setEq<T>(Set<T> a, Set<T> b) => a.length == b.length && a.containsAll(b);
+
 String _parseMode(String mode) {
+  if (mode.contains('b') && mode.contains('t')) {
+    throw ArgumentError.value(mode, 'mode', 'invalid mode');
+  }
   final core = mode.replaceAll('b', '').replaceAll('t', '');
   final plus = core.contains('+');
   final letter = core.replaceAll('+', '');

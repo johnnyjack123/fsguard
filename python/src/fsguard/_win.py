@@ -17,8 +17,9 @@ from ctypes import wintypes
 from typing import Any
 
 from ._errors import _Rejected
-from ._paths import ext, join, same_path, strip_verbatim
-from ._types import Kind
+from ._fold import fold
+from ._paths import MAX_WINDOWS_PATH, ext, join, split_parent, strip_verbatim, utf16_len
+from ._types import Identity, Kind, Stat
 
 _k32: Any = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
 
@@ -50,6 +51,9 @@ _GetInfoEx.restype = wintypes.BOOL
 _SetInfo = _k32.SetFileInformationByHandle
 _SetInfo.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
 _SetInfo.restype = wintypes.BOOL
+_GetInfo = _k32.GetFileInformationByHandle
+_GetInfo.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+_GetInfo.restype = wintypes.BOOL
 _ntdll: Any = ctypes.WinDLL("ntdll")  # type: ignore[attr-defined,unused-ignore]
 
 
@@ -138,10 +142,12 @@ ATTR_READONLY = 0x1
 NAME_SURROGATE = 0x20000000
 
 FileBasicInfo = 0
+FileStandardInfo = 1
 FileDispositionInfo = 4
 FileAttributeTagInfo = 9
 FileFullDirectoryInfo = 14
 FileFullDirectoryRestartInfo = 15
+FileIdInfo = 18
 FileDispositionInfoEx = 21
 
 ERROR_NO_MORE_FILES = 18
@@ -154,6 +160,34 @@ class _TagInfo(ctypes.Structure):
     _fields_ = [("FileAttributes", wintypes.DWORD), ("ReparseTag", wintypes.DWORD)]
 
 
+class _StandardInfo(ctypes.Structure):
+    _fields_ = [
+        ("AllocationSize", ctypes.c_longlong),
+        ("EndOfFile", ctypes.c_longlong),
+        ("NumberOfLinks", wintypes.DWORD),
+        ("DeletePending", ctypes.c_ubyte),
+        ("Directory", ctypes.c_ubyte),
+    ]
+
+
+class _FileIdInfo(ctypes.Structure):
+    _fields_ = [("VolumeSerialNumber", ctypes.c_ulonglong), ("FileId", ctypes.c_ubyte * 16)]
+
+
+class _ByHandleInfo(ctypes.Structure):
+    # FILETIME is two DWORDs, so the structure has no 8-byte members.
+    _fields_ = [
+        ("FileAttributes", wintypes.DWORD),
+        ("Times", wintypes.DWORD * 6),
+        ("VolumeSerialNumber", wintypes.DWORD),
+        ("FileSizeHigh", wintypes.DWORD),
+        ("FileSizeLow", wintypes.DWORD),
+        ("NumberOfLinks", wintypes.DWORD),
+        ("FileIndexHigh", wintypes.DWORD),
+        ("FileIndexLow", wintypes.DWORD),
+    ]
+
+
 def _err(path: str | None = None) -> OSError:
     code = ctypes.get_last_error()
     exc = ctypes.WinError(code)
@@ -162,35 +196,51 @@ def _err(path: str | None = None) -> OSError:
     return exc
 
 
-def kind_of(st: os.stat_result) -> Kind:
+def _kind(attrs: int, tag: int) -> Kind:
+    if attrs & ATTR_REPARSE_POINT and tag & NAME_SURROGATE:
+        return "link"
+    if attrs & ATTR_DIRECTORY:
+        return "dir"
+    return "file"
+
+
+def to_stat(st: os.stat_result) -> Stat:
     attrs = getattr(st, "st_file_attributes", 0)
     tag = getattr(st, "st_reparse_tag", 0)
-    if stat.S_ISLNK(st.st_mode) or (attrs & ATTR_REPARSE_POINT and tag & NAME_SURROGATE):
-        return "link"
-    if stat.S_ISDIR(st.st_mode):
-        return "dir"
-    if stat.S_ISREG(st.st_mode):
-        return "file"
-    return "other"
+    if stat.S_ISLNK(st.st_mode):
+        kind: Kind = "link"
+    else:
+        kind = _kind(attrs, tag)
+    return Stat(
+        kind=kind,
+        size=st.st_size if kind == "file" else 0,
+        nlink=st.st_nlink,
+        mtime=st.st_mtime,
+        readonly=bool(attrs & ATTR_READONLY),
+        mode=0,
+    )
 
 
-def lstat(path: str) -> os.stat_result | None:
+def _quiet_stat(func: Any, path: str) -> Stat | None:
     try:
-        return os.lstat(ext(path))
-    except (FileNotFoundError, NotADirectoryError):
-        return None
-
-
-def stat_follow(path: str) -> os.stat_result | None:
-    try:
-        return os.stat(ext(path))
+        return to_stat(func(ext(path)))
     except (FileNotFoundError, NotADirectoryError):
         return None
     except OSError as exc:
         # Unresolvable links (loops, unreachable targets) count as missing.
-        if getattr(exc, "winerror", None) in (1920, 1921, 4390, 4392, 4393):
+        if getattr(exc, "winerror", None) in (1920, 1921, 4390, 4392, 4393, 123, 161):
             return None
         raise
+    except ValueError as exc:
+        raise _Rejected("invalid-path", str(exc)) from None
+
+
+def lstat(path: str) -> Stat | None:
+    return _quiet_stat(os.lstat, path)
+
+
+def stat_follow(path: str) -> Stat | None:
+    return _quiet_stat(os.stat, path)
 
 
 def _open(path: str, access: int, disposition: int, flags: int) -> int:
@@ -226,11 +276,66 @@ def _is_surrogate(attrs: int, tag: int) -> bool:
     return bool(attrs & ATTR_REPARSE_POINT and tag & NAME_SURROGATE)
 
 
+def same_path(a: str, b: str) -> bool:
+    return a == b or fold(a) == fold(b)
+
+
 def _verify(h: int, expected: str) -> None:
     actual = final_path(h)
     # Some file systems cannot report a final path; the open already refused a final link.
     if actual is not None and not same_path(actual, expected):
         raise _Rejected("race-detected", f"opened {actual!r}")
+
+
+def handle_identity(h: int) -> Identity:
+    """Volume serial number and file id of an open handle (spec 4.4)."""
+    info = _FileIdInfo()
+    if _GetInfoEx(h, FileIdInfo, ctypes.byref(info), ctypes.sizeof(info)):
+        return (info.VolumeSerialNumber, int.from_bytes(bytes(info.FileId), "little"))
+    if ctypes.get_last_error() not in _FALLBACK_ERRORS:
+        raise _err()
+    # File systems without FileIdInfo: the 64-bit index of GetFileInformationByHandle.
+    old = _ByHandleInfo()
+    if not _GetInfo(h, ctypes.byref(old)):
+        raise _err()
+    return (old.VolumeSerialNumber, (old.FileIndexHigh << 32) | old.FileIndexLow)
+
+
+def identity(path: str) -> Identity | None:
+    """The identity of what ``path`` names, links followed; None if it cannot be opened."""
+    try:
+        h = _open(path, FILE_READ_ATTRIBUTES, OPEN_EXISTING, FLAG_BACKUP_SEMANTICS)
+    except (OSError, ValueError):
+        return None
+    try:
+        return handle_identity(h)
+    except OSError:
+        return None
+    finally:
+        _close(h)
+
+
+def _filetime(value: int) -> float:
+    return (value - 116444736000000000) / 10_000_000
+
+
+def handle_stat(h: int) -> Stat:
+    attrs, tag = _tag(h)
+    std = _StandardInfo()
+    if not _GetInfoEx(h, FileStandardInfo, ctypes.byref(std), ctypes.sizeof(std)):
+        raise _err()
+    basic = _BasicInfo()
+    if not _GetInfoEx(h, FileBasicInfo, ctypes.byref(basic), ctypes.sizeof(basic)):
+        raise _err()
+    kind = _kind(attrs, tag)
+    return Stat(
+        kind=kind,
+        size=std.EndOfFile if kind == "file" else 0,
+        nlink=std.NumberOfLinks,
+        mtime=_filetime(basic.LastWriteTime),
+        readonly=bool(attrs & ATTR_READONLY),
+        mode=0,
+    )
 
 
 class _BasicInfo(ctypes.Structure):
@@ -269,8 +374,12 @@ def _nt_open(
 
     Returns the handle and whether the call created the entry.
     """
+    units = utf16_len(name)
+    if units == 0 or units > MAX_WINDOWS_PATH:
+        # UNICODE_STRING counts bytes in 16 bits; a longer name would wrap to a short one.
+        raise _Rejected("invalid-path", "name too long for NtCreateFile")
     buf = ctypes.c_wchar_p(name)
-    size = len(name.encode("utf-16-le"))
+    size = units * 2
     us = _UnicodeString(size, size, buf)
     oa = _ObjectAttributes(
         ctypes.sizeof(_ObjectAttributes), parent, ctypes.pointer(us), OBJ_CASE_INSENSITIVE
@@ -304,7 +413,10 @@ def _nt_open(
 
 def _rename_handle(h: int, root: int, name: str, replace: bool) -> None:
     """Rename the entry behind ``h`` to ``name`` inside the directory handle ``root``."""
-    size = len(name.encode("utf-16-le"))
+    units = utf16_len(name)
+    if units == 0 or units > MAX_WINDOWS_PATH:
+        raise _Rejected("invalid-path", "name too long for a rename")
+    size = units * 2
 
     class _RenameInfo(ctypes.Structure):
         _fields_ = [
@@ -347,22 +459,35 @@ def canonical(path: str) -> str:
     return result
 
 
-def canonical_entry(path: str) -> str:
-    """The on-disk spelling of an existing entry (8.3 names expanded); a link is not followed."""
+def stored_name(parent: str, name: str) -> str | None:
+    """The stored spelling of the entry ``name`` in the canonical directory ``parent``.
+
+    8.3 aliases are expanded and the letter case is the one on disk; a link is not followed.
+    Returns None if there is no such entry.
+    """
     try:
         h = _open(
-            path,
+            join(parent, name),
             FILE_READ_ATTRIBUTES,
             OPEN_EXISTING,
             FLAG_BACKUP_SEMANTICS | FLAG_OPEN_REPARSE_POINT,
         )
-    except OSError:
-        return path
+    except OSError as exc:
+        if getattr(exc, "winerror", None) in (2, 3, 123, 161, 267):
+            return None
+        return name
+    except ValueError:
+        return None
     try:
         result = final_path(h)
     finally:
         _close(h)
-    return result if result is not None else path
+    if result is None:
+        return name
+    got_parent, got_name = split_parent(result)
+    if got_name is None or not same_path(got_parent, parent):
+        return name
+    return got_name
 
 
 def _open_dir_handle(path: str, access: int) -> int:
@@ -463,11 +588,38 @@ class Dir:
             raise NotADirectoryError(20, "not a directory", path)
         return Dir(h, path)
 
-    def stat(self, name: str) -> os.stat_result | None:
-        return lstat(join(self.path, name))
+    def fstat(self) -> Stat:
+        return handle_stat(self.handle)
 
-    def open(self, name: str, flags: int, mode: int = 0o666) -> int:
+    def identity(self) -> Identity:
+        return handle_identity(self.handle)
+
+    def stat(self, name: str) -> Stat | None:
+        """Stat ``name`` through a handle opened relative to this directory, link not followed."""
+        try:
+            h, _ = _nt_open(self.handle, name, 0, FILE_OPEN)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) in (2, 3, 123, 161):
+                return None
+            raise
+        try:
+            return handle_stat(h)
+        finally:
+            _close(h)
+
+    def is_mount_point(self, name: str) -> bool:
+        # Volume mount points are name-surrogate reparse points: links, never descended into.
+        return False
+
+    def open(self, name: str, flags: int, mode: int = 0o666, *, check_links: bool = False) -> int:
+        """Open a regular file relative to this directory; a final link is never followed.
+
+        With ``check_links`` the link count is checked on the handle (``hard-link``). O_TRUNC is
+        not allowed here: callers truncate after the checks.
+        """
         import msvcrt
+
+        assert not flags & os.O_TRUNC
 
         path = join(self.path, name)
         accmode = flags & (os.O_RDONLY | os.O_WRONLY | os.O_RDWR)
@@ -493,6 +645,12 @@ class Dir:
                 raise _Rejected("link-in-path", f"{name!r} is a link")
             if attrs & ATTR_DIRECTORY:
                 raise IsADirectoryError(21, "is a directory", path)
+            if check_links and not created:
+                std = _StandardInfo()
+                if not _GetInfoEx(h, FileStandardInfo, ctypes.byref(std), ctypes.sizeof(std)):
+                    raise _err(path)
+                if std.NumberOfLinks > 1:
+                    raise _Rejected("hard-link", f"{std.NumberOfLinks} links")
             crt = 0
             if accmode == os.O_RDONLY:
                 crt |= os.O_RDONLY
@@ -500,17 +658,13 @@ class Dir:
                 crt |= os.O_APPEND
             fd = msvcrt.open_osfhandle(h, crt)
         except BaseException:
+            if created:
+                _delete_handle(h)
             _close(h)
             raise
-        if flags & os.O_TRUNC and not created:
-            try:
-                os.ftruncate(fd, 0)
-            except BaseException:
-                os.close(fd)
-                raise
         return fd
 
-    def mkdir(self, name: str) -> None:
+    def mkdir(self, name: str, mode: int = 0o777) -> None:
         h, _, _, _ = self._child(
             name, FILE_LIST_DIRECTORY | DELETE, FILE_CREATE, FILE_DIRECTORY_FILE
         )
@@ -554,6 +708,15 @@ class Dir:
 def open_trusted_dir(path: str) -> Dir:
     """Open a root (or a root's parent) by path; roots and their ancestors are trusted."""
     return Dir(_open_dir_handle(path, FILE_LIST_DIRECTORY), path)
+
+
+def fchmod(fd: int, mode: int) -> None:
+    # Windows has no POSIX permission bits.
+    pass
+
+
+def fd_mode(fd: int) -> int:
+    return 0o666
 
 
 def null_device() -> str:

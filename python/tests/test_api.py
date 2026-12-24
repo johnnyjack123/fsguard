@@ -546,8 +546,11 @@ def test_grant_context_manager_and_revoke(sandbox: str) -> None:
     grant2.revoke()
     grant2.revoke()
     assert guard.roots() == []
-    guard.grant(picked)  # handle dropped at once: the root goes with it
+    # Garbage collection never revokes a grant (spec 10.1); close() does.
+    name = guard.grant(picked).name
     gc.collect()
+    assert [r[0] for r in guard.roots()] == [name]
+    guard.close()
     assert guard.roots() == []
 
 

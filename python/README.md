@@ -34,3 +34,16 @@ with Guard() as guard:
 Errors are `fsguard.FsGuardError` subclasses with a stable `code` (`outside-roots`,
 `permission-missing`, `denied-by-pattern`, …); `AccessDenied` is also a `PermissionError`,
 `NotFound` a `FileNotFoundError`.
+
+## Test your configuration
+
+`fsguard.testing` attacks a mirror of a guard's configuration (sibling and parent paths, links,
+case and Unicode variants, nested read-only roots, deny patterns, …) and fails if anything
+escapes. It never touches the guard's own roots.
+
+```python
+from fsguard.testing import assert_confined
+
+def test_file_access_is_confined():
+    assert_confined(build_guard())  # raises ConfinementError (an AssertionError) with a report
+```

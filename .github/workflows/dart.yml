@@ -44,6 +44,8 @@ jobs:
         with:
           sdk: ${{ matrix.sdk || 'stable' }}
       - run: dart pub get
+      # The shipped catalogue must equal conformance/confinement/catalogue.json.
+      - run: dart run tool/catalogue.dart
       - run: dart analyze --fatal-infos
       # The formatter's output may change between SDK releases; one SDK decides.
       - if: ${{ (matrix.sdk || 'stable') == 'stable' }}

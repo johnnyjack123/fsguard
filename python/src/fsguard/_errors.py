@@ -11,6 +11,7 @@ POLICY_CODES = frozenset(
         "permission-missing",
         "denied-by-pattern",
         "link-in-path",
+        "special-file",
         "hard-link",
         "proc-path",
         "root-protected",
@@ -40,8 +41,8 @@ FS_CODES = frozenset(
         "io-error",
     }
 )
-# "vetoed" exists for languages whose hook returns an error value; in Python the hook's own
-# exception propagates unchanged.
+# "vetoed": the hook returned exactly False or an awaitable; an exception it raises propagates
+# unchanged.
 OTHER_CODES = frozenset({"race-detected", "invalid-policy", "unsupported", "vetoed"})
 ALL_CODES = POLICY_CODES | PATH_CODES | LIMIT_CODES | FS_CODES | OTHER_CODES
 
@@ -51,6 +52,7 @@ REASONS: dict[str, str] = {
     "permission-missing": "permission missing",
     "denied-by-pattern": "matches a deny pattern",
     "link-in-path": "a link is in the way",
+    "special-file": "a FIFO, socket or device file is in the way",
     "hard-link": "in-place change of a file with several hard links",
     "proc-path": "paths through /proc are not allowed",
     "root-protected": "a registered root cannot be deleted or moved",
@@ -89,6 +91,7 @@ _ERRNO: dict[str, int] = {
     "permission-missing": _errno.EACCES,
     "denied-by-pattern": _errno.EACCES,
     "link-in-path": _errno.EACCES,
+    "special-file": _errno.EACCES,
     "hard-link": _errno.EACCES,
     "proc-path": _errno.EACCES,
     "root-protected": _errno.EACCES,

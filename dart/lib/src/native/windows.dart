@@ -11,6 +11,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import '../errors.dart';
+import '../fold.dart';
 import '../paths.dart';
 import '../types.dart';
 import 'backend.dart';
@@ -53,6 +54,7 @@ const int _ntAttributeNormal = 0x80;
 const int _fileBasicInfo = 0;
 const int _fileStandardInfo = 1;
 const int _fileAttributeTagInfo = 9;
+const int _fileIdInfo = 18;
 const int _ntFileFullDirectoryInformation = 2;
 const int _ntFileRenameInformation = 10;
 const int _ntFileDispositionInformation = 13;
@@ -66,6 +68,8 @@ const int _dispositionIgnoreReadonly = 0x10;
 const int _statusNoMoreFiles = 0x80000006;
 const int _statusNoSuchFile = 0xC000000F;
 const Set<int> _notFoundErrors = {2, 3, 161, 267};
+// Not found, or a name the file system cannot hold at all (invalid name, bad path name).
+const Set<int> _missingErrors = {2, 3, 123, 161, 267};
 const Set<int> _unresolvableLinkErrors = {1920, 1921, 4390, 4392, 4393};
 // Invalid info class, invalid parameter, not supported: older Windows or other file systems.
 const Set<int> _infoClassFallback = {0xC0000003, 0xC000000D, 0xC00000BB};
@@ -85,6 +89,10 @@ final int Function(int, Pointer<Uint16>, int, int) _getFinalPathName =
         Uint32 Function(IntPtr, Pointer<Uint16>, Uint32, Uint32),
         int Function(int, Pointer<Uint16>, int,
             int)>('GetFinalPathNameByHandleW', isLeaf: true);
+final int Function(int, Pointer<Uint8>) _getInfo = _k32.lookupFunction<
+    Int32 Function(IntPtr, Pointer<Uint8>),
+    int Function(
+        int, Pointer<Uint8>)>('GetFileInformationByHandle', isLeaf: true);
 final int Function(int, int, Pointer<Uint8>, int) _getInfoEx =
     _k32.lookupFunction<
         Int32 Function(IntPtr, Int32, Pointer<Uint8>, Uint32),
@@ -272,6 +280,28 @@ StatInfo _statHandle(int h, String? path) => scoped((s) {
       );
     });
 
+/// Volume serial number and file id of an open handle (spec 4.4).
+Identity _handleIdentity(int h, String? path) => scoped((s) {
+      final info = s.alloc<Uint8>(24);
+      if (_getInfoEx(h, _fileIdInfo, info, 24) != 0) {
+        return (
+          _at<Uint64>(info, 0).value,
+          _at<Uint64>(info, 8).value,
+          _at<Uint64>(info, 16).value
+        );
+      }
+      // File systems without FileIdInfo: the 64-bit index of GetFileInformationByHandle. Which
+      // error FileIdInfo failed with is not reliable from Dart (see above), so any failure
+      // falls back; a handle that answers neither call has no identity.
+      final old = s.alloc<Uint8>(52);
+      if (_getInfo(h, old) == 0) throw _win32Error(_getLastError(), path);
+      return (
+        _at<Uint32>(old, 28).value,
+        (_at<Uint32>(old, 44).value << 32) | _at<Uint32>(old, 48).value,
+        0
+      );
+    });
+
 /// Metadata from the directory entry, for objects that cannot be opened (access denied, in use).
 StatInfo? _findStat(String path) => scoped((s) {
       final data = s.alloc<Uint8>(592);
@@ -359,6 +389,10 @@ void _deleteHandle(int h, String? path) => scoped((s) {
         {required bool follow}) =>
     scoped((s) {
       final units = name.codeUnits;
+      if (units.isEmpty || units.length > maxWindowsPath) {
+        // UNICODE_STRING counts bytes in 16 bits; a longer name would wrap to a short one.
+        throw Rejected('invalid-path', 'name too long for NtCreateFile', name);
+      }
       final buffer = s.utf16(name);
       final us = s.alloc<Uint8>(16);
       _at<Uint16>(us, 0).value = units.length * 2;
@@ -398,6 +432,9 @@ void _deleteHandle(int h, String? path) => scoped((s) {
 /// Renames the entry behind [h] to [name] inside the directory handle [root].
 void _renameHandle(int h, int root, String name, bool replace) => scoped((s) {
       final units = name.codeUnits;
+      if (units.isEmpty || units.length > maxWindowsPath) {
+        throw Rejected('invalid-path', 'name too long for a rename', name);
+      }
       final size = 24 + units.length * 2;
       final info = s.alloc<Uint8>(size);
       _at<Uint32>(info, 0).value = (replace ? 0x1 : 0) | 0x2; // REPLACE, POSIX
@@ -416,10 +453,12 @@ void _renameHandle(int h, int root, String name, bool replace) => scoped((s) {
       if (status < 0) throw _ntError(status, name);
     });
 
+bool _samePath(String a, String b) => a == b || fold(a) == fold(b);
+
 void _verify(int h, String expected) {
   final actual = _finalPath(h);
   // Some file systems cannot report a final path; the open already refused a final link.
-  if (actual != null && !samePath(actual, expected)) {
+  if (actual != null && !_samePath(actual, expected)) {
     throw Rejected('race-detected', 'opened $actual', expected);
   }
 }
@@ -432,7 +471,8 @@ final class _WindowsBackend implements Backend {
   StatInfo? lstat(String path) {
     final (status, h) = _openByPath(path, _fileReadAttributes, follow: false);
     if (status < 0) {
-      if (_notFoundErrors.contains(_rtlNtStatusToDosError(status))) return null;
+      final err = _rtlNtStatusToDosError(status);
+      if (_missingErrors.contains(err)) return null;
       final found = _findStat(path);
       if (found != null) return found;
       throw _ntError(status, path);
@@ -445,19 +485,36 @@ final class _WindowsBackend implements Backend {
   }
 
   @override
-  bool existsFollow(String path) {
+  StatInfo? statFollow(String path) {
     final (status, h) = _openByPath(path, _fileReadAttributes, follow: true);
-    if (status >= 0) {
+    if (status < 0) {
+      final err = _rtlNtStatusToDosError(status);
+      // Unresolvable links (loops, unreachable targets) count as missing.
+      if (_missingErrors.contains(err) ||
+          _unresolvableLinkErrors.contains(err)) {
+        return null;
+      }
+      if (err == 5 || err == 32) return _findStat(path);
+      throw _ntError(status, path);
+    }
+    try {
+      return _statHandle(h, path);
+    } finally {
       _closeHandle(h);
-      return true;
     }
-    final err = _rtlNtStatusToDosError(status);
-    if (_notFoundErrors.contains(err) ||
-        _unresolvableLinkErrors.contains(err)) {
-      return false;
+  }
+
+  @override
+  Identity? identity(String path) {
+    final (status, h) = _openByPath(path, _fileReadAttributes, follow: true);
+    if (status < 0) return null;
+    try {
+      return _handleIdentity(h, path);
+    } on Rejected {
+      return null;
+    } finally {
+      _closeHandle(h);
     }
-    if (err == 5 || err == 32) return _findStat(path) != null;
-    throw _ntError(status, path);
   }
 
   @override
@@ -473,19 +530,29 @@ final class _WindowsBackend implements Backend {
   }
 
   @override
-  String storedName(String path) => scoped((s) {
-        final (_, name) = splitParent(path);
-        final data = s.alloc<Uint8>(592);
-        final h = _findFirstFileExW(s.utf16(ext(path)), 1, data, 0, nullptr, 0);
-        if (h == _invalidHandle) return name ?? '';
-        _findClose(h);
-        final chars = _at<Uint16>(data, 44).asTypedList(260);
-        var n = 0;
-        while (n < 260 && chars[n] != 0) {
-          n++;
-        }
-        return n == 0 ? (name ?? '') : String.fromCharCodes(chars, 0, n);
-      });
+  String? storedName(String parent, String name) {
+    final (status, h) =
+        _openByPath(join(parent, [name]), _fileReadAttributes, follow: false);
+    if (status < 0) {
+      return _missingErrors.contains(_rtlNtStatusToDosError(status))
+          ? null
+          : name;
+    }
+    final String? result;
+    try {
+      result = _finalPath(h);
+    } finally {
+      _closeHandle(h);
+    }
+    if (result == null) return name;
+    try {
+      final (gotParent, gotName) = splitParent(result);
+      if (gotName == null || !_samePath(gotParent, parent)) return name;
+      return gotName;
+    } on Rejected {
+      return name;
+    }
+  }
 
   @override
   NativeDir openTrustedDir(String path) {
@@ -493,7 +560,7 @@ final class _WindowsBackend implements Backend {
     try {
       final (attrs, tag) = _tag(h, path);
       if (_isSurrogate(attrs, tag)) {
-        throw Rejected('race-detected', '"$path" became a link', path);
+        throw Rejected('link-in-path', '"$path" is a link', path);
       }
       if (attrs & _attrDirectory == 0) {
         throw Rejected('not-a-directory', null, path);
@@ -504,6 +571,29 @@ final class _WindowsBackend implements Backend {
       rethrow;
     }
     return _WinDir(h, path);
+  }
+
+  @override
+  void mkdirPath(String path) {
+    final (status, h, _) = _ntCreate(
+        0, _ntPath(path), _fileListDirectory, _ntFileCreate, _ntDirectoryFile,
+        follow: false);
+    if (status < 0) throw _ntError(status, path);
+    _closeHandle(h);
+  }
+
+  @override
+  void rmdirPath(String path) {
+    final h = _openPath(path, _deleteAccess, follow: false);
+    try {
+      final (attrs, tag) = _tag(h, path);
+      if (attrs & _attrDirectory == 0 || _isSurrogate(attrs, tag)) {
+        throw Rejected('not-a-directory', null, path);
+      }
+      _deleteHandle(h, path);
+    } finally {
+      _closeHandle(h);
+    }
   }
 }
 
@@ -574,16 +664,21 @@ final class _WinDir implements NativeDir {
       if (!_isSurrogate(attrs, tag)) _verify(h, join(path, [name]));
       return (h, created, attrs, tag);
     } catch (_) {
-      if (created) {
-        try {
-          _deleteHandle(h, name);
-        } on Rejected {
-          // The original failure matters more than a failed cleanup.
-        }
-      }
-      _closeHandle(h);
+      _discard(h, created, name);
       rethrow;
     }
+  }
+
+  /// Closes [h]; an entry this call created is deleted through the handle first.
+  void _discard(int h, bool created, String name) {
+    if (created) {
+      try {
+        _deleteHandle(h, name);
+      } on Rejected {
+        // The original failure matters more than a failed cleanup.
+      }
+    }
+    _closeHandle(h);
   }
 
   @override
@@ -592,7 +687,7 @@ final class _WinDir implements NativeDir {
     final (h, _, attrs, tag) = _child(name, _fileListDirectory);
     if (_isSurrogate(attrs, tag)) {
       _closeHandle(h);
-      throw Rejected('race-detected', '"$full" became a link', full);
+      throw Rejected('link-in-path', '"$name" is a link', full);
     }
     if (attrs & _attrDirectory == 0) {
       _closeHandle(h);
@@ -602,7 +697,36 @@ final class _WinDir implements NativeDir {
   }
 
   @override
-  StatInfo? stat(String name) => backend.lstat(join(path, [name]));
+  StatInfo? stat(String name) {
+    // Through a handle relative to this directory: the parent cannot be swapped meanwhile.
+    final (status, h, _) =
+        _ntCreate(_h, name, 0, _ntFileOpen, 0, follow: false);
+    if (status < 0) {
+      final err = _rtlNtStatusToDosError(status);
+      if (_missingErrors.contains(err)) return null;
+      if (err == 5 || err == 32) {
+        final found = _findStat(join(path, [name]));
+        if (found != null) return found;
+      }
+      throw _ntError(status, join(path, [name]));
+    }
+    try {
+      return _statHandle(h, join(path, [name]));
+    } finally {
+      _closeHandle(h);
+    }
+  }
+
+  @override
+  StatInfo fstat() => _statHandle(_h, path);
+
+  @override
+  Identity identity() => _handleIdentity(_h, path);
+
+  @override
+  bool isMountPoint(String name) =>
+      // Volume mount points are name-surrogate reparse points: links, never descended into.
+      false;
 
   @override
   NativeFile open(String name, OpenFlags flags) {
@@ -627,22 +751,24 @@ final class _WinDir implements NativeDir {
     final (h, created, attrs, tag) = _child(name, access, disposition);
     try {
       if (_isSurrogate(attrs, tag)) {
-        throw Rejected('race-detected', '"$full" became a link', full);
+        throw Rejected('link-in-path', '"$name" is a link', full);
       }
       if (attrs & _attrDirectory != 0) {
         throw Rejected('is-a-directory', null, full);
       }
-      final file = _WinFile(h, full);
-      if (flags.truncate && !created) file.truncate(0);
-      return file;
+      if (flags.checkLinks && !created) {
+        final nlink = _statHandle(h, full).nlink;
+        if (nlink > 1) throw Rejected('hard-link', '$nlink links', full);
+      }
+      return _WinFile(h, full);
     } catch (_) {
-      _closeHandle(h);
+      _discard(h, created, name);
       rethrow;
     }
   }
 
   @override
-  void mkdir(String name) {
+  void mkdir(String name, [int mode = 0x1ff]) {
     final (h, _, _, _) = _child(name, _fileListDirectory | _deleteAccess,
         _ntFileCreate, _ntDirectoryFile);
     _closeHandle(h);
@@ -753,6 +879,9 @@ final class _WinFile implements NativeFile {
 
   @override
   void chmod(int mode) {}
+
+  @override
+  int get mode => 0x1b6;
 
   @override
   StatInfo stat() => _statHandle(_h, _path);

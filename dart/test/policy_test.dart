@@ -78,8 +78,12 @@ void main() {
     final env = Platform.environment;
     final name = env.containsKey('PATH') ? 'PATH' : env.keys.first;
     expect(expandVariables('\${env:$name}', const {}), env[name]);
-    expect(expandVariables(r'${TEMP}/x', const {}),
-        '${Directory.systemTemp.path}/x');
+    // POSIX: TMPDIR as it is (macOS ends it with a slash), else /tmp (spec 10.7).
+    final tmpdir = env['TMPDIR'] ?? '';
+    final temp = isWindows
+        ? Directory.systemTemp.path
+        : (tmpdir.isNotEmpty ? tmpdir : '/tmp');
+    expect(expandVariables(r'${TEMP}/x', const {}), '$temp/x');
     expect(expandVariables(r'${A}${A}', {'A': 'z'}), 'zz');
     expect(() => expandVariables(r'${NOPE_NOT_SET}', const {}),
         throwsA(isA<PolicyInvalid>()));

@@ -57,8 +57,8 @@ and friends); register them once at start-up.
 
 | | |
 |---|---|
-| `Guard({dryRun, requireMarker, maxDeleteFiles, maxDeleteBytes, deny, onEvent})` | a guard without roots, which allows nothing |
-| `addRoot(path, {perms, name, deny, quotaBytes, create, backup})`, `removeRoot`, `roots` | directory or file roots; `Perms.readOnly` (default), `Perms.readWrite`, or `read`, `create`, `modify`, `delete`, `rename` combined with `\|`; `Perms.parse('read-write')` |
+| `Guard({dryRun, requireMarker, markerId, maxDeleteFiles, maxDeleteBytes, deny, onEvent})` | a guard without roots, which allows nothing |
+| `addRoot(path, {perms, name, deny, quotaBytes, create, backup, allowFilesystemRoot})`, `removeRoot`, `roots` | directory or file roots; `Perms.readOnly` (default), `Perms.readWrite`, or `read`, `create`, `modify`, `delete`, `rename` combined with `\|`; `Perms.parse('read-write')` |
 | `read`, `readText`, `listDir`, `metadata`, `exists` | reading; `listDir` hides denied entries and the ownership marker |
 | `write(path, data, {atomic, overwrite, createParents, backup, fsync})`, `append`, `createDir(path, {parents, existOk, marker})` | writing; `data` is a `String` (UTF-8) or bytes |
 | `copy`, `rename` | two-path operations, `overwrite: false` by default |
@@ -66,9 +66,11 @@ and friends); register them once at start-up.
 | `open(path, mode)` | a `GuardFile` for `r`, `w`, `a`, `x`, `r+` (`b` is ignored); close it |
 | `enableTemp`, `tempFile`, `tempDir`, `close` | a private temp root named `temp`, deleted by `close` |
 | `trashDir = path` | deletes move entries into this folder instead (`permanent: true` skips it) |
-| `grant(path, perms)` → `Grant` with `revoke()` | a one-off root, for a file the user picked |
-| `onEvent((Event e) { … })` | audit hook, one event per call; throwing from it vetoes the operation |
+| `grant(path, perms)` → `Grant` with `revoke()` | a one-off root, for a file the user picked; it lives until `revoke()` or `close()` |
+| `onEvent((Event e) { … })` | audit hook, one event per call; throwing from it or returning a `Future` vetoes the operation |
 | `explain(op, path, [target])` → `Decision`, `check(...)` | the decision without acting; `op` is a spec name such as `write` or `open:w` |
+| `canonical(path)` | the resolved path with stored names, without a permission check or event |
+| `describe()` → `GuardDescription` | the configuration: roots (`RootDescription`), options, trash and temp |
 | `safeJoin(base, parts)`, `join(rootName, parts)` | build paths from untrusted names |
 | `refreshUsage(rootName)` | rescan a root with `quotaBytes` |
 | `Guard.fromPolicy(doc, {vars, baseDir})`, `Guard.fromPolicyFile(path, {vars})`, `addRootFromPolicy` | JSON policies with `${VAR}` and `${env:VAR}` |
@@ -92,6 +94,24 @@ final stats = await Isolate.run(() {
 });
 ```
 
+## Test your configuration
+
+`package:fsguard/testing.dart` attacks a mirror of a guard's configuration (sibling and parent
+paths, links, case and Unicode variants, nested read-only roots, deny patterns, …) and fails if
+anything escapes. It never touches the guard's own roots.
+
+```dart
+import 'package:fsguard/testing.dart';
+
+test('file access is confined', () {
+  // Throws ConfinementError (an Error) whose message lists every failure.
+  assertConfined(buildGuard());
+});
+```
+
+`checkConfinement(guard, {classes, skip, workDir, keep, maxTreeFiles})` returns the report
+instead; `report.toJsonString()` gives the JSON form shared by every language.
+
 ## Platform guarantees
 
 | platform | level |
@@ -102,7 +122,8 @@ final stats = await Isolate.run(() {
 
 Every file operation goes through `dart:ffi` to the C library or to `kernel32`/`ntdll`;
 `dart:io` serves only for the platform, the current directory, creating roots with
-`create: true` and the temp root, and reading policy files. The conformance suite runs on Linux,
+`create: true` and the temp root, reading policy files, and building the mirrors of
+`package:fsguard/testing.dart`. The conformance suite runs on Linux,
 macOS and Windows (x64 and ARM64); Android and iOS use the same code paths as Linux and macOS but
 are not tested. 32-bit platforms are not supported.
 
@@ -136,4 +157,6 @@ dart test
 ```
 
 `test/conformance_test.dart` runs the shared vectors in `../conformance/vectors`; the other tests
-cover the Dart API, policies, path rules and races.
+cover the Dart API, policies, path rules and races. `lib/src/catalogue.dart` is a copy of
+`../conformance/confinement/catalogue.json`: `dart run tool/catalogue.dart` checks it and
+`dart run tool/catalogue.dart --write` regenerates it.
