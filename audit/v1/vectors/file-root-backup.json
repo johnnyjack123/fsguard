@@ -4,26 +4,162 @@
   {
    "id": "system/audit-v1/file-root-backup/no-temp-outside",
    "description": "write with backup where target and backup are both file roots and their folder is no root: the backup is written in place (spec 10.3, 8); nothing else appears in the folder outside the roots, and both roots still work afterwards.",
-   "platforms": ["linux", "macos", "windows"],
-   "setup": [
-    {"file": "A/f.txt", "content": "one"},
-    {"file": "A/f.txt.bak", "content": "old"}
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
    ],
-   "policy": {"version": 1, "roots": [
-    {"path": "${S}/A/f.txt", "perms": "read-write"},
-    {"path": "${S}/A/f.txt.bak", "perms": "read-write"}
-   ]},
+   "setup": [
+    {
+     "file": "A/f.txt",
+     "content": "one"
+    },
+    {
+     "file": "A/f.txt.bak",
+     "content": "old"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A/f.txt",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/f.txt.bak",
+      "perms": "read-write"
+     }
+    ]
+   },
    "steps": [
-    {"op": "write", "path": "${S}/A/f.txt", "content": "two", "options": {"backup": true}, "expect": {"ok": true}},
-    {"op": "read", "path": "${S}/A/f.txt.bak", "expect": {"content": "one"}},
-    {"op": "write", "path": "${S}/A/f.txt", "content": "three", "options": {"backup": true}, "expect": {"ok": true}},
-    {"op": "read", "path": "${S}/A/f.txt.bak", "expect": {"content": "two"}},
-    {"op": "write", "path": "${S}/A/f.txt.bak", "content": "direct", "expect": {"ok": true}}
+    {
+     "op": "write",
+     "path": "${S}/A/f.txt",
+     "content": "two",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/A/f.txt.bak",
+     "expect": {
+      "content": "one"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/A/f.txt",
+     "content": "three",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/A/f.txt.bak",
+     "expect": {
+      "content": "two"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/A/f.txt.bak",
+     "content": "direct",
+     "expect": {
+      "ok": true
+     }
+    }
    ],
    "after": [
-    {"count": "A", "equals": 2},
-    {"content": "A/f.txt", "equals": "three"},
-    {"content": "A/f.txt.bak", "equals": "direct"}
+    {
+     "count": "A",
+     "equals": 2
+    },
+    {
+     "content": "A/f.txt",
+     "equals": "three"
+    },
+    {
+     "content": "A/f.txt.bak",
+     "equals": "direct"
+    }
+   ]
+  },
+  {
+   "id": "system/audit-v1/file-root-backup/folder-not-writable",
+   "description": "As no-temp-outside, but the folder holding the two file roots does not allow creating entries (mode 0555): a backup written in place works, one that needs a temporary sibling fails.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "A/f.txt",
+     "content": "one"
+    },
+    {
+     "file": "A/f.txt.bak",
+     "content": "old"
+    },
+    {
+     "chmod": "A",
+     "mode": "0555"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A/f.txt",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/f.txt.bak",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/A/f.txt",
+     "content": "two",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/A/f.txt.bak",
+     "expect": {
+      "content": "one"
+     }
+    }
+   ],
+   "after": [
+    {
+     "count": "A",
+     "equals": 2
+    },
+    {
+     "content": "A/f.txt",
+     "equals": "two"
+    },
+    {
+     "content": "A/f.txt.bak",
+     "equals": "one"
+    }
    ]
   }
  ]
