@@ -36,6 +36,12 @@ for mode in $FOCUS; do
       ;;
     py-poc)
       python audit/final-v1/py_name_check_poc.py 2>&1 | tee "$OUT/py-poc.txt"
+      if [ -n "${OLD_REF:-}" ]; then
+        old="$RUNNER_TEMP/old-src"; mkdir -p "$old"
+        git fetch -q --depth 1 origin "$OLD_REF" && git archive FETCH_HEAD python/src | tar -x -C "$old"
+        echo "=== same cases against $OLD_REF"
+        FSGUARD_PY_SRC="$old/python/src" python audit/final-v1/py_name_check_poc.py 2>&1 | tee "$OUT/py-poc-old.txt"
+      fi
       ;;
     fgetpath)
       python audit/final-v1/fgetpath_probe.py 2>&1 | tee "$OUT/fgetpath.txt"

@@ -14,6 +14,8 @@ a link count of 1 on the handle, and a changed opened name.
 - relink (macOS): as unlink, and the name is linked to the file again right after the link count
   was read (at the first F_GETPATH), the documented residual window of spec 8 on macOS. The
   second lookup then sees the same file, but with a link count of 2.
+- relink-old-path (macOS): as relink, and F_GETPATH of the file reports the opened path, as a
+  file system might that keeps it; only the link count of the second lookup can refuse it.
 """
 
 import os
@@ -21,7 +23,9 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src"))
+# FSGUARD_PY_SRC runs the same cases against another checkout's python/src (an older commit).
+sys.path.insert(0, os.environ.get("FSGUARD_PY_SRC")
+                or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src"))
 
 import fcntl  # noqa: E402
 
@@ -66,10 +70,19 @@ def run(mode: str) -> None:
         return st
 
     def fcntl_wrap(fd, cmd, *a):
-        if (mode == "relink" and state["unlinked"] and not state["relinked"]
-                and cmd == getattr(fcntl, "F_GETPATH", -1)):
+        getpath = cmd == getattr(fcntl, "F_GETPATH", -1)
+        if (mode == "relink" and state["unlinked"] and not state["relinked"] and getpath):
             state["relinked"] = True
             os.link(out_name, target)
+        if (mode == "relink-old-path" and state["unlinked"] and getpath
+                and real_fstat(fd).st_ino == ino):
+            # A file system whose F_GETPATH keeps the opened path: only the second lookup's
+            # link count can tell (spec 8, final review F-02).
+            if not state["relinked"]:
+                state["relinked"] = True
+                os.link(out_name, target)
+            raw = os.fsencode(target)
+            return raw + b"\0" * (len(a[0]) - len(raw))
         return real_fcntl(fd, cmd, *a)
 
     def hook(event):
@@ -96,12 +109,13 @@ def run(mode: str) -> None:
 
 
 def main() -> int:
-    print(sys.platform, os.uname().release, flush=True)
+    print(sys.platform, os.uname().release, "fsguard from", os.path.dirname(fsguard.__file__), flush=True)
     run("unlink")
     if sys.platform.startswith("linux"):
         run("long-parent")
     if sys.platform == "darwin":
         run("relink")
+        run("relink-old-path")
     return 0
 
 

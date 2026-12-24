@@ -51,6 +51,10 @@ on:
         description: Vector id filter of the focus job's race mode
         type: string
         default: ""
+      old_ref:
+        description: Commit whose python/src the focus job's py-poc mode also runs against
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -109,6 +113,7 @@ jobs:
           LANGS: ${{ inputs.langs }}
           FILTER: ${{ inputs.filter }}
           RACE_N: ${{ inputs.race_n }}
+          OLD_REF: ${{ inputs.old_ref }}
         run: bash audit/final-v1/run.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}

@@ -91,22 +91,20 @@ def main() -> int:
         sc = cs[after[0]][0]
         proc = re.search(r'"(/proc/self/fd/[0-9]+)"', cs[after[0]][1]).group(1)
         k = sum(1 for s, line in cs[: after[0] + 1] if s == sc and f'"{proc}"' in line)
-        with open(target, "w") as f:
-            f.write("INSIDE")
-        injected = strace(cmd, req, os.path.join(base, "p2"),
-                          ["-P", proc, "-e", f"inject={sc}:error=ENAMETOOLONG:when={k}"])
-        print(f"  with {sc}({proc}) #{k} failing (ENAMETOOLONG):", injected[:200])
-        path2, cs2, at2 = locked_trace(os.path.join(base, "p2"))
-        if path2 is not None:
-            for _, line in [x for x in cs2[at2:] if "fsguard-lock-" in x[1] or "/proc/self/fd/" in x[1]][:3]:
-                print("   ", line[:160])
-        else:
-            for p2 in sorted(glob.glob(os.path.join(base, "p2") + ".*")):
-                for _, line in calls(p2):
-                    if "INJECTED" in line:
-                        print("   ", line[:160])
-        with open(target) as f:
-            print("  file content now:", repr(f.read()))
+        parent = os.path.dirname(target)
+        is_parent = ('"' + parent + '"') in cs[after[0]][1]
+        print(f"  first /proc read after the lock is the parent's: {is_parent}")
+        # ENOENT stands for a missing /proc (the documented skip, expected ok); every other error
+        # must fail closed (race-detected, file unchanged).
+        for err in ("ENAMETOOLONG", "EACCES", "ENOMEM", "ELOOP", "ENOENT"):
+            with open(target, "w") as f:
+                f.write("INSIDE")
+            prefix = os.path.join(base, f"p-{err}")
+            injected = strace(cmd, req, prefix, ["-P", proc, "-e", f"inject={sc}:error={err}:when={k}"])
+            hit = any("INJECTED" in line for p2 in glob.glob(prefix + ".*") for _, line in calls(p2))
+            with open(target) as f:
+                content = f.read()
+            print(f"  {err:12} injected={hit} -> {injected[:150]} file={content!r}")
         shutil.rmtree(base, ignore_errors=True)
     return 0
 
