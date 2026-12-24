@@ -1212,9 +1212,11 @@ delete permanent. Where the compiler checks option names (Rust option structs, C
 Dart named parameters, C# option classes) or the language rejects an unknown keyword argument at
 the call (Python's `TypeError`), nothing more is needed. A binding that takes options as objects,
 maps or keyword dictionaries at run time (Node.js: the `Guard` constructor, root options, the
-options of every operation and of the test helper; Python: options passed through `**kwargs`)
-MUST reject an unknown name before doing anything, with `invalid-policy` and a message that names
-the closest valid option (`did you mean "dryRun"?`) or the method that sets it. Like a call the
+options of every operation, of `applyKernelSandbox`, of `nodePermissionFlags` and of the test
+helper; Python: options passed through `**kwargs`) MUST reject an unknown name before doing
+anything, with `invalid-policy` and a message that names the closest valid option
+(`did you mean "dryRun"?`) or the method that sets it. Policy variables passed at run time MUST
+be strings; anything else, such as an options object passed in their place, is `invalid-policy`. Like a call the
 language itself rejects, such a call reports no audit event. Policy documents and root entries
 read from them are strict already (10.7); implementations MAY name the closest key there as well.
 

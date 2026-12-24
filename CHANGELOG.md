@@ -40,6 +40,8 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
   the options of `applyKernelSandbox` and `nodePermissionFlags`, and `Guard.fromPolicy` and
   `fromPolicyFile` reject variables that are not strings, such as `{ dryRun: true }` passed in
   their place. `applyKernelSandbox({ required: true })` throws `unsupported`, as in Python and C#.
+  Python's `Guard.from_policy` and `from_policy_file` likewise reject every variable that is not a
+  string, also one the policy does not use.
 - In-place modifications fail with `race-detected` when the file changed or appeared between the
   check and the open, and with `not-found` when it vanished; they never create a file the decision
   did not expect.
