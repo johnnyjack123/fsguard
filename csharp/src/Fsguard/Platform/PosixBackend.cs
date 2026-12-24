@@ -10,9 +10,9 @@ internal sealed class PosixConstants
 {
     public static readonly PosixConstants Current = Create();
 
-    public int OCreat, OExcl, OTrunc, OAppend, ODirectory, ONoFollow, OCloexec, OPath, OSymlink, OEvtOnly;
+    public int OCreat, OExcl, OTrunc, OAppend, ODirectory, ONoFollow, OCloexec, OPath, OSymlink, OEvtOnly, ONonBlock;
     public int AtFdCwd, AtSymlinkNoFollow, AtRemoveDir, AtEmptyPath;
-    public int ENoEnt = 2, EExist = 17, EXDev = 18, ENotDir = 20, EIsDir = 21, EInval = 22, EMLink = 31;
+    public int ENoEnt = 2, ENxio = 6, EExist = 17, EXDev = 18, ENotDir = 20, EIsDir = 21, EInval = 22, EMLink = 31;
     public int ENotEmpty, ELoop, ENoSys, ENotSup, EOpNotSupp;
 
     private static PosixConstants Create()
@@ -30,6 +30,7 @@ internal sealed class PosixConstants
                 OCloexec = 0x1000000,
                 OSymlink = 0x200000,
                 OEvtOnly = 0x8000,
+                ONonBlock = 0x4,
                 AtFdCwd = -2,
                 AtSymlinkNoFollow = 0x20,
                 AtRemoveDir = 0x80,
@@ -53,6 +54,7 @@ internal sealed class PosixConstants
             ONoFollow = armLike ? 0x8000 : 0x20000,
             OCloexec = 0x80000,
             OPath = 0x200000,
+            ONonBlock = 0x800,
             AtFdCwd = -100,
             AtSymlinkNoFollow = 0x100,
             AtRemoveDir = 0x200,
@@ -132,6 +134,9 @@ internal static unsafe partial class Libc
     public static partial int fsync(int fd);
 
     [LibraryImport(Lib, SetLastError = true)]
+    public static partial int mkfifo(byte* path, uint mode);
+
+    [LibraryImport(Lib, SetLastError = true)]
     public static partial int fchmod(int fd, uint mode);
 
     [LibraryImport(Lib, SetLastError = true)]
@@ -181,6 +186,31 @@ internal static unsafe partial class Libc
 
     [LibraryImport(Lib, SetLastError = true)]
     public static partial int closedir(nint dir);
+
+    [LibraryImport(Lib, EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int fcntl_ptr(int fd, int cmd, byte* arg);
+
+    // Apple's arm64 ABI passes variadic arguments on the stack while a fixed signature passes them
+    // in registers: six padding arguments fill x2..x7, so the real argument lands in the first
+    // stack slot, where fcntl's va_arg reads it.
+    [LibraryImport(Lib, EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int fcntl_ptr_apple_arm64(int fd, int cmd, nint p2, nint p3, nint p4, nint p5, nint p6, nint p7, byte* arg);
+
+    public static int fcntl(int fd, int cmd, byte* arg) =>
+        OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? fcntl_ptr_apple_arm64(fd, cmd, 0, 0, 0, 0, 0, 0, arg)
+            : fcntl_ptr(fd, cmd, arg);
+
+    [LibraryImport(Lib, EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int fcntl_int(int fd, int cmd, nint arg);
+
+    [LibraryImport(Lib, EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int fcntl_int_apple_arm64(int fd, int cmd, nint p2, nint p3, nint p4, nint p5, nint p6, nint p7, nint arg);
+
+    public static int FcntlInt(int fd, int cmd, int arg) =>
+        OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? fcntl_int_apple_arm64(fd, cmd, 0, 0, 0, 0, 0, 0, arg)
+            : fcntl_int(fd, cmd, arg);
 
     [LibraryImport(Lib, SetLastError = true)]
     public static partial int getattrlist(byte* path, void* attrList, void* attrBuf, nuint attrBufSize, uint options);
@@ -280,6 +310,7 @@ internal sealed unsafe class PosixBackend : IBackend
         uint mode;
         long size, nlink, sec, nsec;
         ulong dev, ino;
+        var mountRoot = false;
         if (OperatingSystem.IsMacOS())
         {
             // struct stat with 64-bit inodes: dev i32 @0, mode u16 @4, nlink u16 @6, ino u64 @8,
@@ -294,8 +325,12 @@ internal sealed unsafe class PosixBackend : IBackend
         }
         else
         {
-            // struct statx: nlink u32 @16, mode u16 @28, ino u64 @32, size u64 @40, mtime @112,
-            // dev_major @136, dev_minor @140. The layout is the same on every architecture.
+            // struct statx: attributes u64 @8, nlink u32 @16, mode u16 @28, ino u64 @32, size u64
+            // @40, attributes_mask u64 @56, mtime @112, dev_major @136, dev_minor @140. The layout
+            // is the same on every architecture.
+            var attributes = *(ulong*)(b + 8);
+            var attributesMask = *(ulong*)(b + 56);
+            mountRoot = (attributesMask & StatxAttrMountRoot) != 0 && (attributes & StatxAttrMountRoot) != 0;
             nlink = *(uint*)(b + 16);
             mode = *(ushort*)(b + 28);
             ino = *(ulong*)(b + 32);
@@ -312,9 +347,10 @@ internal sealed unsafe class PosixBackend : IBackend
             _ => EntryKind.Other,
         };
         var modified = DateTimeOffset.FromUnixTimeSeconds(sec).AddTicks(nsec / 100);
-        return new EntryStat(kind, kind == EntryKind.File ? size : 0, nlink, modified, (mode & 0x80) == 0, mode, dev, ino);
+        return new EntryStat(kind, kind == EntryKind.File ? size : 0, nlink, modified, (mode & 0x80) == 0, mode, dev, ino, 0, mountRoot);
     }
 
+    private const ulong StatxAttrMountRoot = 0x2000;
     private const int StatBufferSize = 512;
 
     /// <summary>fstatat/statx of <paramref name="name"/> relative to <paramref name="dirfd"/>; null if missing.</summary>
@@ -371,13 +407,29 @@ internal sealed unsafe class PosixBackend : IBackend
 
     public EntryStat? StatFollow(string path) => StatAt(C.AtFdCwd, path, follow: true);
 
-    // ---------------------------------------------------------------------------------------------
-    // Canonical paths
+    public EntryStat StatHandle(SafeFileHandle handle)
+    {
+        var added = false;
+        handle.DangerousAddRef(ref added);
+        try
+        {
+            return StatFd((int)handle.DangerousGetHandle());
+        }
+        finally
+        {
+            if (added)
+            {
+                handle.DangerousRelease();
+            }
+        }
+    }
 
-    public string Canonical(string path)
+    // ---------------------------------------------------------------------------------------------
+    // Canonical paths and stored names
+
+    private static string RealPath(string path)
     {
         var z = Libc.Z(path);
-        string resolved;
         fixed (byte* p = z)
         {
             var r = Libc.realpath(p, null);
@@ -387,41 +439,214 @@ internal sealed unsafe class PosixBackend : IBackend
             }
             try
             {
-                resolved = Libc.FromZ(r);
+                return Libc.FromZ(r);
             }
             finally
             {
                 Libc.free(r);
             }
         }
-        if (!OperatingSystem.IsMacOS())
-        {
-            return resolved;
-        }
-        // Take the stored spelling of every component: the default macOS volumes ignore case.
-        var parts = resolved.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var current = "";
-        foreach (var part in parts)
-        {
-            var candidate = current + "/" + part;
-            current = current + "/" + (StoredName(candidate) ?? part);
-        }
-        return current.Length == 0 ? "/" : current;
     }
 
-    public string CanonicalEntry(string path)
+    /// <summary>
+    /// macOS: <c>fcntl(F_GETPATH)</c> on a non-blocking descriptor, which also maps firmlinked
+    /// paths such as <c>/System/Volumes/Data/private/var/…</c> to <c>/private/var/…</c> (spec 4.3).
+    /// </summary>
+    private static string? GetPath(string path)
     {
-        if (!OperatingSystem.IsMacOS())
+        var z = Libc.Z(path);
+        int fd;
+        fixed (byte* p = z)
         {
-            return path;
+            fd = Libc.openat(C.AtFdCwd, p, C.ONonBlock | C.OCloexec, 0);
         }
-        var (parent, _) = PathRules.SplitParent(path);
-        var stored = StoredName(path);
-        return stored is null ? path : PathRules.Join(parent, stored);
+        if (fd < 0)
+        {
+            return null;
+        }
+        try
+        {
+            var buffer = stackalloc byte[1024 + 1];
+            buffer[1024] = 0;
+            return Libc.fcntl(fd, 50 /* F_GETPATH */, buffer) == 0 ? Libc.FromZ(buffer) : null;
+        }
+        finally
+        {
+            Libc.close(fd);
+        }
     }
 
-    /// <summary>macOS: the name stored in the directory for an entry, without following a final link.</summary>
-    private static string? StoredName(string path)
+    public string Canonical(string path)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            var resolved = GetPath(path) ?? RealPath(path);
+            // F_GETPATH keeps the spelling the vnode was first looked up with; take the stored
+            // spelling of every component (directories have no hard links, so ATTR_CMN_NAME is
+            // the one name of each).
+            var parts = resolved.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var current = "";
+            foreach (var part in parts)
+            {
+                var candidate = current + "/" + part;
+                current = current + "/" + (AttrName(candidate) ?? part);
+            }
+            return current.Length == 0 ? "/" : current;
+        }
+        var real = RealPath(path);
+        var comps = real.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var dir = "/";
+        foreach (var comp in comps)
+        {
+            var stored = StoredName(dir, comp) ?? comp;
+            dir = dir == "/" ? "/" + stored : dir + "/" + stored;
+        }
+        return dir;
+    }
+
+    public string? StoredName(string dir, string name)
+    {
+        var path = dir == "/" ? "/" + name : dir + "/" + name;
+        EntryStat st;
+        try
+        {
+            if (Lstat(path) is not { } s)
+            {
+                return null;
+            }
+            st = s;
+        }
+        catch (NativeIOException)
+        {
+            return null;
+        }
+        if (OperatingSystem.IsLinux() && !MayAlias(dir, name, st))
+        {
+            // A case- and normalization-sensitive directory reaches an entry only by its own name.
+            return name;
+        }
+        return FindStored(dir, name, st) ?? name;
+    }
+
+    /// <summary>
+    /// Linux: whether the directory reaches entries through other spellings (casefold directories,
+    /// vfat, exfat, cifs …), probed by looking up a case or normalization variant of the name.
+    /// </summary>
+    private static bool MayAlias(string dir, string name, EntryStat st)
+    {
+        var variants = new List<string>();
+        var toggled = ToggleCase(name);
+        if (toggled is not null)
+        {
+            variants.Add(toggled);
+        }
+        var nfd = UnicodeFold.Nfd(name);
+        if (nfd != name)
+        {
+            variants.Add(nfd);
+        }
+        var nfc = UnicodeFold.Nfc(name);
+        if (nfc != name)
+        {
+            variants.Add(nfc);
+        }
+        if (variants.Count == 0)
+        {
+            // No variant to probe with; only names outside ASCII can still have aliases (full case
+            // foldings such as ligatures), so look those up in the directory.
+            return name.Any(c => c >= 0x80);
+        }
+        foreach (var variant in variants)
+        {
+            try
+            {
+                if (StatAt(C.AtFdCwd, (dir == "/" ? "/" : dir + "/") + variant, follow: false) is { } v && v.SameObject(st))
+                {
+                    return true;
+                }
+            }
+            catch (NativeIOException)
+            {
+            }
+        }
+        return false;
+    }
+
+    private static string? ToggleCase(string name)
+    {
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            var upper = char.ToUpperInvariant(c);
+            var lower = char.ToLowerInvariant(c);
+            if (upper != c || lower != c)
+            {
+                var chars = name.ToCharArray();
+                chars[i] = upper != c ? upper : lower;
+                return new string(chars);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The directory entry that is the same object as <paramref name="st"/>, preferring a leniently equal name.</summary>
+    private static string? FindStored(string dir, string name, EntryStat st)
+    {
+        int fd;
+        var z = Libc.Z(dir);
+        fixed (byte* p = z)
+        {
+            fd = Libc.openat(C.AtFdCwd, p, C.ODirectory | C.OCloexec | C.ONonBlock, 0);
+        }
+        if (fd < 0)
+        {
+            return null;
+        }
+        try
+        {
+            using var d = new Dir(fd, dir);
+            fd = -1;
+            var names = d.Names();
+            var folded = UnicodeFold.Fold(name);
+            string? byInode = null;
+            foreach (var entry in names)
+            {
+                var lenient = entry == name || UnicodeFold.Fold(entry) == folded;
+                if (!lenient && byInode is not null)
+                {
+                    continue;
+                }
+                EntryStat? es;
+                try
+                {
+                    es = StatAt(d.Fd, entry, follow: false);
+                }
+                catch (NativeIOException)
+                {
+                    continue;
+                }
+                if (es is { } e && e.SameObject(st))
+                {
+                    if (lenient)
+                    {
+                        return entry;
+                    }
+                    byInode ??= entry;
+                }
+            }
+            return byInode;
+        }
+        finally
+        {
+            if (fd >= 0)
+            {
+                Libc.close(fd);
+            }
+        }
+    }
+
+    /// <summary>macOS: the name stored in the directory for a directory, without following a final link.</summary>
+    private static string? AttrName(string path)
     {
         // struct attrlist { u16 bitmapcount; u16 reserved; u32 common, vol, dir, file, fork; }
         var attrList = stackalloc uint[6];
@@ -454,19 +679,35 @@ internal sealed unsafe class PosixBackend : IBackend
         return Encoding.UTF8.GetString(name, n);
     }
 
-    public IDirHandle OpenTrustedDir(string path)
+    public IDirHandle OpenTrustedDir(string path, EntryStat? expected = null)
     {
         var z = Libc.Z(path);
         int fd;
         fixed (byte* p = z)
         {
-            fd = Libc.openat(C.AtFdCwd, p, C.ODirectory | C.OCloexec, 0);
+            fd = Libc.openat(C.AtFdCwd, p, C.ODirectory | C.OCloexec | C.ONonBlock, 0);
         }
         if (fd < 0)
         {
             throw LastError(path);
         }
-        return new Dir(fd, path);
+        var dir = new Dir(fd, path);
+        if (expected is { } want)
+        {
+            try
+            {
+                if (!StatFd(fd).SameObject(want))
+                {
+                    throw new RejectedException(ErrorCode.RaceDetected, $"{path} is no longer the registered directory");
+                }
+            }
+            catch
+            {
+                dir.Dispose();
+                throw;
+            }
+        }
+        return dir;
     }
 
     public SafeFileHandle OpenNullDevice(bool write)
@@ -534,9 +775,10 @@ internal sealed unsafe class PosixBackend : IBackend
             }
         }
 
-        public List<RawEntry> Entries()
+        public EntryStat Self() => StatFd(fd);
+
+        public List<string> Names()
         {
-            var entries = new List<RawEntry>();
             var copy = Libc.dup(fd);
             if (copy < 0)
             {
@@ -565,6 +807,7 @@ internal sealed unsafe class PosixBackend : IBackend
                 var names = new List<string>();
                 while (true)
                 {
+                    Marshal.SetLastPInvokeError(0);
                     var entry = Libc.readdir(dir);
                     if (entry == null)
                     {
@@ -581,18 +824,24 @@ internal sealed unsafe class PosixBackend : IBackend
                         names.Add(name);
                     }
                 }
-                foreach (var name in names)
-                {
-                    var st = StatAt(fd, name, follow: false);
-                    if (st is { } s)
-                    {
-                        entries.Add(new RawEntry(name, s.Kind, s.Kind == EntryKind.File ? s.Size : 0));
-                    }
-                }
+                return names;
             }
             finally
             {
                 Libc.closedir(dir);
+            }
+        }
+
+        public List<RawEntry> Entries()
+        {
+            var entries = new List<RawEntry>();
+            foreach (var name in Names())
+            {
+                var st = StatAt(fd, name, follow: false);
+                if (st is { } s)
+                {
+                    entries.Add(new RawEntry(name, s.Kind, s.Kind == EntryKind.File ? s.Size : 0, s));
+                }
             }
             return entries;
         }
@@ -603,7 +852,7 @@ internal sealed unsafe class PosixBackend : IBackend
             int child;
             fixed (byte* p = z)
             {
-                child = Libc.openat(fd, p, C.ODirectory | C.OCloexec | C.ONoFollow, 0);
+                child = Libc.openat(fd, p, C.ODirectory | C.OCloexec | C.ONoFollow | C.ONonBlock, 0);
             }
             if (child < 0)
             {
@@ -619,13 +868,12 @@ internal sealed unsafe class PosixBackend : IBackend
 
         public EntryStat? Stat(string name) => StatAt(fd, name, follow: false);
 
-        public SafeFileHandle OpenFile(string name, FileFlags flags, uint mode)
+        public SafeFileHandle OpenFile(string name, FileFlags flags, uint mode, out EntryStat st)
         {
             var path = PathRules.Join(Path, name);
             var create = (flags & FileFlags.Create) != 0;
             if (!create)
             {
-                // Refuse FIFOs and devices before opening, so the open cannot block on them.
                 var before = StatAt(fd, name, follow: false);
                 if (before is { Kind: EntryKind.Dir })
                 {
@@ -633,7 +881,7 @@ internal sealed unsafe class PosixBackend : IBackend
                 }
                 if (before is { Kind: EntryKind.Other })
                 {
-                    throw new RejectedException(ErrorCode.IoError, "not a regular file");
+                    throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file", path);
                 }
             }
             var read = (flags & FileFlags.Read) != 0;
@@ -647,12 +895,12 @@ internal sealed unsafe class PosixBackend : IBackend
             {
                 native |= C.OCreat | C.OExcl;
             }
-            // O_TRUNC only on existing files: Landlock checks it as TRUNCATE even on a new file.
-            if ((flags & FileFlags.Truncate) != 0 && !create)
-            {
-                native |= C.OTrunc;
-            }
-            native |= C.ONoFollow | C.OCloexec;
+
+            // O_NONBLOCK: a FIFO swapped in after the check must not block the open. It has no
+            // effect on regular files, which is all the handle can be after the type check below.
+            // Truncation happens after that check (never O_TRUNC), so a special file or a hard link
+            // is never truncated, and Landlock never sees O_TRUNC on a new file.
+            native |= C.ONoFollow | C.OCloexec | C.ONonBlock;
             var z = Libc.Z(name);
             int file;
             fixed (byte* p = z)
@@ -666,19 +914,29 @@ internal sealed unsafe class PosixBackend : IBackend
                 {
                     throw new RejectedException(ErrorCode.RaceDetected, $"{path} became a link");
                 }
+                if ((errno == C.ENxio || errno == C.EOpNotSupp || errno == C.ENotSup) && StatAt(fd, name, follow: false) is { Kind: EntryKind.Other })
+                {
+                    throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file", path);
+                }
                 throw Error(errno, path);
             }
             var handle = new SafeFileHandle(file, ownsHandle: true);
             try
             {
-                var st = StatFd(file);
+                st = StatFd(file);
                 if (st.Kind == EntryKind.Dir)
                 {
                     throw NativeIOException.Of(OsErrorKind.IsDirectory, $"is a directory ({path})");
                 }
                 if (st.Kind != EntryKind.File)
                 {
-                    throw new RejectedException(ErrorCode.IoError, "not a regular file");
+                    throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file", path);
+                }
+                // The handle is a regular file now; later reads and writes must block as usual.
+                var fl = Libc.FcntlInt(file, 3 /* F_GETFL */, 0);
+                if (fl >= 0)
+                {
+                    Libc.FcntlInt(file, 4 /* F_SETFL */, fl & ~C.ONonBlock);
                 }
                 if (create && MacArm)
                 {
@@ -690,17 +948,25 @@ internal sealed unsafe class PosixBackend : IBackend
             catch
             {
                 handle.Dispose();
+                if (create)
+                {
+                    // The open created this entry, so it is ours to remove again.
+                    fixed (byte* p = z)
+                    {
+                        Libc.unlinkat(fd, p, 0);
+                    }
+                }
                 throw;
             }
             return handle;
         }
 
-        public void Mkdir(string name)
+        public void Mkdir(string name, uint mode)
         {
             var z = Libc.Z(name);
             fixed (byte* p = z)
             {
-                if (Libc.mkdirat(fd, p, 0x1FF) != 0)
+                if (Libc.mkdirat(fd, p, mode) != 0)
                 {
                     throw LastError(PathRules.Join(Path, name));
                 }

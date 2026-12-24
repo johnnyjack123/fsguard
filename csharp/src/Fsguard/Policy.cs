@@ -1,5 +1,5 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Text;
 
 namespace Fsguard;
 
@@ -20,6 +20,8 @@ internal sealed class RootSpec
 
     public bool Backup { get; set; }
 
+    public bool AllowFilesystemRoot { get; set; }
+
     public RootOptions ToOptions() => new()
     {
         Name = Name,
@@ -27,6 +29,7 @@ internal sealed class RootSpec
         QuotaBytes = QuotaBytes,
         Create = Create,
         Backup = Backup,
+        AllowFilesystemRoot = AllowFilesystemRoot,
     };
 }
 
@@ -43,6 +46,8 @@ internal sealed class PolicySpec
 
     public bool RequireMarker { get; set; }
 
+    public string? MarkerId { get; set; }
+
     public bool DryRun { get; set; }
 
     public string? TrashDir { get; set; }
@@ -52,149 +57,256 @@ internal sealed class PolicySpec
 
 internal sealed class PolicyInvalidException(string message) : Exception(message);
 
-/// <summary>Validation against <c>spec/policy.schema.json</c> and variable expansion.</summary>
-internal static partial class PolicyParser
+/// <summary>Validation against <c>spec/policy.schema.json</c> and the rules of spec 10.7.</summary>
+internal static class PolicyParser
 {
     private static readonly HashSet<string> TopKeys =
     [
-        "$schema", "version", "roots", "deny", "max_delete_files", "max_delete_bytes", "require_marker", "dry_run", "trash_dir", "temp",
+        "$schema", "version", "roots", "deny", "max_delete_files", "max_delete_bytes", "require_marker", "marker_id",
+        "dry_run", "trash_dir", "temp",
     ];
 
-    private static readonly HashSet<string> RootKeys = ["path", "name", "perms", "deny", "quota_bytes", "create", "backup"];
+    private static readonly HashSet<string> RootKeys = ["path", "name", "perms", "deny", "quota_bytes", "create", "backup", "allow_filesystem_root"];
 
-    [GeneratedRegex(@"\$\{([^}]*)\}", RegexOptions.CultureInvariant)]
-    private static partial Regex VariableRegex();
-
-    private static Dictionary<string, string> BuiltinVariables()
+    /// <summary>Whether a marker id has 1 to 64 characters from <c>A–Z a–z 0–9 . _ -</c> (spec 10.2).</summary>
+    public static bool IsValidMarkerId(string? id)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var temp = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var vars = new Dictionary<string, string>(StringComparer.Ordinal)
+        if (string.IsNullOrEmpty(id) || id.Length > 64)
         {
-            ["HOME"] = home,
-            ["TEMP"] = temp.Length == 0 ? Path.GetTempPath() : temp,
-            ["CWD"] = Environment.CurrentDirectory,
-        };
+            return false;
+        }
+        foreach (var c in id)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static string? Env(string name)
+    {
+        var value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private static string? Home() => Env(OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME");
+
+    private static string? Builtin(string name)
+    {
+        switch (name)
+        {
+            case "HOME":
+                return Home();
+            case "CWD":
+                return Environment.CurrentDirectory;
+            case "TEMP":
+                if (OperatingSystem.IsWindows())
+                {
+                    var t = Path.GetTempPath();
+                    var trimmed = t.TrimEnd('\\', '/');
+                    return trimmed.Length == 0 || trimmed.EndsWith(':') ? t : trimmed;
+                }
+                return Env("TMPDIR") ?? "/tmp";
+        }
         if (OperatingSystem.IsWindows())
         {
-            foreach (var name in new[] { "APPDATA", "LOCALAPPDATA", "PROGRAMDATA" })
-            {
-                var value = Environment.GetEnvironmentVariable(name);
-                if (!string.IsNullOrEmpty(value))
-                {
-                    vars[name] = value;
-                }
-            }
+            return name is "APPDATA" or "LOCALAPPDATA" or "PROGRAMDATA" ? Env(name) : null;
         }
-        else
+        var fallback = name switch
         {
-            var defaults = new Dictionary<string, string>
-            {
-                ["XDG_CONFIG_HOME"] = Path.Join(home, ".config"),
-                ["XDG_DATA_HOME"] = Path.Join(home, ".local", "share"),
-                ["XDG_CACHE_HOME"] = Path.Join(home, ".cache"),
-                ["XDG_STATE_HOME"] = Path.Join(home, ".local", "state"),
-            };
-            foreach (var (name, fallback) in defaults)
-            {
-                var value = Environment.GetEnvironmentVariable(name);
-                vars[name] = string.IsNullOrEmpty(value) ? fallback : value;
-            }
+            "XDG_CONFIG_HOME" => ".config",
+            "XDG_DATA_HOME" => ".local/share",
+            "XDG_CACHE_HOME" => ".cache",
+            "XDG_STATE_HOME" => ".local/state",
+            _ => null,
+        };
+        if (fallback is null)
+        {
+            return null;
         }
-        return vars;
+        var value = Env(name);
+        if (value is not null && value.StartsWith('/'))
+        {
+            return value;
+        }
+        var home = Home();
+        return home is null ? null : home.TrimEnd('/') + "/" + fallback;
     }
 
-    /// <summary>Expands <c>${NAME}</c> and <c>${env:NAME}</c>; unknown or unset variables are errors.</summary>
+    private static bool IsVariableName(string name)
+    {
+        if (name.Length == 0 || !(char.IsAsciiLetter(name[0]) || name[0] == '_'))
+        {
+            return false;
+        }
+        foreach (var c in name)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c == '_'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void CheckValue(string name, string value)
+    {
+        if (value.Length == 0)
+        {
+            throw new PolicyInvalidException($"variable '{name}' is empty");
+        }
+        if (value.Contains('\0', StringComparison.Ordinal))
+        {
+            throw new PolicyInvalidException($"variable '{name}' contains NUL");
+        }
+        foreach (var comp in value.Split('/', '\\'))
+        {
+            if (comp == "..")
+            {
+                throw new PolicyInvalidException($"variable '{name}' contains a '..' component");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Expands <c>${NAME}</c> and <c>${env:NAME}</c> once; unknown, unset and empty variables,
+    /// values with NUL or a <c>..</c> component and malformed references are errors.
+    /// </summary>
     public static string Expand(string value, IReadOnlyDictionary<string, string> variables)
     {
-        Dictionary<string, string>? builtins = null;
-        return VariableRegex().Replace(value, m =>
+        var sb = new StringBuilder();
+        var i = 0;
+        while (i < value.Length)
         {
-            var name = m.Groups[1].Value;
-            if (name.StartsWith("env:", StringComparison.Ordinal))
+            var c = value[i];
+            if (c != '$' || i + 1 >= value.Length || value[i + 1] != '{')
             {
-                var envName = name[4..];
-                return Environment.GetEnvironmentVariable(envName)
-                    ?? throw new PolicyInvalidException($"environment variable '{envName}' is not set");
+                sb.Append(c);
+                i++;
+                continue;
             }
-            if (variables.TryGetValue(name, out var given))
+            var close = value.IndexOf('}', i + 2);
+            if (close < 0)
             {
-                return given;
+                throw new PolicyInvalidException("'${' without a closing '}'");
             }
-            builtins ??= BuiltinVariables();
-            return builtins.TryGetValue(name, out var builtin) ? builtin : throw new PolicyInvalidException($"unknown variable '{name}'");
-        });
+            var reference = value[(i + 2)..close];
+            string name;
+            string? resolved;
+            if (reference.StartsWith("env:", StringComparison.Ordinal))
+            {
+                name = reference[4..];
+                if (!IsVariableName(name))
+                {
+                    throw new PolicyInvalidException($"invalid variable name in '${{{reference}}}'");
+                }
+                resolved = Environment.GetEnvironmentVariable(name)
+                    ?? throw new PolicyInvalidException($"environment variable '{name}' is not set");
+            }
+            else
+            {
+                name = reference;
+                if (!IsVariableName(name))
+                {
+                    throw new PolicyInvalidException($"invalid variable name in '${{{reference}}}'");
+                }
+                resolved = variables.TryGetValue(name, out var given) ? given : Builtin(name);
+                if (resolved is null)
+                {
+                    throw new PolicyInvalidException($"unknown or unset variable '{name}'");
+                }
+            }
+            CheckValue(name, resolved);
+            sb.Append(resolved);
+            i = close + 1;
+        }
+        return sb.ToString();
     }
 
-    private static string ResolveAgainst(string path, string baseDir)
+    private static bool IsRelative(string path)
     {
-        // Rooted and drive-relative forms are left for the guard to reject or accept.
-        if (path.StartsWith('/') || (OperatingSystem.IsWindows() && (path.StartsWith('\\') || (path.Length >= 2 && path[1] == ':' && char.IsAsciiLetter(path[0])))))
+        if (OperatingSystem.IsWindows())
+        {
+            // Drive-relative (C:x) and rooted (\x) forms are not relative to the policy file; the
+            // guard rejects them as ambiguous.
+            if (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':')
+            {
+                return false;
+            }
+            return !(path.StartsWith('\\') || path.StartsWith('/'));
+        }
+        return !path.StartsWith('/');
+    }
+
+    private static string ResolvePath(string raw, IReadOnlyDictionary<string, string> variables, string? baseDir, string what)
+    {
+        var path = Expand(raw, variables);
+        if (path.Length == 0)
+        {
+            throw new PolicyInvalidException($"{what} is empty after expansion");
+        }
+        if (!IsRelative(path))
         {
             return path;
+        }
+        if (baseDir is null)
+        {
+            throw new PolicyInvalidException($"{what} '{path}' is relative; only a policy file may use relative paths");
         }
         return Path.Join(baseDir, path);
     }
 
-    private static List<string> StringList(JsonElement v, string what)
+    private static List<string> StringList(JNode v, string what)
     {
-        if (v.ValueKind != JsonValueKind.Array)
+        if (v is not JArray arr)
         {
             throw new PolicyInvalidException($"{what} must be a list of non-empty strings");
         }
         var list = new List<string>();
-        foreach (var item in v.EnumerateArray())
+        foreach (var item in arr.Items)
         {
-            if (item.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(item.GetString()))
+            if (item is not JString { Value.Length: > 0 } s)
             {
                 throw new PolicyInvalidException($"{what} must be a list of non-empty strings");
             }
-            list.Add(item.GetString()!);
+            list.Add(s.Value);
         }
         return list;
     }
 
-    private static long NonNegative(JsonElement v, string what)
-    {
-        if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt64(out var n) || n < 0)
-        {
-            throw new PolicyInvalidException($"{what} must be a non-negative integer");
-        }
-        return n;
-    }
+    private static long NonNegative(JNode v, string what) =>
+        StrictJson.TryInteger(v, out var n) ? n : throw new PolicyInvalidException($"{what} must be an integer from 0 to 2^53-1 written without sign, fraction or exponent");
 
-    private static bool Bool(JsonElement v, string what) => v.ValueKind switch
-    {
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => throw new PolicyInvalidException($"{what} must be true or false"),
-    };
+    private static bool Bool(JNode v, string what) =>
+        v is JBool b ? b.Value : throw new PolicyInvalidException($"{what} must be true or false");
 
-    internal static Perms ParsePerms(JsonElement v)
+    private static Perms ParsePerms(JNode v, string what)
     {
-        if (v.ValueKind == JsonValueKind.String)
+        if (v is JString s)
         {
-            return v.GetString() switch
+            return s.Value switch
             {
                 "read-only" => Perms.ReadOnly,
                 "read-write" => Perms.ReadWrite,
-                var other => throw new PolicyInvalidException($"perms '{other}' is neither 'read-only', 'read-write' nor a list"),
+                var other => throw new PolicyInvalidException($"{what}: perms '{other}' is neither 'read-only', 'read-write' nor a list"),
             };
         }
-        if (v.ValueKind == JsonValueKind.Array)
+        if (v is JArray arr)
         {
             var names = new List<string>();
-            foreach (var item in v.EnumerateArray())
+            foreach (var item in arr.Items)
             {
-                if (item.ValueKind != JsonValueKind.String)
+                if (item is not JString name)
                 {
-                    throw new PolicyInvalidException("perms must be a list of unique permission names");
+                    throw new PolicyInvalidException($"{what}: perms must be a list of unique permission names");
                 }
-                names.Add(item.GetString()!);
+                names.Add(name.Value);
             }
             if (names.Distinct(StringComparer.Ordinal).Count() != names.Count)
             {
-                throw new PolicyInvalidException("perms must be a list of unique permission names");
+                throw new PolicyInvalidException($"{what}: perms must be a list of unique permission names");
             }
             try
             {
@@ -202,121 +314,126 @@ internal static partial class PolicyParser
             }
             catch (ArgumentException e)
             {
-                throw new PolicyInvalidException(e.Message);
+                throw new PolicyInvalidException($"{what}: {e.Message}");
             }
         }
-        throw new PolicyInvalidException("perms must be 'read-only', 'read-write' or a list of names");
+        throw new PolicyInvalidException($"{what}: perms must be 'read-only', 'read-write' or a list of names");
     }
 
-    public static RootSpec ParseRoot(JsonElement raw, IReadOnlyDictionary<string, string> variables, string baseDir, string index = "")
+    private static void CheckKeys(JObject obj, HashSet<string> allowed, string what)
     {
-        if (raw.ValueKind != JsonValueKind.Object)
-        {
-            throw new PolicyInvalidException($"root {index} must be an object");
-        }
-        var unknown = raw.EnumerateObject().Select(p => p.Name).Where(n => !RootKeys.Contains(n)).Order(StringComparer.Ordinal).ToList();
+        var unknown = obj.Members.Select(m => m.Key).Where(k => !allowed.Contains(k)).Order(StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
         {
-            throw new PolicyInvalidException($"root {index}: unknown keys {string.Join(", ", unknown)}");
+            throw new PolicyInvalidException($"{what}unknown keys {string.Join(", ", unknown)}");
         }
-        if (!raw.TryGetProperty("path", out var pathElement) || pathElement.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(pathElement.GetString()))
+    }
+
+    public static RootSpec ParseRoot(JNode raw, IReadOnlyDictionary<string, string> variables, string? baseDir, string index = "")
+    {
+        var what = $"root {index}".TrimEnd();
+        if (raw is not JObject obj)
         {
-            throw new PolicyInvalidException($"root {index}: path must be a non-empty string");
+            throw new PolicyInvalidException($"{what} must be an object");
         }
-        var spec = new RootSpec { Path = ResolveAgainst(Expand(pathElement.GetString()!, variables), baseDir) };
-        if (raw.TryGetProperty("perms", out var perms))
+        CheckKeys(obj, RootKeys, what + ": ");
+        if (obj.Get("path") is not JString { Value.Length: > 0 } pathNode)
         {
-            spec.Perms = ParsePerms(perms);
+            throw new PolicyInvalidException($"{what}: path must be a non-empty string");
         }
-        if (raw.TryGetProperty("name", out var name))
+        var spec = new RootSpec { Path = ResolvePath(pathNode.Value, variables, baseDir, what + ": path") };
+        foreach (var (key, value) in obj.Members)
         {
-            if (name.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(name.GetString()))
+            switch (key)
             {
-                throw new PolicyInvalidException($"root {index}: name must be a non-empty string");
+                case "perms":
+                    spec.Perms = ParsePerms(value, what);
+                    break;
+                case "name":
+                    spec.Name = value is JString { Value.Length: > 0 } n ? n.Value : throw new PolicyInvalidException($"{what}: name must be a non-empty string");
+                    break;
+                case "deny":
+                    spec.Deny = StringList(value, $"{what}: deny");
+                    break;
+                case "quota_bytes":
+                    spec.QuotaBytes = NonNegative(value, $"{what}: quota_bytes");
+                    break;
+                case "create":
+                    spec.Create = Bool(value, $"{what}: create");
+                    break;
+                case "backup":
+                    spec.Backup = Bool(value, $"{what}: backup");
+                    break;
+                case "allow_filesystem_root":
+                    spec.AllowFilesystemRoot = Bool(value, $"{what}: allow_filesystem_root");
+                    break;
             }
-            spec.Name = name.GetString();
-        }
-        if (raw.TryGetProperty("deny", out var deny))
-        {
-            spec.Deny = StringList(deny, $"root {index}: deny");
-        }
-        if (raw.TryGetProperty("quota_bytes", out var quota))
-        {
-            spec.QuotaBytes = NonNegative(quota, $"root {index}: quota_bytes");
-        }
-        if (raw.TryGetProperty("create", out var create))
-        {
-            spec.Create = Bool(create, $"root {index}: create");
-        }
-        if (raw.TryGetProperty("backup", out var backup))
-        {
-            spec.Backup = Bool(backup, $"root {index}: backup");
         }
         return spec;
     }
 
-    public static PolicySpec Parse(JsonElement doc, IReadOnlyDictionary<string, string> variables, string baseDir)
+    public static PolicySpec Parse(JNode doc, IReadOnlyDictionary<string, string> variables, string? baseDir)
     {
-        if (doc.ValueKind != JsonValueKind.Object)
+        if (doc is not JObject obj)
         {
             throw new PolicyInvalidException("the policy must be a JSON object");
         }
-        var unknown = doc.EnumerateObject().Select(p => p.Name).Where(n => !TopKeys.Contains(n)).Order(StringComparer.Ordinal).ToList();
-        if (unknown.Count > 0)
-        {
-            throw new PolicyInvalidException($"unknown keys {string.Join(", ", unknown)}");
-        }
-        if (doc.TryGetProperty("$schema", out var schema) && schema.ValueKind != JsonValueKind.String)
+        CheckKeys(obj, TopKeys, "");
+        if (obj.Get("$schema") is { } and not JString)
         {
             throw new PolicyInvalidException("$schema must be a string");
         }
-        if (!doc.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number
-            || !version.TryGetInt64(out var v) || v != 1 || version.GetRawText().Contains('.', StringComparison.Ordinal))
+        if (obj.Get("version") is not { } version || !StrictJson.TryInteger(version, out var v) || v != 1)
         {
-            throw new PolicyInvalidException("version must be 1");
+            throw new PolicyInvalidException("version must be the integer 1");
         }
-        if (!doc.TryGetProperty("roots", out var roots) || roots.ValueKind != JsonValueKind.Array)
+        if (obj.Get("roots") is not JArray roots)
         {
             throw new PolicyInvalidException("roots must be a list");
         }
         var spec = new PolicySpec();
-        var i = 0;
-        foreach (var root in roots.EnumerateArray())
+        for (var i = 0; i < roots.Items.Count; i++)
         {
-            spec.Roots.Add(ParseRoot(root, variables, baseDir, i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            i++;
+            spec.Roots.Add(ParseRoot(roots.Items[i], variables, baseDir, i.ToString(CultureInfo.InvariantCulture)));
         }
-        if (doc.TryGetProperty("deny", out var deny))
+        var names = spec.Roots.Where(r => r.Name is not null).Select(r => r.Name!).ToList();
+        if (names.Distinct(StringComparer.Ordinal).Count() != names.Count)
         {
-            spec.Deny = StringList(deny, "deny");
+            throw new PolicyInvalidException("root names must be unique");
         }
-        if (doc.TryGetProperty("max_delete_files", out var maxFiles))
+        foreach (var (key, value) in obj.Members)
         {
-            spec.MaxDeleteFiles = NonNegative(maxFiles, "max_delete_files");
-        }
-        if (doc.TryGetProperty("max_delete_bytes", out var maxBytes))
-        {
-            spec.MaxDeleteBytes = NonNegative(maxBytes, "max_delete_bytes");
-        }
-        if (doc.TryGetProperty("require_marker", out var marker))
-        {
-            spec.RequireMarker = Bool(marker, "require_marker");
-        }
-        if (doc.TryGetProperty("dry_run", out var dryRun))
-        {
-            spec.DryRun = Bool(dryRun, "dry_run");
-        }
-        if (doc.TryGetProperty("trash_dir", out var trash))
-        {
-            if (trash.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(trash.GetString()))
+            switch (key)
             {
-                throw new PolicyInvalidException("trash_dir must be a non-empty string");
+                case "deny":
+                    spec.Deny = StringList(value, "deny");
+                    break;
+                case "max_delete_files":
+                    spec.MaxDeleteFiles = NonNegative(value, "max_delete_files");
+                    break;
+                case "max_delete_bytes":
+                    spec.MaxDeleteBytes = NonNegative(value, "max_delete_bytes");
+                    break;
+                case "require_marker":
+                    spec.RequireMarker = Bool(value, "require_marker");
+                    break;
+                case "marker_id":
+                    spec.MarkerId = value is JString id && IsValidMarkerId(id.Value)
+                        ? id.Value
+                        : throw new PolicyInvalidException("marker_id must be 1 to 64 characters from A-Z a-z 0-9 . _ -");
+                    break;
+                case "dry_run":
+                    spec.DryRun = Bool(value, "dry_run");
+                    break;
+                case "trash_dir":
+                    spec.TrashDir = value is JString { Value.Length: > 0 } t
+                        ? ResolvePath(t.Value, variables, baseDir, "trash_dir")
+                        : throw new PolicyInvalidException("trash_dir must be a non-empty string");
+                    break;
+                case "temp":
+                    spec.Temp = Bool(value, "temp");
+                    break;
             }
-            spec.TrashDir = ResolveAgainst(Expand(trash.GetString()!, variables), baseDir);
-        }
-        if (doc.TryGetProperty("temp", out var temp))
-        {
-            spec.Temp = Bool(temp, "temp");
         }
         return spec;
     }
