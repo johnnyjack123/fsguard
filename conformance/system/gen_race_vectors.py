@@ -158,6 +158,8 @@ def hardlink_unlink_vectors(n: int = N) -> list:
     refill = [{"file": SUB + "/f.txt", "content": "INSIDE"}]
     file_root_policy = {"version": 1, "roots": [{"path": "${S}/root", "perms": "read-write"},
                                                 {"path": SUB + "/f.txt.bak", "perms": "read-write"}]}
+    copy_root_policy = {"version": 1, "roots": [{"path": "${S}/root", "perms": "read-write"},
+                                                {"path": SUB + "/f.txt", "perms": "read-write"}]}
     cases = [
         ("append", {"op": "append", "path": SUB + "/f.txt", "content": "PWNED"}, "f.txt", BASE_POLICY),
         ("write-nonatomic", {"op": "write", "path": SUB + "/f.txt", "content": "PWNED", "options": {"atomic": False}},
@@ -168,6 +170,9 @@ def hardlink_unlink_vectors(n: int = N) -> list:
         # A backup that is itself a file root is written in place (spec 10.3).
         ("write-backup-file-root", {"op": "write", "path": SUB + "/f.txt", "content": "PWNED", "options": {"backup": True}},
          "f.txt.bak", file_root_policy),
+        # So is a copy onto a file root (spec 6.3).
+        ("copy-file-root", {"op": "copy", "path": "${S}/root/t/src.txt", "target": SUB + "/f.txt",
+                            "options": {"overwrite": True}}, "f.txt", copy_root_policy),
     ]
     vectors = []
     for sid, step, attacked, policy in cases:

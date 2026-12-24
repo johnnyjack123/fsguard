@@ -7,11 +7,12 @@
     "shortnames": "8.3 short names exist in the sandbox",
     "case-insensitive-fs": "the sandbox's file system ignores letter case",
     "case-sensitive-fs": "the sandbox's file system distinguishes letter case",
-    "posix-modes": "POSIX permission bits can be set and read"
+    "posix-modes": "POSIX permission bits can be set and read",
+    "env-empty": "the environment variable FSGUARD_CONFORMANCE_EMPTY is set to the empty string (the CI workflows set it; Windows may drop empty variables)"
   },
   "expected": {
     "windows": ["symlink", "junction", "hardlink", "shortnames", "case-insensitive-fs"],
-    "linux": ["symlink", "hardlink", "case-sensitive-fs", "posix-modes"],
-    "macos": ["symlink", "hardlink", "case-insensitive-fs", "posix-modes"]
+    "linux": ["symlink", "hardlink", "case-sensitive-fs", "posix-modes", "env-empty"],
+    "macos": ["symlink", "hardlink", "case-insensitive-fs", "posix-modes", "env-empty"]
   }
 }

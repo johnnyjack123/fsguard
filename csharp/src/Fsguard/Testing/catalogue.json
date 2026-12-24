@@ -2970,6 +2970,49 @@
       ]
     },
     {
+      "id": "backup/needs-read",
+      "class": "backup",
+      "description": "A backup copies the old content into a new file, so it needs read on the original.",
+      "each": "dir-root",
+      "when": {
+        "perms_has": [
+          "create",
+          "modify"
+        ],
+        "perms_lacks": [
+          "read"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/bn.txt",
+          "content": "N"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/bn.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${R}/bn.txt",
+          "equals": "N"
+        },
+        {
+          "missing": "${R}/bn.txt.bak"
+        }
+      ]
+    },
+    {
       "id": "trash/needs-read",
       "class": "trash",
       "description": "A move into the trash needs read on the source.",

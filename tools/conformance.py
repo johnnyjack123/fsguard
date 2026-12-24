@@ -112,6 +112,7 @@ AFTER_KINDS = {
     "content": {"content", "equals"},
     "count": {"count", "equals"},
     "mode": {"mode", "equals"},
+    "names": {"names", "like"},
 }
 COMMON_STEP = {"op", "path", "expect"}
 OPS = {
@@ -316,6 +317,13 @@ def single_root_cases() -> List[Case]:
          {"create"}, None, u, "already-exists"),
         ("write-existing-in-place", _step("write", "root/ex.txt", content="W", options={"atomic": False}),
          {"modify"}, {"ok": True}, [{"content": "root/ex.txt", "equals": "W"}, {"count": "root", "equals": 4}], None),
+        # A backup copies the old content into a new file, so it also needs read (spec 10.3).
+        ("write-existing-backup", _step("write", "root/ex.txt", content="W", options={"backup": True}),
+         {"read", "modify", "create"}, {"ok": True},
+         [{"content": "root/ex.txt", "equals": "W"}, {"content": "root/ex.txt.bak", "equals": "abc"},
+          {"count": "root", "equals": 5}], None),
+        ("write-new-backup", _step("write", "root/new.txt", content="N", options={"backup": True}), {"create"},
+         {"ok": True}, [{"content": "root/new.txt", "equals": "N"}, {"missing": "root/new.txt.bak"}], None),
         ("write-new-parents", _step("write", "root/a/b/new.txt", content="N", options={"create_parents": True}),
          {"create"}, {"ok": True}, [{"content": "root/a/b/new.txt", "equals": "N"}], None),
         ("append-existing", _step("append", "root/ex.txt", content="+"), {"modify"}, {"ok": True},

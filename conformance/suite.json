@@ -3,6 +3,7 @@
   "files": {
     "audit-findings.json": 18,
     "audit-fs.json": 32,
+    "audit-v1.json": 19,
     "audit-verify.json": 11,
     "basics.json": 19,
     "confinement.json": 3,
@@ -10,7 +11,7 @@
     "deny.json": 11,
     "extras.json": 10,
     "links.json": 14,
-    "matrix.json": 1440,
+    "matrix.json": 1504,
     "paths-posix.json": 5,
     "paths-windows.json": 10,
     "policy-strict.json": 67,
@@ -18,5 +19,5 @@
     "safe-join.json": 2,
     "v1.json": 35
   },
-  "total": 1693
+  "total": 1776
 }

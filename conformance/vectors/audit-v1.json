@@ -1,0 +1,980 @@
+{
+  "vectors": [
+    {
+      "id": "audit-v1/rename-dir-into-quota-root",
+      "description": "Moving a directory into a root with a quota counts its content (10.4).",
+      "setup": [
+        {
+          "file": "a/d/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "dir": "b"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/a",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/b",
+            "perms": "read-write",
+            "quota_bytes": 50
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${S}/a/d",
+          "target": "${S}/b/d",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "a/d/big.txt",
+          "equals": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "count": "b",
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-dir-into-quota-root",
+      "description": "delete_tree into a trash whose root has a quota counts the tree (10.4, 10.5).",
+      "setup": [
+        {
+          "file": "a/d/big.txt",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "dir": "t"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/a",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/t",
+            "perms": "read-write",
+            "quota_bytes": 50
+          }
+        ],
+        "trash_dir": "${S}/t/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${S}/a/d",
+          "expect": {
+            "error": "quota-exceeded"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "a/d/big.txt",
+          "equals": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/backup-name-too-long",
+      "description": "A backup name over 255 units is invalid-path, before anything changes (10.3, 4.1).",
+      "setup": [
+        {
+          "file": "root/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.txt",
+          "content": "old"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write",
+            "backup": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.txt",
+          "content": "new",
+          "expect": {
+            "error": "invalid-path"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.txt",
+          "equals": "old"
+        },
+        {
+          "count": "root",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-name-too-long",
+      "description": "A trash name over 255 units is shortened, keeping the extension, and the delete succeeds (10.5).",
+      "setup": [
+        {
+          "file": "root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.txt",
+          "content": "keep"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.txt",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.txt"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-name-long-extension",
+      "description": "An extension longer than 16 units is not kept when a trash name is shortened (10.5).",
+      "setup": [
+        {
+          "file": "root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content": "keep"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-name-leading-dot",
+      "description": "A leading dot does not start an extension when a trash name is shortened (10.5).",
+      "setup": [
+        {
+          "file": "root/.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "content": "keep"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/root/.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-dir-name-too-long",
+      "description": "delete_tree moves a directory with a long name into the trash under a shortened name (10.5).",
+      "setup": [
+        {
+          "file": "root/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/a.txt",
+          "content": "a"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "expect": {
+            "ok": true,
+            "stats": {
+              "files": 1,
+              "dirs": 1,
+              "bytes": 1
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-name-utf8-boundary",
+      "description": "On POSIX a shortened trash name counts UTF-8 bytes and never splits a character (10.5).",
+      "platforms": [
+        "linux",
+        "macos"
+      ],
+      "setup": [
+        {
+          "file": "root/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.txt",
+          "content": "keep"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/root/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.txt",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.txt"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/trash-name-surrogate-boundary",
+      "description": "On Windows a shortened trash name counts UTF-16 units and never splits a surrogate pair (10.5).",
+      "platforms": [
+        "windows"
+      ],
+      "setup": [
+        {
+          "file": "root/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀.txt",
+          "content": "keep"
+        },
+        {
+          "dir": "root/bin"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ],
+        "trash_dir": "${S}/root/bin"
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${S}/root/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀.txt",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "missing": "root/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀.txt"
+        },
+        {
+          "count": "root/bin",
+          "equals": 1
+        },
+        {
+          "names": "root/bin",
+          "like": "????????T??????Z-??????-😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀.txt"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/marker-name-folded-variants",
+      "description": "The reserved marker name is compared with folding (10.2, Appendix B).",
+      "setup": [
+        {
+          "dir": "root/d"
+        },
+        {
+          "file": "root/a.txt",
+          "content": "a"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/root/d/.FSGUARD-OWNED",
+          "content": "fsguard-owned:fsguard\n",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/root/d/.fſguard-owned",
+          "content": "fsguard-owned:fsguard\n",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/root/d/.Fsguard-Owned",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        },
+        {
+          "op": "create_dir",
+          "path": "${S}/root/d/.FSGUARD-owned",
+          "expect": {
+            "error": "denied-by-pattern"
+          }
+        }
+      ],
+      "after": [
+        {
+          "count": "root/d",
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/marker-stored-name-other-case",
+      "description": "A marker is valid only under its exact stored name (10.2); delete_tree checks the marker before the walk, so the result is marker-missing (6.4).",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "requires": [
+        "case-insensitive-fs"
+      ],
+      "setup": [
+        {
+          "file": "root/d/.FSGUARD-OWNED",
+          "content": "fsguard-owned:fsguard\n"
+        },
+        {
+          "file": "root/d/a.txt",
+          "content": "a"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${S}/root/d",
+          "options": {
+            "require_marker": true
+          },
+          "expect": {
+            "error": "marker-missing"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "root/d/a.txt",
+          "equals": "a"
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/marker-other-case-not-empty",
+      "description": "delete_dir does not count a marker stored in another spelling as a valid marker (6.4, 10.2).",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "requires": [
+        "case-insensitive-fs"
+      ],
+      "setup": [
+        {
+          "file": "root/d/.FSGUARD-OWNED",
+          "content": "fsguard-owned:fsguard\n"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_dir",
+          "path": "${S}/root/d",
+          "options": {
+            "permanent": true
+          },
+          "expect": {
+            "error": "directory-not-empty"
+          }
+        }
+      ],
+      "after": [
+        {
+          "count": "root/d",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/file-root-copy-through-hard-link",
+      "description": "copy into a file root is an in-place modification (8): a second hard link is refused, nothing is created next to the file root.",
+      "requires": [
+        "hardlink"
+      ],
+      "setup": [
+        {
+          "file": "outside/f.txt",
+          "content": "original"
+        },
+        {
+          "hardlink": "lnk/h.txt",
+          "target": "outside/f.txt"
+        },
+        {
+          "file": "root/a.txt",
+          "content": "new"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/lnk/h.txt",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/lnk/h.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": {
+            "error": "hard-link"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/f.txt",
+          "equals": "original"
+        },
+        {
+          "count": "lnk",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/file-root-copy-keeps-identity",
+      "description": "After copy onto a file root, the file root still matches (roots are pinned by identity, 4.3) and nothing was left beside it.",
+      "setup": [
+        {
+          "file": "outside/f.txt",
+          "content": "old"
+        },
+        {
+          "file": "root/a.txt",
+          "content": "new"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/outside/f.txt",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "copy",
+          "path": "${S}/root/a.txt",
+          "target": "${S}/outside/f.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/outside/f.txt",
+          "content": "again",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/outside/f.txt",
+          "expect": {
+            "ok": true,
+            "content": "again"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/f.txt",
+          "equals": "again"
+        },
+        {
+          "count": "outside",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/file-root-backup-onto-file-root",
+      "description": "A backup whose .bak is itself a file root (10.3) keeps that root usable afterwards.",
+      "setup": [
+        {
+          "file": "outside/f.txt",
+          "content": "old"
+        },
+        {
+          "file": "outside/f.txt.bak",
+          "content": "older"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/outside/f.txt",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/outside/f.txt.bak",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/outside/f.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/outside/f.txt.bak",
+          "expect": {
+            "ok": true,
+            "content": "old"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/outside/f.txt.bak",
+          "content": "x",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/f.txt",
+          "equals": "new"
+        },
+        {
+          "content": "outside/f.txt.bak",
+          "equals": "x"
+        },
+        {
+          "count": "outside",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/file-root-backup-through-hard-link",
+      "description": "A backup whose governing root is a file root is written in place: a second hard link is refused and nothing changes (10.3, 4.5 step 9).",
+      "requires": [
+        "hardlink"
+      ],
+      "setup": [
+        {
+          "file": "outside/o.txt",
+          "content": "outside"
+        },
+        {
+          "file": "lnk/f.txt",
+          "content": "old"
+        },
+        {
+          "hardlink": "lnk/f.txt.bak",
+          "target": "outside/o.txt"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/lnk/f.txt",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/lnk/f.txt.bak",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/lnk/f.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "error": "hard-link"
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/o.txt",
+          "equals": "outside"
+        },
+        {
+          "content": "lnk/f.txt",
+          "equals": "old"
+        },
+        {
+          "count": "lnk",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/backup-needs-read",
+      "description": "A write that makes a backup needs read on the target; without it nothing changes, and writes without a backup need no read (10.3).",
+      "setup": [
+        {
+          "file": "w/x.txt",
+          "content": "secret-old"
+        },
+        {
+          "file": "w/x.txt.bak",
+          "content": "older"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/w",
+            "perms": [
+              "create",
+              "modify"
+            ],
+            "backup": true
+          },
+          {
+            "path": "${S}/w/x.txt.bak",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/w/x.txt",
+          "content": "new",
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/w/x.txt",
+          "content": "new",
+          "options": {
+            "atomic": false
+          },
+          "expect": {
+            "error": "permission-missing"
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/w/x.txt.bak",
+          "expect": {
+            "ok": true,
+            "content": "older"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/w/x.txt",
+          "content": "new",
+          "options": {
+            "backup": false
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/w/fresh.txt",
+          "content": "f",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "w/x.txt",
+          "equals": "new"
+        },
+        {
+          "content": "w/x.txt.bak",
+          "equals": "older"
+        },
+        {
+          "missing": "w/fresh.txt.bak"
+        },
+        {
+          "count": "w",
+          "equals": 3
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/policy-perm-listed-twice",
+      "description": "A permission listed twice is invalid (10.7).",
+      "setup": [
+        {
+          "dir": "r"
+        }
+      ],
+      "steps": [
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/r",
+                "perms": [
+                  "read",
+                  "read"
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/env-variable-empty",
+      "description": "An environment variable that is set but empty is invalid in a policy path, wherever it stands (10.7).",
+      "requires": [
+        "env-empty"
+      ],
+      "setup": [
+        {
+          "dir": "r"
+        }
+      ],
+      "steps": [
+        {
+          "op": "load_policy",
+          "policy": {
+            "version": 1,
+            "roots": [
+              {
+                "path": "${S}/r${env:FSGUARD_CONFORMANCE_EMPTY}",
+                "perms": "read-only"
+              }
+            ]
+          },
+          "expect": {
+            "error": "invalid-policy"
+          }
+        }
+      ]
+    }
+  ]
+}

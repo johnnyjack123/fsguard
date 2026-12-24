@@ -15,13 +15,17 @@ protects against **bugs in the program's own code**: a wrong path, an empty vari
 `base + "/" + name` into `/`, an unchecked file name from a ZIP archive or a network message, a
 recursive delete that walks into a link, a race between checking a path and using it.
 
-It also holds against **other processes that change the file system concurrently** (a user, a
-sync client, an attacker with write access inside a root): links, junctions, renames and swapped
-directories never lead an operation outside the registered roots. Section 8 defines how far each
-implementation closes the window between check and use; Node.js has documented limits there, and
-on Linux and macOS an in-place modification of a file that another process hard-links into a root
-and unlinks again right after the open can reach the linked file (section 8 lists the conditions;
-atomic writes are not affected).
+It also narrows what **other processes that change the file system concurrently** can do (a user,
+a sync client, an attacker with write access inside a root): the guard decides on the place a
+path actually leads to, so a link, junction or rename that exists when the operation starts never
+leads it outside the registered roots. How far an implementation also closes the window between
+check and use, while another process changes things during the operation, is defined per
+implementation and platform in section 8, together with its documented limits: Node.js namespace
+operations outside Linux, Windows directory handles that allow delete sharing (Python, Dart, C#),
+and on Linux and macOS an in-place modification of a file that another process hard-links into a
+root and unlinks again right after the open. An atomic `write` into a directory root replaces the
+file instead of writing through it and is not affected by the last limit; writes, copies and
+backups onto a file root are in place (6.2).
 
 It is **not** a security boundary against malicious code in the same process. Code that wants to
 bypass the guard can call the operating system directly. The optional kernel sandbox (section 11)
@@ -116,7 +120,7 @@ the path it applies to.
 | operation | requires |
 |---|---|
 | `read`, `read_text` | `read` on T |
-| `write` | `modify` on T if it replaces T, otherwise `create`; with backup also the backup target (10.3) |
+| `write` | `modify` on T if it replaces T, otherwise `create`; when it makes a backup also `read` on T and the backup target's rights (10.3) |
 | `append` | `modify` on T if T exists, otherwise `create` |
 | `create_dir` | `create` on every directory it creates (with `exist_ok` on an existing directory: `create` on T) |
 | `list_dir` | `read` on T |
@@ -261,7 +265,8 @@ mount of the same file system) are `outside-roots`, which fails closed.
 Implementations SHOULD hold an open handle to each root (race-free implementations need one
 anyway) and compare identities through it. On volumes without stable file ids (FAT, exFAT on
 Windows) an implementation MAY compare the canonical path with stored names exactly instead of
-identities, and MUST document it.
+identities, and MUST document it. None of the six implementations uses that fallback; the README
+("File systems") describes what identities mean on FAT, exFAT and network file systems.
 
 The part of `C` below a containing root, split into components, is the **relative path** used for
 that root's deny patterns.
@@ -293,15 +298,16 @@ For one path the checks run in this order; the first failing check produces the 
    would replace it;
 8. `permission-missing` (section 3.1);
 9. `hard-link`: an in-place modification (`append`, `write` with `atomic: false`, any `write` to a
-   file root, `open` in mode `w`, `a` or `r+`) of an existing regular file whose link count is
-   greater than 1;
+   file root, a `copy` or backup whose destination's governing root is a file root, `open` in mode
+   `w`, `a` or `r+`) of an existing regular file whose link count is greater than 1;
 10. `quota-exceeded` (section 10.4);
 11. operation-specific errors: `not-found`, `already-exists`, `is-a-directory`, `not-a-directory`,
     `directory-not-empty`, `cross-device`, `io-error`, `delete-limit-exceeded`, `marker-missing`.
 
 For two-path operations (`copy`, `rename`) the source is checked completely before the destination.
-A `write` with backup checks the target, then the backup target (10.3); a delete into the trash
-checks the source, then the trash target (10.5); all before anything changes.
+A `write` that makes a backup checks the target (its step 8 includes `read`), then the backup
+target (10.3); a delete into the trash checks the source, then the trash target (10.5); all before
+anything changes.
 
 A link that is the last component is never followed, so `delete_file(link)` deletes the link and
 leaves its target alone, `rename(link, …)` moves the link, and `metadata(link)` reports kind
@@ -386,11 +392,14 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
     set-group-id and sticky bits) with `fchmod` before the rename, so a private file never becomes
     readable by others, not even for a moment. A new file is created with mode `0666`, which the
     process's umask reduces as usual. Ownership is not changed.
-  - If the target is covered only by a **file root** (a grant for a single file), the guard may not
-    create a sibling, so the write happens in place even when `atomic` is true.
+  - If the target's governing root is a **file root** (a grant for a single file), the guard may
+    not create a sibling, so the write happens in place even when `atomic` is true. The same holds
+    for the destination of `copy` (6.3) and for a backup (10.3) whose governing root is a file
+    root: nothing is created next to a file root, not even for a moment.
   - **In place** (`atomic: false`, file roots): the existing file is opened for writing without
-    truncation, its link count is checked on the opened handle (`hard-link` if greater than 1) and
-    its type is checked (`special-file`), and only then is it truncated and written.
+    truncation (on Windows without delete sharing, section 8), its link count is checked on the
+    opened handle (`hard-link` if greater than 1) and its type is checked (`special-file`), and only
+    then is it truncated and written. The file keeps its identity, so a file root stays valid.
   - A target that is a FIFO, socket or device file is refused with `special-file`, atomic or not;
     it is never replaced by a regular file.
 - `append(path, data, options)`. Option `create` (default true): create a missing file; false
@@ -404,8 +413,9 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
 ### 6.3 Copy and rename
 
 - `copy(src, dst, options)`: copies a regular file. Option `overwrite` (default false). The
-  destination is written atomically like `write` and gets the source's permission bits
-  (`mode & 0o777`) on POSIX. A directory as source: `is-a-directory`; a link as source:
+  destination is written atomically like `write`, or in place when its governing root is a file
+  root (6.2). On POSIX the file written gets the source's permission bits (`mode & 0o777`); a file
+  root written in place keeps its own. A directory as source: `is-a-directory`; a link as source:
   `link-in-path`; a FIFO, socket or device as source, or as an existing destination:
   `special-file`.
 - `rename(src, dst, options)`: moves a file, link or directory. Option `overwrite` (default false;
@@ -451,9 +461,14 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
     `delete-limit-exceeded`. Guard defaults: 10 000 files and 1 GiB. Raise them per call or per
     guard when a program legitimately deletes more.
   - **Ownership marker:** with `require_marker`, the top directory must contain a valid marker of
-    this guard (10.2), otherwise `marker-missing`. This check comes before the walk: a directory
-    without a valid marker gives `marker-missing` even if its tree also holds denied entries. The
-    marker counts in the statistics like any file (one file, 22 bytes with the default id).
+    this guard (10.2), otherwise `marker-missing`. This check comes after the checks of the path
+    itself (4.5, so a denied or protected path keeps its code) and before the walk: a directory
+    without a valid marker gives `marker-missing` even if its tree also holds denied entries, and
+    so does a directory whose entry with the reserved name is not a valid marker (another marker
+    id, a link, a directory, a second hard link, or a name stored in another spelling such as
+    `.FSGUARD-OWNED`). Checking the marker first keeps a call pointed at the wrong, large tree from
+    walking it. The marker counts in the statistics like any file (one file, 22 bytes with the
+    default id).
 - Deleting does not depend on file attributes or modes: the guard's `delete` permission decides.
   On Windows a file with the read-only attribute is deleted like any other
   (`FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE`), just as `unlink` on POSIX ignores the file's
@@ -506,6 +521,12 @@ path is examined. Quotas are checked as if the operation added no bytes, so `exp
 be handed to code outside the guard (a third-party library that opens files itself); the gap
 between check and use is then the caller's responsibility.
 
+`explain`, `check` and `canonical` need no permission and read no content, but they do reveal
+whether an entry exists and how a path resolves (stored spellings, where links lead, the kind of
+the last component as far as the decision depends on it), also where the governing root lacks
+`read`. They never reveal the stored spelling of a denied entry. A program that must hide even the
+existence of files from some of its code does not hand that code the guard.
+
 `canonical(path) -> path` returns the resolved path `C` of 4.3 in the DOS form on Windows: every
 link in an intermediate component followed, 8.3 names expanded, every existing component in its
 stored spelling, the last component not followed. It needs no permission, reports no event and
@@ -530,7 +551,12 @@ the target of a link. Languages MAY add subclasses or categories. Codes:
 | other | `race-detected`, `invalid-policy`, `unsupported`, `vetoed` |
 
 `race-detected` means the verified handle (section 8) did not match the checked path: something
-changed the file system between check and use. `op` is one of: `read`, `write`, `append`,
+changed the file system between check and use. `invalid-policy` covers every invalid
+configuration: policy documents, root registration, guard options and unknown option names
+(Appendix A). `unsupported` is reported only when a caller insists on a feature the platform
+cannot provide: `apply_kernel_sandbox` with the optional argument `required` (Python, C#) when the
+sandbox could not be applied (section 11); the operations of sections 6 and 10 never report it.
+`op` is one of: `read`, `write`, `append`,
 `create_dir`, `list_dir`, `metadata`, `exists`, `copy`, `rename`, `delete_file`, `delete_dir`,
 `delete_tree`, `open`, `temp_file`, `temp_dir`, `safe_join`, `canonical`, `add_root`,
 `remove_root`, `grant`, `load_policy`, `kernel_sandbox`.
@@ -587,7 +613,13 @@ On Windows, deletes SHOULD use `SetFileInformationByHandle` with `FileDispositio
 `FileDispositionInfo`) on a handle opened with `FILE_FLAG_OPEN_REPARSE_POINT |
 FILE_FLAG_BACKUP_SEMANTICS` and verified; renames SHOULD use `FileRenameInfoEx` on the verified
 source handle; the parent directory of a target SHOULD be held open without `FILE_SHARE_DELETE`
-for the duration of the operation.
+for the duration of the operation, because NTFS then refuses to rename or delete it or any
+directory above it. Rust and C++ hold it that way (C++ for creations, renames and trash moves,
+D13); Node.js pins it (below). Python, Dart and C# open their directory handles with delete
+sharing, which is a documented limit: another process can move a directory away while the guard
+works inside it, and that is not prevented. Their operations still act through the verified
+handles, so they reach the objects that were checked and no others, and entries they create are
+verified afterwards and removed again on a mismatch (`race-detected`).
 
 **Hard links on POSIX.** No POSIX interface keeps a name from being removed while the file is
 open, so the link-count check of in-place modifications has a window on Linux and macOS: a
@@ -603,25 +635,54 @@ It needs all of the following:
   directory;
 - the guarded program may write the outside file;
 - the operation modifies the file in place: `append`, `open` in a writing mode, `write` with
-  `atomic: false` or on a file root, and backups and copies into a file root.
+  `atomic: false` or on a file root, and backups and copies onto a file root;
+- the file lies on the same file system as the outside file (hard links never cross file
+  systems).
 
-The default atomic `write` creates a new file and renames it over the entry, so it never writes
-through an existing file. Programs whose roots are writable by untrusted processes SHOULD use
-atomic writes there.
+The default atomic `write` into a directory root creates a new file and renames it over the
+entry, so it never writes through an existing file. Programs whose roots are writable by untrusted
+processes SHOULD use atomic writes there and SHOULD NOT register file roots in such places.
 
-**Node.js** has no `openat`, `unlinkat` or `renameat` in its standard library. Its level is
-**verified** for content operations (`read`, in-place writes, `open`) and only **checked** for
-namespace operations: `delete_file`, `delete_dir`, `delete_tree`, `rename`, `create_dir` and the
-final rename of atomic `write`, `copy` and backups. The Node.js implementation MUST re-verify the
-parent directory's identity immediately before and after each namespace system call and clean up
-its own artifacts, but a concurrent process that swaps a directory for a link inside a root at the
-right moment can still redirect a namespace operation (the 0.1.0 audit measured up to 38 % hits per
-attempt with a dedicated attacker on Linux). Programs whose roots are writable by untrusted
-processes SHOULD use another implementation. Node.js MUST treat every name-surrogate reparse point
-as a link, including volume mount points, which `fs.lstat` reports as directories.
+**Node.js** has no `openat`, `unlinkat` or `renameat` in its standard library. Its level depends
+on the platform; *content operations* are `read`, in-place writes, `open` and temp files,
+*namespace operations* are `create_dir`, `rename`, `delete_file`, `delete_dir`, `delete_tree` and
+the final rename of an atomic `write`, `copy` or backup:
+
+| platform | content operations | namespace operations |
+|---|---|---|
+| Linux with `/proc` | race-free | race-free |
+| Linux without `/proc` | verified | checked |
+| macOS 11 and later | race-free (`O_NOFOLLOW_ANY`) | checked, narrowed by `/.vol` |
+| macOS 10.15 | verified | checked, narrowed by `/.vol` |
+| Windows | verified | checked, narrowed by pins |
+
+- On Linux every directory is opened component by component from the root's descriptor, never
+  following a link, and operations address names inside it as `/proc/self/fd/<fd>/<name>`, which
+  the kernel resolves like `openat`, `unlinkat` and `renameat` relative to that descriptor.
+- **Narrowed by `/.vol`** (macOS) is still **checked**: namespace calls address a directory as
+  `/.vol/<device>/<inode>/<name>`, so a directory that moved is still found, but a link swapped in
+  while the kernel looks that path up is followed.
+- **Narrowed by pins** (Windows) is still **checked**: before the system call the guard creates a
+  pin file `.fsguard-pin-<random>.tmp`, opened without sharing and delete-on-close, in each
+  directory involved and verifies that it lies in the checked directory; while it is open NTFS
+  refuses to rename that directory or any directory above it, like a parent held without delete
+  sharing. Pins are created only in directories inside a directory root (the guard creates nothing
+  next to a file root, 6.2); where none can be created the operation stays checked without one.
+
+At the checked level the Node.js implementation MUST re-verify the parent directory's identity
+immediately before and after each namespace system call and clean up its own artifacts, but a
+concurrent process that swaps a directory for a link inside a root at the right moment can still
+redirect a namespace operation (the 0.1.0 audit measured up to 38 % hits per attempt with a
+dedicated attacker on Linux, before 1.0 added the `/proc` walk). Programs whose roots are writable by
+untrusted processes SHOULD use Node.js only on Linux with `/proc`, or another implementation.
+Node.js MUST treat every name-surrogate reparse point as a link, including volume mount points,
+which `fs.lstat` reports as directories.
+
 On Windows, libuv offers no share mode that denies only deletion, so Node.js opens in-place
-modifications without any sharing (`UV_FS_O_EXLOCK`): while it modifies a file in place or holds a
-writing stream, other programs cannot even read that file.
+modifications (including copies and backups onto a file root) without any sharing
+(`UV_FS_O_EXLOCK`): while it modifies a file in place or holds a writing stream, other programs
+cannot even read that file (they get a sharing violation, `EBUSY` in Node.js), and this guard's
+own operations on it fail with `io-error`.
 
 ## 9. Audit hook and dry run
 
@@ -697,6 +758,8 @@ each other's markers.
 
 A **valid marker** of a guard is a regular file (not a link, link count 1) named exactly
 `.fsguard-owned` directly inside the directory, whose content is exactly that guard's marker line.
+"Named exactly" refers to the stored name (4.3 step 5): a case-insensitive volume finds an entry
+stored as `.FSGUARD-OWNED` under the name `.fsguard-owned`, but it is not a valid marker.
 `delete_tree` with `require_marker` (per call, or the guard option `require_marker`) deletes only
 directories that contain a valid marker, so a recursive delete pointed at the wrong directory fails
 instead of wiping it.
@@ -714,13 +777,26 @@ nor mistaken for a marker: `delete_dir` reports `directory-not-empty`, `delete_t
 
 With `backup` (root option or `write` option), `write` copies an existing target to
 `<target>.bak` (replacing an older backup) before overwriting it, whether the write is atomic or
-not. The backup target goes through the whole decision pipeline (4.5) as a second target: it must
-lie inside the roots, must not be denied, must not be a link (`link-in-path`) or special file, and
-needs `create` from its governing root if no backup exists yet, otherwise `modify`. If that fails,
-the `write` fails with that error before anything changes. A file root has no siblings, so a
-`write` to a file root with backup fails with `outside-roots` unless the backup path is a root
-itself. The backup is written atomically (an existing hard link named like the backup is replaced,
-never written through) and gets the original's permission bits on POSIX.
+not. A backup is made only when the target exists as a regular file and the write may overwrite
+it; then:
+
+- The target needs **`read`** besides `modify` (step 8 of the target): a backup turns the
+  original's content into a new file, which the program may be able to read through another root
+  or grant. Without `read` the `write` fails with `permission-missing` and nothing changes, as for
+  the trash (10.5). A write that makes no backup needs no `read`.
+- The backup target goes through the whole decision pipeline (4.5) as a second target: its name
+  must be a valid component (4.1; a `<name>.bak` longer than 255 UTF-16 code units on Windows or
+  255 UTF-8 bytes on POSIX is `invalid-path`), it must lie inside the roots, must not be denied,
+  must not be a link (`link-in-path`) or special file, and needs `create` from its governing root
+  if no backup exists yet, otherwise `modify`. If that fails, the `write` fails with that error
+  before anything changes.
+
+A file root has no siblings, so a `write` to a file root with backup fails with `outside-roots`
+unless the backup path is a root itself. The backup is written atomically (an existing hard link
+named like the backup is replaced, never written through) and gets the original's permission bits
+on POSIX, except when the backup's governing root is a file root: then it is written in place like
+a write to a file root (6.2), with the link count checked on the opened handle (`hard-link`) and
+without delete sharing on Windows, and it keeps its own permission bits.
 
 ### 10.4 Quotas
 
@@ -742,6 +818,20 @@ With the guard option `trash_dir` (a directory inside a root that grants `create
 `delete_dir` and `delete_tree` move the entry into the trash directory as
 `<UTC yyyymmddThhmmssZ>-<6 hex digits>-<name>` instead of deleting it, unless the call passes
 `permanent: true`.
+
+The trash name must stay a valid component (4.1): at most 255 UTF-16 code units on Windows and
+255 UTF-8 bytes on POSIX. The prefix takes 24 of them, so a longer `<name>` is shortened, the same
+way in every implementation, and the delete succeeds:
+
+1. The **extension** `e` is the part of `<name>` from its last `.` to the end, if that `.` is not
+   the first character and `e` is at most 16 units long; otherwise `e` is empty.
+2. The rest of the name (without `e`) is cut to the longest prefix that keeps
+   `<prefix><cut><e>` within the limit. The cut never splits a character: a surrogate pair on
+   Windows and a UTF-8 sequence on POSIX stay whole (an unpaired surrogate or a byte that is not
+   valid UTF-8 counts as one character).
+3. The trash name is `<prefix><cut><e>`.
+
+A name that fits is never changed. The random part keeps shortened names apart.
 
 - The source needs `delete` **and `read`** (for `delete_tree`, on every entry): the trash is
   usually readable, and a root that only allows deleting must not turn its data into readable
@@ -768,9 +858,16 @@ path (calling it again returns the same path). A root named `temp` that already 
 suffix)` creates an empty file there exclusively (mode `0600`) and returns its path;
 `temp_dir(prefix)` creates a directory (mode `0700`). `temp_file` and `temp_dir` call
 `enable_temp()` first if the temp root is not enabled; a dry-run guard creates it for real (9.2).
-`prefix` and `suffix` are validated like one `safe_join` component (6.6) and MUST NOT contain a
-separator; otherwise `invalid-path`. `close()` (and the language's destructor or finalizer, best
-effort) deletes the temp root and unregisters it; `remove_root("temp")` is `invalid-policy`.
+`prefix` and `suffix` may be empty. A non-empty one is validated like one `safe_join` component
+(6.6), in this order: a `/`, `\` or NUL is `invalid-path`; `..` is `parent-reference`; then the
+component checks of 4.1 rule 2.6 apply to it on every platform with their codes (so `.` and an
+affix that ends with a dot or a space are `trailing-dot-or-space`, `CON` is `device-name`). An
+affix that fails several checks reports the first in this order. Implementations MAY limit the
+length of an affix (`invalid-path`), so that the created name stays within 255 units; the exact
+limit is not part of this specification. Every rejection happens before anything is created.
+`close()` (and the language's destructor or finalizer, best effort) deletes the temp root and
+unregisters it; `remove_root("temp")` is `invalid-policy`, so a program cannot remove the temp
+root while it is enabled.
 
 ### 10.7 Policy files
 
@@ -805,8 +902,11 @@ The same document means the same in all six implementations. Every deviation bel
   has an integer, written as `0` or a digit 1–9 followed by digits (no sign, fraction or
   exponent: `-0`, `1.0`, `1e3` are invalid), with a value of at most 2^53 − 1.
 - **Schema.** `version` MUST be the integer 1. Unknown keys (the check is case-sensitive), wrong
-  types, unknown permission names, duplicate root names and missing root paths are invalid.
-  `perms` is `"read-only"`, `"read-write"` or a list of permission names; default `"read-only"`.
+  types, unknown permission names, a permission listed twice, duplicate root names and missing root
+  paths are invalid. `perms` is `"read-only"`, `"read-write"` or a list of permission names;
+  default `"read-only"`. The top level may carry `"$schema"` (a string, for editors; it is
+  ignored). `spec/policy.schema.json` expresses the same rules except those JSON Schema cannot
+  state (duplicate keys, number spelling, variables, patterns, paths).
 - **Variables.** Strings in `path` and `trash_dir` expand `${NAME}` and `${env:NAME}`, where
   `NAME` matches `[A-Za-z_][A-Za-z0-9_]*`. `${NAME}` is looked up first in the caller's `vars`,
   then in the built-ins; `${env:NAME}` reads an environment variable. Built-ins: `HOME`
@@ -831,7 +931,9 @@ The same document means the same in all six implementations. Every deviation bel
 ## 11. Kernel sandbox (optional)
 
 `apply_kernel_sandbox(restrict_reads = false) -> {applied, abi, reason}` asks the kernel to enforce
-a coarse version of the policy for the rest of the process's life. It is irreversible.
+a coarse version of the policy for the rest of the process's life. It is irreversible. Python and
+C# also take `required` (default false): when it is true and the sandbox was not applied, the call
+fails with `unsupported` instead of returning `applied: false`.
 
 - **Linux (Landlock, Rust, C++, Python, C#):** a ruleset handles the write-type rights
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
@@ -889,7 +991,8 @@ a coarse version of the policy for the rest of the process's life. It is irrever
 - The canonical form of a Windows path in results is the DOS form (`C:\…`, `\\server\share\…`),
   not the verbatim form.
 - Network file systems (SMB, NFS) may report unstable inode numbers. Identity comparisons then
-  fail closed (`outside-roots`, `race-detected`); implementations document it.
+  fail closed (`outside-roots`, `race-detected`); implementations document it (the README's "File
+  systems" section does so for all six).
 
 ## 13. Test helper: `assert_confined`
 
@@ -970,11 +1073,12 @@ streams), `device-name`, `trailing-dot`, `hard-link` (hard links to outside file
 (writes into nested read-only roots through the enclosing root, renames and deletes of their
 ancestors), `deny` (every deny pattern, also through nested roots and renames of folders that
 contain denied entries), `read-only` (every write operation on roots without the permission),
-`backup` (backup targets that are denied, links or other roots), `trash` (trash moves from roots
-without `read`), `temp` (temp prefixes with separators), `delete-tree` (unmarked trees with
+`backup` (backup targets that are denied, links or other roots, backups from roots without
+`read`), `trash` (trash moves from roots without `read`), `temp` (temp prefixes with separators),
+`delete-tree` (unmarked trees with
 `require_marker`, oversized trees, trees with links and other roots inside), `marker` (forged
-markers). Releases MAY add classes; a new class is a minor release and MUST be listed in the
-changelog.
+markers), `quota` (writes beyond a root's quota). Releases MAY add classes; a new class is a minor
+release and MUST be listed in the changelog.
 
 ### 13.4 Report
 
@@ -1038,6 +1142,16 @@ message that lists every failure; skips alone never fail it, but they are printe
 Option names are the spec's snake_case names (camelCase in Node.js and Dart, PascalCase
 properties of option objects in C#).
 
+**Unknown option names are errors.** A misspelled option must never be ignored: `{ dryrun: true }`
+would delete for real, and a trash directory passed where the binding takes none would make every
+delete permanent. Where the compiler checks option names (Rust option structs, C++ option structs,
+Dart named parameters, C# option classes) or the language rejects an unknown keyword argument at
+the call (Python's `TypeError`), nothing more is needed. A binding that takes options as objects,
+maps or keyword dictionaries at run time (Node.js: the `Guard` constructor, root options, the
+options of every operation and of the test helper; Python: options passed through `**kwargs`)
+MUST reject an unknown name before doing anything, with `invalid-policy` and a message that names
+the closest valid option (`did you mean "dryRun"?`) or the method that sets it.
+
 Dart: `ConfinementError` extends `Error` rather than `package:test`'s `TestFailure`, which lives in
 `test_api`; `flutter_test` pins `test_api` to one version per Flutter release, so a runtime
 dependency on it would conflict with Flutter apps. Any thrown object fails a test in
@@ -1061,8 +1175,9 @@ list both spellings.
 
 ## Appendix C. Changes from 0.1.0
 
-Findings refer to the file-system audit (F-, H-) and the logic audit (L) of 0.1.0; the mapping to
-vectors and work items is in `docs/AUDIT-FIXES.md`.
+Findings refer to the file-system audit (F-, H-) and the logic audit (L) of 0.1.0 and to the
+re-verification of the 1.0 release candidate (V1-); the mapping to vectors and work items is in
+`docs/AUDIT-FIXES.md`.
 
 - Root matching by file identity instead of path strings; stored names on Linux case-insensitive
   directories (F-02, F-03, L01, L23, H-01, H-05).
@@ -1094,3 +1209,12 @@ vectors and work items is in `docs/AUDIT-FIXES.md`.
 - `list_dir` paths keep the caller's spelling; new `canonical()`; errors carry the normalized path,
   and `explain` does not reveal the stored spelling of denied entries (L24).
 - New `describe()` and the test helper `assert_confined` (section 13).
+- Copies and backups onto a file root are in-place modifications with the link-count check, like
+  writes to a file root; nothing is created next to a file root (V1-01).
+- A backup needs `read` on the original (V1-02).
+- Unknown option names are `invalid-policy` in bindings that take options at run time (V1-03).
+- A `.bak` name over the component limit is `invalid-path`; long trash names are shortened (V1-04).
+- A marker is valid only under its exact stored name; `delete_tree` checks the marker before the
+  walk (V1-05).
+- Section 8 lists the Node.js levels per platform and the Windows directory-sharing limit
+  (V1-06).
