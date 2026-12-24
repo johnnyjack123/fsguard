@@ -112,7 +112,10 @@ must be removed from the list in the same change.
 
 - **Setup errors are never masked.** If the harness cannot build the sandbox (a subst drive, a
   bind mount, an assertion such as `same_file`, an attacker that crashed or made no swap), the
-  line is FAIL even for a listed vector.
+  line is FAIL even for a listed vector. One exception: in a shortened race run (`--race-n` below
+  the vector's `repeat`) an attacker whose every attempt was blocked only adds a note, since a
+  fast operation that removes the attacked entry can win 40 races in a row; the full run must
+  swap.
 - **Race vectors** listed as expected failures run up to `--race-xfail-n` iterations (default
   3000) and stop at the first hit. A listed race vector without a hit prints XFAIL with the reason
   `race not reproduced`, never XPASS: a run cannot prove a race closed, and a flaky XPASS would

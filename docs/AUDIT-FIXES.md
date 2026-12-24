@@ -88,12 +88,12 @@ so their entries go only with the fix.
 | Rust | 75 | 15 | 8 | 18 | 30 | 3 | 1 | 36 |
 | C++ | 72 | 16 | 5 | 17 | 30 | 3 | 1 | 37 |
 | Python | 79 | 15 | 7 | 24 | 29 | 3 | 1 | 44 |
-| Dart | 74 | 15 | 7 | 19 | 29 | 3 | 1 | 43 |
-| Node.js | 76 | 16 | 8 | 20 | 28 | 3 | 1 | 54 |
+| Dart | 74 | 15 | 7 | 19 | 29 | 3 | 1 | 44 |
+| Node.js | 76 | 16 | 8 | 20 | 28 | 3 | 1 | 55 |
 | C# | 76 | 15 | 8 | 20 | 29 | 3 | 1 | 39 |
 
 "Other" is `delete/ownership-marker` (the 1.0 marker content). Package A therefore turns 147 tier-1
-and 73 tier-2 entries green, package B 153 and 87, package C 152 and 93. The 1 440 matrix vectors
+and 73 tier-2 entries green, package B 153 and 88, package C 152 and 94. The 1 440 matrix vectors
 and the 0.1.0 vectors pass everywhere already and must stay green.
 
 ### Shared prerequisites (first, small)

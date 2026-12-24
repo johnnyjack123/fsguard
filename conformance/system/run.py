@@ -732,6 +732,7 @@ def run_vector(vec: Dict[str, Any], lang: str, cmd: List[str], opts: Options, xf
         if race is not None:
             stop_file = os.path.join(S, "sync", "stop")
             n = opts.race_xfail_n if xfailed else opts.race_n
+            full_repeat = max((st.get("repeat", 1) for st in steps if "sync" in st), default=0)
             for st in steps:
                 if "sync" in st:
                     if xfailed:
@@ -772,7 +773,14 @@ def run_vector(vec: Dict[str, Any], lang: str, cmd: List[str], opts: Options, xf
             if stats.get("error"):
                 result["setup_error"] = f"attacker failed: {stats['error']}"
             elif stats["swaps"] == 0 and iterations:
-                result["setup_error"] = f"attacker made no swap in {iterations} iterations"
+                if stats["blocked"] and iterations < full_repeat:
+                    # The attacker is alive but lost every race: against a fast native operation
+                    # that removes its target, a shortened run may never see the entry in place.
+                    result["notes"].append(f"attacker made no swap in {iterations} iterations "
+                                           f"({stats['blocked']} attempts blocked); the full run "
+                                           f"({full_repeat} iterations) must swap")
+                else:
+                    result["setup_error"] = f"attacker made no swap in {iterations} iterations"
             if stats["hits"]:
                 result["fails"].append(f"race: the decoy was damaged in {stats['hits']} checks over {iterations} "
                                        f"iterations {stats['damage']}")

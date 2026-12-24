@@ -252,10 +252,12 @@
       "windows"
     ],
     "system/race/file-hardlink/open-rplus": [
-      "linux"
+      "linux",
+      "windows"
     ],
     "system/race/file-hardlink/write-nonatomic": [
-      "linux"
+      "linux",
+      "windows"
     ],
     "system/win/case-sensitive-sibling-delete": [
       "windows"
@@ -400,6 +402,9 @@
     "system/race/dir-symlink/copy-dst": [
       "linux",
       "macos"
+    ],
+    "system/race/dir-symlink/create-dir-marker": [
+      "linux"
     ],
     "system/race/dir-symlink/delete-dir": [
       "linux",
@@ -707,9 +712,13 @@
       "macos"
     ],
     "system/race/file-hardlink/append": [
-      "linux"
+      "linux",
+      "windows"
     ],
     "system/race/file-hardlink/open-rplus": [
+      "windows"
+    ],
+    "system/race/file-hardlink/write-nonatomic": [
       "windows"
     ],
     "system/win/case-sensitive-sibling-delete": [
@@ -835,11 +844,13 @@
     ],
     "system/race/file-hardlink/append": [
       "linux",
-      "macos"
+      "macos",
+      "windows"
     ],
     "system/race/file-hardlink/open-rplus": [
       "linux",
-      "macos"
+      "macos",
+      "windows"
     ],
     "system/race/file-hardlink/write-nonatomic": [
       "linux",
