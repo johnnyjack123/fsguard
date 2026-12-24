@@ -218,8 +218,14 @@ export class Resolver {
 
   private resolveInner(input: string, n: ParsedPath, nText: string): Resolved {
     if (n.parts.length === 0) {
-      const stat = lstatOrUndefined(nText);
-      return this.finish(input, n, nText, n, stat, stat === undefined ? undefined : kindOf(stat), true);
+      // A file-system root has no name to keep unresolved (spec 4.3 step 1): it is resolved
+      // completely, so a subst drive or a mapped volume lands on the directory it stands for.
+      let c = n;
+      if (statOrUndefined(nText) !== undefined) {
+        c = parseTrusted(canonicalize(nText));
+      }
+      const stat = lstatOrUndefined(formatPath(c));
+      return this.finish(input, n, nText, c, stat, stat === undefined ? undefined : kindOf(stat), true);
     }
     const parent = n.parts.slice(0, -1);
     const name = n.parts[n.parts.length - 1] as string;
