@@ -421,7 +421,7 @@ public sealed partial class Guard
     {
         var replaced = a.Overwrite && s.Kind == EntryKind.File ? s.Size : 0;
         AddQuota(plan, s, a.Explain ? 0 : a.Size - replaced);
-        if (!(a.Backup ?? s.Root.Backup) || s.Kind != EntryKind.File || !a.Overwrite)
+        if (!MakesBackup(s, a))
         {
             return;
         }
@@ -440,6 +440,10 @@ public sealed partial class Guard
         }
         AddQuota(plan, b, a.Explain ? 0 : s.Size - (b.Kind == EntryKind.File ? b.Size : 0));
     }
+
+    /// <summary>Whether a <c>write</c> copies its existing target to <c>.bak</c> first (spec 10.3).</summary>
+    private static bool MakesBackup(Target s, CheckArgs a) =>
+        (a.Backup ?? s.Root.Backup) && s.Kind == EntryKind.File && a.Overwrite;
 
     private void DecideDelete(Plan plan, Target s, CheckArgs a)
     {
@@ -561,10 +565,12 @@ public sealed partial class Guard
             throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file");
         }
 
-        // 8. permission-missing
+        // 8. permission-missing. A backup turns the old content into a new file that may be
+        // readable elsewhere, so it needs read on the target like the trash does (spec 10.3).
+        var copiesOut = plan.UseTrash || (op == "write" && MakesBackup(t, a));
         var required = role switch
         {
-            Role.Src => RequiredPerms(op, t, a) | (plan.UseTrash ? Perms.Read : Perms.None),
+            Role.Src => RequiredPerms(op, t, a) | (copiesOut ? Perms.Read : Perms.None),
             Role.Dst => t.Exists && a.Overwrite ? Perms.Modify : Perms.Create,
             Role.Backup => t.Exists ? Perms.Modify : Perms.Create,
             _ => Perms.Create,

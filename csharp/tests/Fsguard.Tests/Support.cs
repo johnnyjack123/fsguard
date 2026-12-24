@@ -359,6 +359,12 @@ internal static unsafe partial class Support
                 {
                 }
             }
+
+            // Set but empty, as the policy parser sees it (an unset variable is null).
+            if (Environment.GetEnvironmentVariable("FSGUARD_CONFORMANCE_EMPTY") is { Length: 0 })
+            {
+                caps.Add("env-empty");
+            }
         }
         finally
         {

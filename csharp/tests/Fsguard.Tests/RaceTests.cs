@@ -143,4 +143,78 @@ public sealed class RaceTests : IDisposable
         }
         Assert.Empty(Directory.GetFileSystemEntries(outside));
     }
+
+    // --- in-place modifications open what the decision saw (spec 8) ---------------------------
+
+    [Fact]
+    public void In_place_modifications_refuse_a_file_swapped_in_after_the_check()
+    {
+        var target = box.File("root/x.txt", "checked");
+        var spare = box.At("root/swap.tmp");
+        using var guard = new Guard();
+        guard.AddRoot(box.Root, Perms.ReadWrite);
+        var swap = false;
+
+        // The replacement exists before the old file goes away, so it never reuses its identity.
+        guard.EventHook = e =>
+        {
+            if (swap && e.Allowed)
+            {
+                swap = false;
+                File.WriteAllText(spare, "other");
+                File.Move(spare, target, overwrite: true);
+            }
+        };
+        var modifications = new (string What, Action Act)[]
+        {
+            ("append", () => guard.AppendText(target, "!")),
+            ("write atomic false", () => guard.WriteText(target, "new", new WriteOptions { Atomic = false })),
+            ("open r+", () => guard.Open(target, OpenMode.ReadWrite).Dispose()),
+            ("open w", () => guard.Open(target, OpenMode.Write).Dispose()),
+            ("open a", () => guard.Open(target, OpenMode.Append).Dispose()),
+        };
+        foreach (var (what, act) in modifications)
+        {
+            swap = true;
+            var e = Assert.Throws<FsGuardException>(act);
+            Assert.True(e.Code == ErrorCode.RaceDetected, $"{what}: expected race-detected, got {e.CodeName}: {e.Message}");
+            Assert.Equal("other", Support.ReadFile(target));
+        }
+        guard.AppendText(target, "!");
+        Assert.Equal("other!", Support.ReadFile(target));
+    }
+
+    [Fact]
+    public void In_place_creation_refuses_a_file_that_appeared_after_the_check()
+    {
+        var target = box.At("root/new.txt");
+        Directory.CreateDirectory(box.At("root"));
+        using var guard = new Guard();
+        guard.AddRoot(box.Root, Perms.ReadWrite);
+        var appear = false;
+        guard.EventHook = e =>
+        {
+            if (appear && e.Allowed)
+            {
+                appear = false;
+                File.WriteAllText(target, "theirs");
+            }
+        };
+        var creations = new (string What, Action Act)[]
+        {
+            ("append", () => guard.AppendText(target, "!")),
+            ("write atomic false", () => guard.WriteText(target, "mine", new WriteOptions { Atomic = false })),
+            ("open a", () => guard.Open(target, OpenMode.Append).Dispose()),
+            ("open w", () => guard.Open(target, OpenMode.Write).Dispose()),
+            ("open x", () => guard.Open(target, OpenMode.CreateNew).Dispose()),
+        };
+        foreach (var (what, act) in creations)
+        {
+            appear = true;
+            var e = Assert.Throws<FsGuardException>(act);
+            Assert.True(e.Code == ErrorCode.RaceDetected, $"{what}: expected race-detected, got {e.CodeName}: {e.Message}");
+            Assert.Equal("theirs", Support.ReadFile(target));
+            File.Delete(target);
+        }
+    }
 }

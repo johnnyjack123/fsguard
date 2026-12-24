@@ -655,6 +655,9 @@ internal sealed unsafe partial class WindowsBackend : IBackend
             return h;
         }
 
+        // In-place opens deny delete sharing, so the name cannot go away while the handle is open.
+        public bool StillNamed(string name, SafeFileHandle file) => true;
+
         public void Mkdir(string name, uint mode)
         {
             using var h = Child(name, FileListDirectory | Delete, FileCreate, FileDirectoryFile, out _, out _, out _);

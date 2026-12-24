@@ -286,9 +286,78 @@ internal static partial class ConformanceRunner
                 var expected = entry["equals"]!.GetValue<string>();
                 Check(mode == Convert.ToInt32(expected, 8), $"after: mode of {rel} is {Convert.ToString(mode, 8).PadLeft(3, '0')}, expected {expected}");
                 break;
+            case "names":
+                Check(attrs is not null, $"after: {rel} does not exist");
+                Check(isDir && !isLink, $"after: {rel} is not a directory");
+                var like = entry["like"]!.GetValue<string>();
+                var entries = Directory.GetFileSystemEntries(path);
+                Check(entries.Length > 0, $"after: {rel} is empty, expected names like {Show(like)}");
+                foreach (var found in entries)
+                {
+                    var name = Path.GetFileName(found);
+                    Check(NameLike(like, name), $"after: {Show(name)} in {rel} is not like {Show(like)}");
+                }
+                break;
             default:
                 throw new VectorFailure($"after: unsupported entry {Show(entry)}");
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="name"/> matches the <c>like</c> pattern of an <c>after</c> entry:
+    /// <c>?</c> is one character, <c>*</c> any run, everything else itself (conformance/README.md).
+    /// </summary>
+    internal static bool NameLike(string pattern, string name)
+    {
+        var p = Characters(pattern);
+        var n = Characters(name);
+        int pi = 0, ni = 0, star = -1, resume = 0;
+        while (ni < n.Count)
+        {
+            if (pi < p.Count && p[pi] == '*')
+            {
+                star = pi++;
+                resume = ni;
+            }
+            else if (pi < p.Count && (p[pi] == '?' || p[pi] == n[ni]))
+            {
+                pi++;
+                ni++;
+            }
+            else if (star >= 0)
+            {
+                pi = star + 1;
+                ni = ++resume;
+            }
+            else
+            {
+                return false;
+            }
+        }
+        while (pi < p.Count && p[pi] == '*')
+        {
+            pi++;
+        }
+        return pi == p.Count;
+    }
+
+    /// <summary>The characters of a name: Unicode scalar values, an unpaired surrogate counting as one.</summary>
+    private static List<int> Characters(string s)
+    {
+        var result = new List<int>(s.Length);
+        for (var i = 0; i < s.Length; i++)
+        {
+            if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+            {
+                result.Add(char.ConvertToUtf32(s[i], s[i + 1]));
+                i++;
+            }
+            else
+            {
+                result.Add(s[i]);
+            }
+        }
+        return result;
     }
 
     // ---------------------------------------------------------------------------------------------

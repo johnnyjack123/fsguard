@@ -161,22 +161,59 @@ public sealed partial class Guard
     }
 
     /// <summary>
-    /// Writes in place (spec 6.2): opened without truncation, type and link count checked on the
-    /// handle, and only then truncated and written.
+    /// Opens <paramref name="name"/> below <paramref name="d"/> for an in-place modification (spec 8).
+    /// The file the decision saw (<paramref name="seen"/>) is opened without creating, and the
+    /// handle must be that file, with one link and its name still in place; a missing file is
+    /// created exclusively, and one that appeared after the check is never opened. Nothing is
+    /// truncated here.
     /// </summary>
-    private static void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, bool exists, bool fsync)
+    private static SafeFileHandle OpenInPlace(IDirHandle d, string name, FileFlags flags, EntryStat? seen)
     {
-        var flags = FileFlags.Write | (exists ? 0 : FileFlags.Create | FileFlags.Exclusive);
-        var handle = d.OpenFile(name, flags, NewFileMode, out var st);
-        if (st.Nlink > 1)
+        if (seen is not { } want)
+        {
+            try
+            {
+                return d.OpenFile(name, flags | FileFlags.Create | FileFlags.Exclusive, NewFileMode, out _);
+            }
+            catch (NativeIOException e) when (e.Kind == OsErrorKind.Exists)
+            {
+                throw new RejectedException(ErrorCode.RaceDetected, $"{name} appeared after the check");
+            }
+        }
+        var handle = d.OpenFile(name, flags & ~(FileFlags.Create | FileFlags.Exclusive), 0, out var st);
+        try
+        {
+            if (st.Nlink > 1)
+            {
+                throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
+            }
+            if (!st.SameObject(want))
+            {
+                throw new RejectedException(ErrorCode.RaceDetected, $"{name} is no longer the file that was checked");
+            }
+            if (!d.StillNamed(name, handle))
+            {
+                throw new RejectedException(ErrorCode.RaceDetected, $"{name} lost its name in the directory after it was opened");
+            }
+        }
+        catch
         {
             handle.Dispose();
-            throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
+            throw;
         }
-        using var fs = Stream(handle, FileAccess.Write);
+        return handle;
+    }
+
+    /// <summary>
+    /// Writes in place (spec 6.2): opened as <see cref="OpenInPlace"/> describes, and only then
+    /// truncated and written.
+    /// </summary>
+    private static void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, EntryStat? seen, bool fsync)
+    {
+        using var fs = Stream(OpenInPlace(d, name, FileFlags.Write, seen), FileAccess.Write);
         // A file created just now is empty; truncating it anyway would need Landlock's truncate
         // right, which a create-only root does not grant.
-        if (exists)
+        if (seen is not null)
         {
             fs.SetLength(0);
         }
@@ -186,10 +223,20 @@ public sealed partial class Guard
 
     private static bool MayModify(RootEntry root) => (root.Perms & Perms.Modify) != 0;
 
-    /// <summary>A valid marker of this guard directly inside <paramref name="d"/> (spec 10.2).</summary>
-    private bool IsValidMarker(IDirHandle d)
+    /// <summary>
+    /// A valid marker of this guard directly inside <paramref name="d"/> (spec 10.2);
+    /// <paramref name="nameListed"/> says the caller found the exact stored name in a listing.
+    /// </summary>
+    private bool IsValidMarker(IDirHandle d, bool nameListed = false)
     {
         if (d.Stat(MarkerName) is not { Kind: EntryKind.File, Nlink: 1 } st || st.Size > 128)
+        {
+            return false;
+        }
+
+        // A case-insensitive volume finds ".FSGUARD-OWNED" under the marker's name; only the exact
+        // stored name is a marker.
+        if (!nameListed && !d.Entries().Exists(e => e.Name == MarkerName))
         {
             return false;
         }
@@ -409,7 +456,7 @@ public sealed partial class Guard
                 }
                 if (t.Root.IsFile || !o.Atomic)
                 {
-                    WriteInPlace(d, name, s => s.Write(payload), current is not null, o.Fsync);
+                    WriteInPlace(d, name, s => s.Write(payload), t.St, o.Fsync);
                 }
                 else
                 {
@@ -422,7 +469,7 @@ public sealed partial class Guard
         ApplyQuota(plan);
     }
 
-    /// <summary>Copies the target to its checked backup target (spec 10.3), atomically unless the backup is a file root.</summary>
+    /// <summary>Copies the target to its checked backup target (spec 10.3), atomically unless the backup's governing root is a file root.</summary>
     private void WriteBackup(IDirHandle d, string name, Target backup, bool fsync)
     {
         using var src = Stream(d.OpenFile(name, FileFlags.Read, 0, out var srcSt), FileAccess.Read);
@@ -440,12 +487,8 @@ public sealed partial class Guard
             }
             if (backup.Root.IsFile)
             {
-                WriteInPlace(bd, bname, s => src.CopyTo(s), current is not null, fsync);
-                if (!PathRules.IsWindows)
-                {
-                    using var h = bd.OpenFile(bname, FileFlags.Write, 0, out _);
-                    backend.SetMode(h, srcSt.Mode & 0x1FF);
-                }
+                // A file root is modified in place and keeps its identity and its own mode (spec 10.3).
+                WriteInPlace(bd, bname, s => src.CopyTo(s), backup.St, fsync);
             }
             else
             {
@@ -502,22 +545,11 @@ public sealed partial class Guard
             {
                 throw Fs(OsErrorKind.NotFound, "not found");
             }
-            var flags = FileFlags.Write | FileFlags.Append;
-            if (!t.Exists)
-            {
-                flags |= FileFlags.Create | FileFlags.Exclusive;
-            }
             var (d, name) = OpenParent(t);
             SafeFileHandle handle;
-            EntryStat st;
             using (d)
             {
-                handle = d.OpenFile(name, flags, NewFileMode, out st);
-            }
-            if (st.Nlink > 1)
-            {
-                handle.Dispose();
-                throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
+                handle = OpenInPlace(d, name, FileFlags.Write | FileFlags.Append, t.St);
             }
             using var fs = Stream(handle, FileAccess.Write);
             fs.Seek(0, SeekOrigin.End);
@@ -590,7 +622,10 @@ public sealed partial class Guard
     // ---------------------------------------------------------------------------------------------
     // Copy and rename (spec 6.3)
 
-    /// <summary>Copies a regular file; the destination is written atomically and gets the source's mode (spec 6.3).</summary>
+    /// <summary>
+    /// Copies a regular file (spec 6.3): atomically with the source's mode, or in place when the
+    /// destination's governing root is a file root, which keeps its identity and mode.
+    /// </summary>
     public void Copy(string source, string destination, MoveOptions? options = null)
     {
         var overwrite = options?.Overwrite ?? false;
@@ -650,7 +685,7 @@ public sealed partial class Guard
                     }
                     if (t.Root.IsFile)
                     {
-                        WriteInPlace(dd, dname, w => src.CopyTo(w), current is not null, true);
+                        WriteInPlace(dd, dname, w => src.CopyTo(w), t.St, true);
                     }
                     else
                     {
@@ -723,8 +758,52 @@ public sealed partial class Guard
     // ---------------------------------------------------------------------------------------------
     // Deleting (spec 6.4, 10.5)
 
+    /// <summary>The longest file name: 255 UTF-16 code units on Windows, 255 UTF-8 bytes elsewhere.</summary>
+    private const int MaxNameUnits = 255;
+
     private static string TrashName(string name) =>
-        $"{DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture)}-{RandomHex(3)}-{name}";
+        ShortenTrashName(
+            $"{DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture)}-{RandomHex(3)}-",
+            name,
+            PathRules.IsWindows);
+
+    /// <summary>
+    /// <paramref name="prefix"/> + <paramref name="name"/>, with the name shortened so the result
+    /// stays within 255 units (UTF-16 code units if <paramref name="utf16"/>, UTF-8 bytes otherwise):
+    /// an extension of at most 16 units is kept, and the cut never splits a character (spec 10.5).
+    /// </summary>
+    internal static string ShortenTrashName(string prefix, string name, bool utf16)
+    {
+        if (Units(prefix, utf16) + Units(name, utf16) <= MaxNameUnits)
+        {
+            return prefix + name;
+        }
+        var dot = name.LastIndexOf('.');
+        var ext = dot > 0 && Units(name[dot..], utf16) <= 16 ? name[dot..] : "";
+        var stem = name[..(name.Length - ext.Length)];
+        var budget = MaxNameUnits - Units(prefix, utf16) - Units(ext, utf16);
+        var used = 0;
+        var end = 0;
+        while (end < stem.Length)
+        {
+            var pair = char.IsHighSurrogate(stem[end]) && end + 1 < stem.Length && char.IsLowSurrogate(stem[end + 1]);
+            var width = pair ? 2 : 1;
+            var cost = utf16 ? width : Utf8.GetByteCount(stem.AsSpan(end, width));
+            if (used + cost > budget)
+            {
+                break;
+            }
+            used += cost;
+            end += width;
+        }
+        return prefix + stem[..end] + ext;
+    }
+
+    /// <summary>
+    /// Length of a name in the platform's component units. An unpaired surrogate is written as
+    /// U+FFFD on POSIX, which takes three bytes.
+    /// </summary>
+    private static int Units(string s, bool utf16) => utf16 ? s.Length : Utf8.GetByteCount(s);
 
     /// <summary>Moves <paramref name="name"/> in <paramref name="d"/> to the checked trash target <paramref name="tt"/>.</summary>
     private void MoveToTrash(IDirHandle d, string name, Target tt)
@@ -818,7 +897,7 @@ public sealed partial class Guard
             using (var sub = OpenAsDir(t))
             {
                 var entries = sub.Entries();
-                if (entries.Count > 1 || (entries.Count == 1 && !(entries[0].Name == MarkerName && IsValidMarker(sub))))
+                if (entries.Count > 1 || (entries.Count == 1 && !(entries[0].Name == MarkerName && IsValidMarker(sub, nameListed: true))))
                 {
                     throw Fs(OsErrorKind.NotEmpty, "directory not empty");
                 }
@@ -1073,7 +1152,7 @@ public sealed partial class Guard
             var src = plan.Src!;
             if (IsMarkerName(e.Name))
             {
-                if (e.Name != MarkerName || !guard.IsValidMarker(d))
+                if (e.Name != MarkerName || !guard.IsValidMarker(d, nameListed: true))
                 {
                     throw new RejectedException(ErrorCode.DeniedByPattern, "an entry named like the ownership marker is not a valid marker");
                 }
@@ -1191,26 +1270,20 @@ public sealed partial class Guard
                 OpenMode.CreateNew => FileFlags.Write,
                 _ => FileFlags.Read | FileFlags.Write,
             };
-            if (mode == OpenMode.CreateNew || (mode is OpenMode.Write or OpenMode.Append && !t.Exists))
-            {
-                flags |= FileFlags.Create | FileFlags.Exclusive;
-            }
             var (d, name) = OpenParent(t);
             SafeFileHandle handle;
-            EntryStat st;
             using (d)
             {
-                handle = d.OpenFile(name, flags, NewFileMode, out st);
-            }
-            if (mode != OpenMode.Read && st.Nlink > 1)
-            {
-                handle.Dispose();
-                throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
+                // Every writing mode modifies in place: an existing file must be the one checked,
+                // a missing one (always for x) is created exclusively.
+                handle = mode == OpenMode.Read
+                    ? d.OpenFile(name, flags, 0, out _)
+                    : OpenInPlace(d, name, flags, t.St);
             }
             var stream = Stream(handle, access, 4096);
             try
             {
-                if (mode == OpenMode.Write && (flags & FileFlags.Create) == 0)
+                if (mode == OpenMode.Write && t.Exists)
                 {
                     stream.SetLength(0);
                 }

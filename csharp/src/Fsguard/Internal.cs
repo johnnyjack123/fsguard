@@ -107,6 +107,15 @@ internal interface IDirHandle : IDisposable
     /// </summary>
     Microsoft.Win32.SafeHandles.SafeFileHandle OpenFile(string name, FileFlags flags, uint mode, out EntryStat st);
 
+    /// <summary>
+    /// Whether <paramref name="file"/>, opened through <paramref name="name"/> below this directory,
+    /// still has that name (spec 8, "Hard links on POSIX"): Linux takes the directory's lock and
+    /// compares the <c>/proc/self/fd</c> paths (skipped without <c>/proc</c>), macOS compares
+    /// <c>F_GETPATH</c>. Windows keeps an opened name in place by denying delete sharing, so it
+    /// always answers true.
+    /// </summary>
+    bool StillNamed(string name, Microsoft.Win32.SafeHandles.SafeFileHandle file);
+
     void Mkdir(string name, uint mode);
 
     void Unlink(string name);

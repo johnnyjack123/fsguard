@@ -131,6 +131,9 @@ internal static unsafe partial class Libc
     public static partial int linkat(int olddirfd, byte* oldpath, int newdirfd, byte* newpath, int flags);
 
     [LibraryImport(Lib, SetLastError = true)]
+    public static partial nint readlink(byte* path, byte* buffer, nuint size);
+
+    [LibraryImport(Lib, SetLastError = true)]
     public static partial int fsync(int fd);
 
     [LibraryImport(Lib, SetLastError = true)]
@@ -757,6 +760,108 @@ internal sealed unsafe class PosixBackend : IBackend
         }
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Opened names (spec 8, "Hard links on POSIX")
+
+    /// <summary>
+    /// Linux: whether <paramref name="filefd"/> still has the name <paramref name="name"/> in
+    /// <paramref name="dirfd"/>. True without <c>/proc</c>, where the check cannot be made.
+    /// </summary>
+    private static bool NamedOnLinux(int dirfd, int filefd, string name)
+    {
+        // Removing a name that does not exist takes the directory's lock, which the kernel also
+        // holds while it removes a name until the name is gone from its cache; an unlink that
+        // already lowered the link count has then also dropped the name that /proc reports.
+        var probe = Libc.Z(".fsguard-lock-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)).ToLowerInvariant());
+        fixed (byte* p = probe)
+        {
+            if (Libc.unlinkat(dirfd, p, 0) == 0 || Libc.Errno != C.ENoEnt)
+            {
+                return false;
+            }
+        }
+        if (ReadLink($"/proc/self/fd/{dirfd}") is not { } dir)
+        {
+            return true;
+        }
+
+        // A renamed name reads its new path, a removed one "<path> (deleted)".
+        if (ReadLink($"/proc/self/fd/{filefd}") is not { } file)
+        {
+            return false;
+        }
+        var parentLength = dir.Length == 1 && dir[0] == (byte)'/' ? 0 : dir.Length;
+        if (file.Length <= parentLength + 1
+            || !new ReadOnlySpan<byte>(file, 0, parentLength).SequenceEqual(new ReadOnlySpan<byte>(dir, 0, parentLength))
+            || file[parentLength] != (byte)'/')
+        {
+            return false;
+        }
+        var component = new ReadOnlySpan<byte>(file, parentLength + 1, file.Length - parentLength - 1);
+        if (component.IndexOf((byte)'/') >= 0)
+        {
+            return false;
+        }
+
+        // The component itself is not compared: a casefold directory reports the spelling the
+        // dentry was first looked up with. Only the marker of a removed name counts, unless the
+        // opened name really ends that way.
+        var z = Libc.Z(name);
+        var own = new ReadOnlySpan<byte>(z, 0, z.Length - 1);
+        return !component.EndsWith(" (deleted)"u8) || component.SequenceEqual(own);
+    }
+
+    /// <summary>
+    /// macOS: whether <paramref name="filefd"/> still has a name in <paramref name="dirfd"/>.
+    /// <c>F_GETPATH</c> fails with <c>ENOENT</c> once the name the file was opened through is
+    /// removed; the last component is not compared, as APFS may report another spelling of it.
+    /// </summary>
+    private static bool NamedOnMac(int dirfd, int filefd)
+    {
+        if (FdPath(filefd) is not { } file || FdPath(dirfd) is not { } dir)
+        {
+            return false;
+        }
+        var slash = Array.LastIndexOf(file, (byte)'/');
+        if (slash < 0)
+        {
+            return false;
+        }
+        var parent = new ReadOnlySpan<byte>(file, 0, slash == 0 ? 1 : slash);
+        return parent.SequenceEqual(new ReadOnlySpan<byte>(dir));
+    }
+
+    /// <summary>The target of a link as raw bytes; null if it cannot be read in full.</summary>
+    private static byte[]? ReadLink(string path)
+    {
+        var z = Libc.Z(path);
+        var buffer = new byte[4096];
+        nint n;
+        fixed (byte* p = z)
+        fixed (byte* b = buffer)
+        {
+            n = Libc.readlink(p, b, (nuint)buffer.Length);
+        }
+        return n < 0 || n >= buffer.Length ? null : new ReadOnlySpan<byte>(buffer, 0, (int)n).ToArray();
+    }
+
+    /// <summary>macOS: <c>fcntl(F_GETPATH)</c> of a descriptor as raw bytes; null if it fails.</summary>
+    private static byte[]? FdPath(int fd)
+    {
+        var buffer = stackalloc byte[1024 + 1];
+        buffer[1024] = 0;
+        if (Libc.fcntl(fd, 50 /* F_GETPATH */, buffer) != 0)
+        {
+            return null;
+        }
+        var n = 0;
+        while (n < 1024 && buffer[n] != 0)
+        {
+            n++;
+        }
+        return new ReadOnlySpan<byte>(buffer, n).ToArray();
+    }
+
     /// <summary>An opened directory reached without following links.</summary>
     private sealed class Dir(int fd, string path) : IDirHandle
     {
@@ -959,6 +1064,28 @@ internal sealed unsafe class PosixBackend : IBackend
                 throw;
             }
             return handle;
+        }
+
+        public bool StillNamed(string name, SafeFileHandle file)
+        {
+            var added = false;
+            file.DangerousAddRef(ref added);
+            try
+            {
+                var filefd = (int)file.DangerousGetHandle();
+                if (OperatingSystem.IsLinux())
+                {
+                    return NamedOnLinux(fd, filefd, name);
+                }
+                return !OperatingSystem.IsMacOS() || NamedOnMac(fd, filefd);
+            }
+            finally
+            {
+                if (added)
+                {
+                    file.DangerousRelease();
+                }
+            }
         }
 
         public void Mkdir(string name, uint mode)

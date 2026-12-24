@@ -256,6 +256,7 @@ internal static class VectorFormat
         ("content", ["content", "equals"]),
         ("count", ["count", "equals"]),
         ("mode", ["mode", "equals"]),
+        ("names", ["names", "like"]),
     ];
 
     private static readonly string[] CommonStep = ["op", "path", "expect"];
@@ -493,6 +494,10 @@ internal static class VectorFormat
             if (kind == "count" && !Json.IsInteger(entry["equals"]))
             {
                 Bad("count needs an integer in equals");
+            }
+            if (kind == "names" && !Json.IsString(entry["like"]))
+            {
+                Bad("names needs a string pattern in like");
             }
             if (kind == "mode")
             {

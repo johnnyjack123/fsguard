@@ -217,6 +217,59 @@ public sealed partial class ApiTests
         Fails(ErrorCode.InvalidPolicy, () => Guard.FromPolicy(json).Dispose());
     }
 
+    // --- derived names and backups (spec 10.3, 10.5) ------------------------------------------
+
+    private const string TrashPrefix = "20261224T120000Z-abcdef-";
+
+    [Fact]
+    public void Trash_names_that_fit_are_unchanged()
+    {
+        Assert.Equal(TrashPrefix + "a.txt", Guard.ShortenTrashName(TrashPrefix, "a.txt", utf16: true));
+        var exact = new string('x', 231);
+        Assert.Equal(TrashPrefix + exact, Guard.ShortenTrashName(TrashPrefix, exact, utf16: false));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Long_trash_names_keep_a_short_extension(bool utf16)
+    {
+        var name = Guard.ShortenTrashName(TrashPrefix, new string('t', 244) + ".txt", utf16);
+        Assert.Equal(TrashPrefix + new string('t', 227) + ".txt", name);
+        var longExt = Guard.ShortenTrashName(TrashPrefix, new string('t', 200) + "." + new string('x', 40), utf16);
+        Assert.Equal(TrashPrefix + new string('t', 200) + "." + new string('x', 30), longExt);
+        var dotted = Guard.ShortenTrashName(TrashPrefix, "." + new string('h', 240), utf16);
+        Assert.Equal(TrashPrefix + "." + new string('h', 230), dotted);
+    }
+
+    [Fact]
+    public void Long_trash_names_never_split_a_character()
+    {
+        var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 122)) + ".txt";
+        Assert.Equal(TrashPrefix + string.Concat(Enumerable.Repeat("\U0001F600", 113)) + ".txt",
+            Guard.ShortenTrashName(TrashPrefix, emoji, utf16: true));
+        var accents = new string('\u00e9', 120) + ".txt";
+        Assert.Equal(TrashPrefix + new string('\u00e9', 113) + ".txt", Guard.ShortenTrashName(TrashPrefix, accents, utf16: false));
+        Assert.Equal(TrashPrefix + accents, Guard.ShortenTrashName(TrashPrefix, accents, utf16: true));
+        var lone = new string('\uD800', 240);
+        Assert.Equal(TrashPrefix + new string('\uD800', 231), Guard.ShortenTrashName(TrashPrefix, lone, utf16: true));
+        Assert.Equal(TrashPrefix + new string('\uD800', 77), Guard.ShortenTrashName(TrashPrefix, lone, utf16: false));
+    }
+
+    [Fact]
+    public void A_backup_needs_read_on_the_target()
+    {
+        box.File("x.txt", "secret");
+        using var guard = RootGuard(Perms.Create | Perms.Modify, new RootOptions { Name = "root", Backup = true });
+        Fails(ErrorCode.PermissionMissing, () => guard.WriteText(R("x.txt"), "new"));
+        Assert.False(File.Exists(R("x.txt.bak")));
+        Assert.Equal("secret", File.ReadAllText(R("x.txt")));
+        Assert.False(guard.Explain("write", R("x.txt")).Allowed);
+        guard.WriteText(R("x.txt"), "new", new WriteOptions { Backup = false });
+        guard.WriteText(R("fresh.txt"), "f");
+        Assert.False(File.Exists(R("fresh.txt.bak")));
+    }
+
     [Fact]
     public void Policy_keys_of_1_0()
     {
