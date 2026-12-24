@@ -22,6 +22,7 @@ pub(crate) struct PolicySpec {
     pub require_marker: Option<bool>,
     pub dry_run: Option<bool>,
     pub trash_dir: Option<PathBuf>,
+    pub marker_id: Option<String>,
     pub temp: bool,
 }
 
@@ -36,6 +37,7 @@ const TOP_KEYS: &[&str] = &[
     "dry_run",
     "trash_dir",
     "temp",
+    "marker_id",
 ];
 const ROOT_KEYS: &[&str] = &[
     "path",
@@ -45,6 +47,7 @@ const ROOT_KEYS: &[&str] = &[
     "quota_bytes",
     "create",
     "backup",
+    "allow_filesystem_root",
 ];
 
 pub(crate) fn parse(
@@ -62,7 +65,7 @@ pub(crate) fn parse(
         return Err("'$schema' must be a string".into());
     }
     match obj.get("version") {
-        Some(v) if v.as_u64() == Some(1) => {}
+        Some(v) if v.is_u64() && v.as_u64() == Some(1) => {}
         Some(_) => return Err("'version' must be 1".into()),
         None => return Err("'version' is required".into()),
     }
@@ -85,11 +88,22 @@ pub(crate) fn parse(
             .as_str()
             .filter(|s| !s.is_empty())
             .ok_or("'trash_dir' must be a non-empty string")?;
-        spec.trash_dir = Some(resolve_path(&expand(s, vars)?, base));
+        spec.trash_dir =
+            Some(resolve_path(&expand(s, vars)?, base).map_err(|e| format!("trash_dir: {e}"))?);
+    }
+    if let Some(m) = obj.get("marker_id") {
+        let m = m.as_str().ok_or("'marker_id' must be a string")?;
+        check_marker_id(m)?;
+        spec.marker_id = Some(m.to_string());
     }
     for (i, r) in roots.iter().enumerate() {
-        spec.roots
-            .push(parse_root(r, vars, base).map_err(|e| format!("roots[{i}]: {e}"))?);
+        let root = parse_root(r, vars, base).map_err(|e| format!("roots[{i}]: {e}"))?;
+        if let Some(n) = &root.opts.name {
+            if spec.roots.iter().any(|o| o.opts.name.as_ref() == Some(n)) {
+                return Err(format!("roots[{i}]: the root name '{n}' is used twice"));
+            }
+        }
+        spec.roots.push(root);
     }
     Ok(spec)
 }
@@ -112,7 +126,7 @@ pub(crate) fn parse_root(
         .as_str()
         .filter(|s| !s.is_empty())
         .ok_or("'path' must be a non-empty string")?;
-    let path = resolve_path(&expand(path, vars)?, base);
+    let path = resolve_path(&expand(path, vars)?, base)?;
     let perms = match o.get("perms") {
         None => Perms::READ_ONLY,
         Some(Value::String(s)) => match s.as_str() {
@@ -138,7 +152,10 @@ pub(crate) fn parse_root(
     let mut opts = RootOptions::new(perms)
         .deny(string_list(o.get("deny"), "deny")?)
         .create(opt_bool(o.get("create"), "create")?.unwrap_or(false))
-        .backup(opt_bool(o.get("backup"), "backup")?.unwrap_or(false));
+        .backup(opt_bool(o.get("backup"), "backup")?.unwrap_or(false))
+        .allow_filesystem_root(
+            opt_bool(o.get("allow_filesystem_root"), "allow_filesystem_root")?.unwrap_or(false),
+        );
     if let Some(n) = o.get("name") {
         let n = n
             .as_str()
@@ -159,9 +176,8 @@ fn string_list(v: Option<&Value>, key: &str) -> Result<Vec<String>, String> {
             .iter()
             .map(|x| {
                 x.as_str()
-                    .filter(|s| !s.is_empty())
                     .map(str::to_string)
-                    .ok_or_else(|| format!("'{key}' entries must be non-empty strings"))
+                    .ok_or_else(|| format!("'{key}' entries must be strings"))
             })
             .collect(),
         Some(_) => Err(format!("'{key}' must be a list of strings")),
@@ -173,8 +189,9 @@ fn opt_u64(v: Option<&Value>, key: &str) -> Result<Option<u64>, String> {
         None => Ok(None),
         Some(x) => x
             .as_u64()
+            .filter(|&n| x.is_u64() && n <= MAX_INT)
             .map(Some)
-            .ok_or_else(|| format!("'{key}' must be a non-negative integer")),
+            .ok_or_else(|| format!("'{key}' must be an integer from 0 to 2^53 - 1")),
     }
 }
 
@@ -186,14 +203,38 @@ fn opt_bool(v: Option<&Value>, key: &str) -> Result<Option<bool>, String> {
     }
 }
 
-fn resolve_path(s: &str, base: Option<&Path>) -> PathBuf {
+/// The largest integer a policy may contain (spec 10.7).
+const MAX_INT: u64 = (1 << 53) - 1;
+
+/// Spec 10.2: 1 to 64 characters from `A-Z a-z 0-9 . _ -`.
+pub(crate) fn check_marker_id(m: &str) -> Result<(), String> {
+    if m.is_empty()
+        || m.len() > 64
+        || !m
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return Err(format!(
+            "invalid marker_id {m:?}: 1 to 64 characters from A-Z a-z 0-9 . _ -"
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_path(s: &str, base: Option<&Path>) -> Result<PathBuf, String> {
+    if s.is_empty() {
+        return Err("the path is empty after expansion".into());
+    }
     let p = PathBuf::from(s);
     if p.is_absolute() || looks_absolute(s) {
-        return p;
+        return Ok(p);
     }
     match base {
-        Some(b) => b.join(p),
-        None => std::env::current_dir().map(|c| c.join(&p)).unwrap_or(p),
+        Some(b) => Ok(b.join(p)),
+        // The process's current directory must never become a root by accident.
+        None => Err(format!(
+            "relative path '{s}' needs a policy file to be resolved against"
+        )),
     }
 }
 
@@ -203,7 +244,33 @@ fn looks_absolute(s: &str) -> bool {
         && (s.starts_with('\\') || s.starts_with('/') || s.as_bytes().get(1) == Some(&b':'))
 }
 
-/// Expands `${NAME}` and `${env:NAME}`.
+fn valid_name(n: &str) -> bool {
+    let mut b = n.bytes();
+    matches!(b.next(), Some(c) if c.is_ascii_alphabetic() || c == b'_')
+        && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+/// A variable's value is inserted literally; it must not be empty, contain NUL or a `..`
+/// component (an empty `${BASE}` would turn `${BASE}/data` into `/data`).
+fn check_value(name: &str, v: &str) -> Result<(), String> {
+    if v.is_empty() {
+        return Err(format!("variable '{name}' is empty"));
+    }
+    if v.contains('\0') {
+        return Err(format!("variable '{name}' contains NUL"));
+    }
+    let dotdot = if cfg!(windows) {
+        v.split(['/', '\\']).any(|c| c == "..")
+    } else {
+        v.split('/').any(|c| c == "..")
+    };
+    if dotdot {
+        return Err(format!("variable '{name}' contains a '..' component"));
+    }
+    Ok(())
+}
+
+/// Expands `${NAME}` and `${env:NAME}` (spec 10.7); values are not expanded again.
 pub(crate) fn expand(s: &str, vars: &HashMap<String, String>) -> Result<String, String> {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
@@ -214,13 +281,21 @@ pub(crate) fn expand(s: &str, vars: &HashMap<String, String>) -> Result<String, 
             .find('}')
             .ok_or_else(|| format!("unterminated variable in '{s}'"))?;
         let name = &after[..end];
-        let value = if let Some(env) = name.strip_prefix("env:") {
-            std::env::var(env).map_err(|_| format!("environment variable '{env}' is not set"))?
-        } else if let Some(v) = vars.get(name) {
+        let (env, bare) = match name.strip_prefix("env:") {
+            Some(e) => (true, e),
+            None => (false, name),
+        };
+        if !valid_name(bare) {
+            return Err(format!("invalid variable name '{name}' in '{s}'"));
+        }
+        let value = if env {
+            std::env::var(bare).map_err(|_| format!("environment variable '{bare}' is not set"))?
+        } else if let Some(v) = vars.get(bare) {
             v.clone()
         } else {
-            builtin(name).ok_or_else(|| format!("unknown variable '{name}'"))?
+            builtin(bare).ok_or_else(|| format!("unknown or unset variable '{bare}'"))?
         };
+        check_value(name, &value)?;
         out.push_str(&value);
         rest = &after[end + 1..];
     }
@@ -229,7 +304,7 @@ pub(crate) fn expand(s: &str, vars: &HashMap<String, String>) -> Result<String, 
 }
 
 fn env(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|v| !v.is_empty())
+    std::env::var(name).ok()
 }
 
 fn home() -> Option<String> {
@@ -250,14 +325,16 @@ fn builtin(name: &str) -> Option<String> {
         "XDG_CONFIG_HOME" | "XDG_DATA_HOME" | "XDG_CACHE_HOME" | "XDG_STATE_HOME"
             if !cfg!(windows) =>
         {
-            env(name).or_else(|| {
+            env(name).filter(|v| v.starts_with('/')).or_else(|| {
                 let sub = match name {
                     "XDG_CONFIG_HOME" => ".config",
                     "XDG_DATA_HOME" => ".local/share",
                     "XDG_CACHE_HOME" => ".cache",
                     _ => ".local/state",
                 };
-                home().map(|h| format!("{h}/{sub}"))
+                home()
+                    .filter(|h| !h.is_empty())
+                    .map(|h| format!("{h}/{sub}"))
             })
         }
         _ => None,

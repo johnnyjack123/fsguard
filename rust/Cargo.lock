@@ -6,6 +6,7 @@ version = 4
 name = "fsguard"
 version = "0.1.0"
 dependencies = [
+ "fsguard",
  "libc",
  "regex-lite",
  "serde_json",

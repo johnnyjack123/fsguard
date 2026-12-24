@@ -21,10 +21,12 @@
 //! ```
 //!
 //! The behaviour is defined by the language-neutral specification in the repository
-//! (`spec/SPEC.md`); Python, Node.js and C++ implementations behave the same way.
+//! (`spec/SPEC.md`); the Python, Node.js, C++, Dart and C# implementations behave the same way.
 
 mod error;
+mod fold;
 mod guard;
+mod json;
 #[cfg(target_os = "linux")]
 mod landlock;
 mod path;
@@ -32,11 +34,18 @@ mod pattern;
 mod perms;
 mod policy;
 mod sys;
+#[cfg(feature = "testing")]
+pub mod testing;
+mod unicode_tables;
 
 pub use error::{Code, Error, Op, OpenMode};
+pub use fold::fold;
+#[doc(hidden)]
+pub use fold::fold_code_points;
 pub use guard::{
-    AppendOptions, Decision, DeleteOptions, DeleteStats, DirEntry, DirOptions, Event, Grant, Guard,
-    Metadata, MoveOptions, RootOptions, SandboxStatus, TreeOptions, WriteOptions, MARKER,
+    AppendOptions, Decision, DeleteOptions, DeleteStats, Description, DirEntry, DirOptions, Event,
+    Grant, Guard, Metadata, MoveOptions, RootDescription, RootOptions, SandboxStatus, TreeOptions,
+    WriteOptions, DEFAULT_MARKER_ID, MARKER,
 };
 pub use path::safe_join;
 pub use perms::Perms;

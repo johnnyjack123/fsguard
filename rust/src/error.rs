@@ -13,6 +13,8 @@ pub enum Code {
     PermissionMissing,
     DeniedByPattern,
     LinkInPath,
+    /// The last component is a FIFO, socket or device file (spec 4.5 step 7).
+    SpecialFile,
     HardLink,
     ProcPath,
     RootProtected,
@@ -51,6 +53,7 @@ impl Code {
             Code::PermissionMissing => "permission-missing",
             Code::DeniedByPattern => "denied-by-pattern",
             Code::LinkInPath => "link-in-path",
+            Code::SpecialFile => "special-file",
             Code::HardLink => "hard-link",
             Code::ProcPath => "proc-path",
             Code::RootProtected => "root-protected",
@@ -86,6 +89,7 @@ impl Code {
             Code::PermissionMissing => "permission missing",
             Code::DeniedByPattern => "matches a deny pattern",
             Code::LinkInPath => "the last component is a link",
+            Code::SpecialFile => "a FIFO, socket or device file",
             Code::HardLink => "file has several hard links; in-place modification refused",
             Code::ProcPath => "paths through /proc are not allowed",
             Code::RootProtected => "a registered root cannot be deleted or moved",
@@ -122,6 +126,7 @@ impl Code {
                 | Code::PermissionMissing
                 | Code::DeniedByPattern
                 | Code::LinkInPath
+                | Code::SpecialFile
                 | Code::HardLink
                 | Code::ProcPath
                 | Code::RootProtected
@@ -152,6 +157,7 @@ const ALL_CODES: &[Code] = &[
     Code::PermissionMissing,
     Code::DeniedByPattern,
     Code::LinkInPath,
+    Code::SpecialFile,
     Code::HardLink,
     Code::ProcPath,
     Code::RootProtected,
@@ -244,10 +250,14 @@ pub enum Op {
     TempFile,
     TempDir,
     SafeJoin,
+    Canonical,
     AddRoot,
     RemoveRoot,
+    Grant,
     LoadPolicy,
     KernelSandbox,
+    /// The test helper of spec section 13.
+    CheckConfinement,
 }
 
 impl Op {
@@ -270,10 +280,13 @@ impl Op {
             Op::TempFile => "temp_file",
             Op::TempDir => "temp_dir",
             Op::SafeJoin => "safe_join",
+            Op::Canonical => "canonical",
             Op::AddRoot => "add_root",
             Op::RemoveRoot => "remove_root",
+            Op::Grant => "grant",
             Op::LoadPolicy => "load_policy",
             Op::KernelSandbox => "kernel_sandbox",
+            Op::CheckConfinement => "check_confinement",
         }
     }
 
@@ -316,10 +329,13 @@ impl FromStr for Op {
             "temp_file" => Op::TempFile,
             "temp_dir" => Op::TempDir,
             "safe_join" => Op::SafeJoin,
+            "canonical" => Op::Canonical,
             "add_root" => Op::AddRoot,
             "remove_root" => Op::RemoveRoot,
+            "grant" => Op::Grant,
             "load_policy" => Op::LoadPolicy,
             "kernel_sandbox" => Op::KernelSandbox,
+            "check_confinement" => Op::CheckConfinement,
             _ => return Err(()),
         })
     }
@@ -334,6 +350,18 @@ pub struct Error {
     target: Option<PathBuf>,
     detail: Option<String>,
     source: Option<io::Error>,
+    /// Boxed to keep `Result<_, Error>` small.
+    resolved: Option<Box<ResolvedPaths>>,
+}
+
+/// The resolved paths `C` where resolution got that far, for events and `explain` only: errors
+/// show the normalized paths (spec 7).
+#[derive(Debug, Default)]
+struct ResolvedPaths {
+    path: Option<PathBuf>,
+    target: Option<PathBuf>,
+    /// The error is about the destination of `copy` or `rename`.
+    dest_side: bool,
 }
 
 impl Error {
@@ -345,6 +373,36 @@ impl Error {
             target: None,
             detail: None,
             source: None,
+            resolved: None,
+        }
+    }
+
+    pub(crate) fn with_resolved(mut self, c: &Path) -> Self {
+        self.resolved.get_or_insert_with(Default::default).path = Some(c.to_path_buf());
+        self
+    }
+
+    /// The paths an event or `explain` shows: the resolved ones, but the normalized path for a
+    /// path denied by a pattern or rejected before resolution (spec 6.7, 9.1).
+    pub(crate) fn shown(&self) -> (PathBuf, Option<PathBuf>) {
+        let denied = self.code == Code::DeniedByPattern;
+        let r = self.resolved.as_deref();
+        let rpath = r.and_then(|r| r.path.clone());
+        let rtarget = r.and_then(|r| r.target.clone());
+        if r.is_some_and(|r| r.dest_side) {
+            let target = if denied {
+                self.target.clone()
+            } else {
+                rtarget.or_else(|| self.target.clone())
+            };
+            (rpath.unwrap_or_else(|| self.path.clone()), target)
+        } else {
+            let path = if denied {
+                self.path.clone()
+            } else {
+                rpath.unwrap_or_else(|| self.path.clone())
+            };
+            (path, self.target.clone())
         }
     }
 
@@ -370,8 +428,11 @@ impl Error {
     }
 
     /// Turns an error about the destination of `copy` or `rename` into one about the call.
-    pub(crate) fn into_target_of(mut self, src: &Path) -> Self {
-        self.target = Some(std::mem::replace(&mut self.path, src.to_path_buf()));
+    pub(crate) fn into_target_of(mut self, src_n: &Path, src_c: &Path) -> Self {
+        self.target = Some(std::mem::replace(&mut self.path, src_n.to_path_buf()));
+        let r = self.resolved.get_or_insert_with(Default::default);
+        r.target = r.path.replace(src_c.to_path_buf());
+        r.dest_side = true;
         self
     }
 
@@ -389,7 +450,8 @@ impl Error {
         self.op
     }
 
-    /// The path the operation was about (resolved where resolution got that far).
+    /// The path the operation was about: the normalized path of the call (spec 4.2), never the
+    /// resolved one, so a message never reveals a link's target or a denied entry's spelling.
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -466,6 +528,9 @@ impl From<Error> for io::Error {
 pub(crate) fn code_for_io(err: &io::Error) -> Code {
     if crate::sys::is_race(err) {
         return Code::RaceDetected;
+    }
+    if crate::sys::is_special(err) {
+        return Code::SpecialFile;
     }
     match err.kind() {
         io::ErrorKind::NotFound => return Code::NotFound,

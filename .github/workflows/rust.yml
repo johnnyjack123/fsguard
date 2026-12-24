@@ -38,6 +38,9 @@ jobs:
     steps: &rust-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      # The test helper ships a copy of the confinement catalogue (spec 13.2); it must not drift.
+      - run: cmp conformance/confinement/catalogue.json rust/src/testing/catalogue.json
+        shell: bash
       - run: cargo fmt --check
         working-directory: rust
       - run: cargo clippy --all-targets -- -D warnings

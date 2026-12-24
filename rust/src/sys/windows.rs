@@ -13,21 +13,23 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{
     CreateDirectoryW, CreateFileW, FileAttributeTagInfo, FileDispositionInfo,
-    FileDispositionInfoEx, FileFullDirectoryInfo, FileRenameInfo, FileRenameInfoEx, FindClose,
-    FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, GetFileInformationByHandle,
-    GetFileInformationByHandleEx, GetFinalPathNameByHandleW, SetFileInformationByHandle,
-    BY_HANDLE_FILE_INFORMATION, CREATE_NEW, DELETE, FILE_ATTRIBUTE_DIRECTORY,
-    FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO,
-    FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
-    FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, FILE_DISPOSITION_INFO_EX, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_FULL_DIR_INFO, FILE_GENERIC_WRITE, FILE_LIST_DIRECTORY,
+    FileDispositionInfoEx, FileFullDirectoryInfo, FileFullDirectoryRestartInfo, FileIdInfo,
+    FileRenameInfo, FileRenameInfoEx, FindClose, FindExInfoBasic, FindExSearchNameMatch,
+    FindFirstFileExW, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetFinalPathNameByHandleW, SetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, CREATE_NEW,
+    DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_ATTRIBUTE_TAG_INFO, FILE_DISPOSITION_FLAG_DELETE,
+    FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE, FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
+    FILE_DISPOSITION_INFO_EX, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_FULL_DIR_INFO, FILE_GENERIC_WRITE, FILE_ID_INFO, FILE_LIST_DIRECTORY,
     FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
     FILE_WRITE_DATA, OPEN_EXISTING, SYNCHRONIZE, WIN32_FIND_DATAW,
 };
 
-use super::{race, temp_name, Create, Info, Kind, Loc, OpenSpec};
+use super::{race, special, temp_name, Create, Id, Info, Kind, Loc, Mode, OpenSpec};
 
 const NAME_SURROGATE: u32 = 0x2000_0000;
+const IO_REPARSE_TAG_AF_UNIX: u32 = 0x8000_0023;
 const RENAME_REPLACE_IF_EXISTS: u32 = 1;
 const RENAME_POSIX_SEMANTICS: u32 = 2;
 const ERROR_INVALID_FUNCTION: i32 = 1;
@@ -40,21 +42,6 @@ fn wide_of(s: &str) -> Vec<u16> {
 }
 
 /// Strips the verbatim prefix so that results use the DOS form (`C:\…`, `\\server\share\…`).
-pub(crate) fn strip_verbatim(s: &str) -> String {
-    if let Some(r) = s.strip_prefix(r"\\?\UNC\") {
-        format!(r"\\{r}")
-    } else if let Some(r) = s.strip_prefix(r"\\?\") {
-        let b = r.as_bytes();
-        if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
-            r.to_string()
-        } else {
-            s.to_string()
-        }
-    } else {
-        s.to_string()
-    }
-}
-
 fn strip_verbatim_path(p: PathBuf) -> PathBuf {
     let w: Vec<u16> = p.as_os_str().encode_wide().collect();
     let unc = wide_of(r"\\?\UNC\");
@@ -66,7 +53,8 @@ fn strip_verbatim_path(p: PathBuf) -> PathBuf {
     }
     if w.starts_with(&vb) {
         let r = &w[vb.len()..];
-        if r.len() >= 2 && r[1] == b':' as u16 && (r[0] as u8 as char).is_ascii_alphabetic() {
+        if r.len() >= 2 && r[1] == b':' as u16 && r[0] < 0x80 && (r[0] as u8).is_ascii_alphabetic()
+        {
             return PathBuf::from(OsString::from_wide(r));
         }
     }
@@ -185,9 +173,13 @@ fn filetime(t: i64) -> Option<SystemTime> {
     Some(UNIX_EPOCH + Duration::from_nanos(unix_100ns as u64 * 100))
 }
 
+/// Every name-surrogate reparse point (symlink, junction, volume mount point, …) is a link
+/// (spec 4.5 step 6); a Unix domain socket is a special file.
 fn kind_of(attrs: u32, tag: u32) -> Kind {
     if attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0 && tag & NAME_SURROGATE != 0 {
         Kind::Link
+    } else if attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0 && tag == IO_REPARSE_TAG_AF_UNIX {
+        Kind::Other
     } else if attrs & FILE_ATTRIBUTE_DIRECTORY != 0 {
         Kind::Dir
     } else {
@@ -231,7 +223,45 @@ fn info(h: &impl AsRawHandle) -> io::Result<Info> {
         nlink: bh.nNumberOfLinks as u64,
         modified: filetime(ft),
         readonly: attrs & FILE_ATTRIBUTE_READONLY != 0,
+        ..Info::default()
     })
+}
+
+/// Volume serial number and file id (`FileIdInfo`, falling back to `nFileIndex`).
+fn id_of(h: &impl AsRawHandle) -> io::Result<Id> {
+    // SAFETY: plain-old-data out parameters of the sizes passed.
+    let mut fi: FILE_ID_INFO = unsafe { zeroed() };
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            raw(h),
+            FileIdInfo,
+            &mut fi as *mut _ as *mut c_void,
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    };
+    if ok != 0 {
+        return Ok((
+            fi.VolumeSerialNumber,
+            u128::from_le_bytes(fi.FileId.Identifier),
+        ));
+    }
+    let mut bh: BY_HANDLE_FILE_INFORMATION = unsafe { zeroed() };
+    if unsafe { GetFileInformationByHandle(raw(h), &mut bh) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((
+        u64::from(bh.dwVolumeSerialNumber),
+        (u128::from(bh.nFileIndexHigh) << 32) | u128::from(bh.nFileIndexLow),
+    ))
+}
+
+/// The identity of the entry at `p`, not following a final link; `None` if it does not exist.
+pub(crate) fn identity(p: &Path) -> io::Result<Option<Id>> {
+    match create(p, FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING) {
+        Ok(h) => id_of(&h).map(Some),
+        Err(e) if not_found_like(&e) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 fn set_info(h: &impl AsRawHandle, class: i32, data: *const c_void, len: usize) -> io::Result<()> {
@@ -318,9 +348,9 @@ pub(crate) fn canonicalize(p: &Path) -> io::Result<PathBuf> {
     std::fs::canonicalize(p).map(strip_verbatim_path)
 }
 
-/// The on-disk spelling of an existing entry's name (long name, stored case), not following it.
-pub(crate) fn on_disk_name(full: &Path) -> Option<OsString> {
-    let w = wide(full);
+/// The stored spelling of an existing entry's name (long name, stored case), not following it.
+pub(crate) fn stored_name(dir: &Path, name: &OsStr) -> Option<OsString> {
+    let w = wide(&dir.join(name));
     // SAFETY: zeroed POD out parameter, NUL-terminated input.
     let mut data: WIN32_FIND_DATAW = unsafe { zeroed() };
     let h = unsafe {
@@ -401,10 +431,13 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
     if inf.kind == Kind::Link {
         return Err(race("a link appeared at the checked path"));
     }
+    if inf.kind == Kind::Other {
+        return Err(special());
+    }
     Ok((File::from(h), inf, created))
 }
 
-pub(crate) fn mkdir(loc: &Loc) -> io::Result<()> {
+pub(crate) fn mkdir(loc: &Loc, _mode: u32) -> io::Result<()> {
     let full = loc.full();
     let _pin = pin_parent(&full)?;
     let w = wide(&full);
@@ -462,12 +495,14 @@ pub(crate) fn rename(src: &Loc, dst: &Loc, replace: bool) -> io::Result<()> {
 fn enumerate(h: &impl AsRawHandle) -> io::Result<Vec<(OsString, Info)>> {
     let mut out = Vec::new();
     let mut buf = vec![0u64; 8192];
+    // The first query restarts the scan: a handle enumerated before would continue at its end.
+    let mut class = FileFullDirectoryRestartInfo;
     loop {
         // SAFETY: buffer pointer and byte length match.
         let ok = unsafe {
             GetFileInformationByHandleEx(
                 raw(h),
-                FileFullDirectoryInfo,
+                std::mem::replace(&mut class, FileFullDirectoryInfo),
                 buf.as_mut_ptr() as *mut c_void,
                 (buf.len() * 8) as u32,
             )
@@ -511,6 +546,7 @@ fn enumerate(h: &impl AsRawHandle) -> io::Result<Vec<(OsString, Info)>> {
                         nlink: 1,
                         modified: filetime(mtime),
                         readonly: attrs & FILE_ATTRIBUTE_READONLY != 0,
+                        ..Info::default()
                     },
                 ));
             }
@@ -561,6 +597,28 @@ impl Dir {
     pub fn remove(&self, name: &OsStr, dir: bool) -> io::Result<()> {
         remove_path(&self.path.join(name), dir)
     }
+
+    /// Opens a regular file in this directory for reading (no link, no special file).
+    pub fn open_read(&self, name: &OsStr) -> io::Result<(File, Info)> {
+        let loc = Loc {
+            base: self.path.clone(),
+            rel: vec![name.to_os_string()],
+            base_id: None,
+        };
+        let spec = OpenSpec {
+            read: true,
+            write: false,
+            append: false,
+            create: Create::No,
+            mode: 0o666,
+        };
+        open_file(&loc, &spec).map(|(f, i, _)| (f, i))
+    }
+
+    /// Volume mount points are links on Windows; there is no device to compare.
+    pub fn dev(&self) -> io::Result<u64> {
+        Ok(0)
+    }
 }
 
 pub(crate) fn list(loc: &Loc) -> io::Result<Vec<(OsString, Info)>> {
@@ -572,10 +630,14 @@ pub(crate) fn write_atomic(
     src: &mut dyn Read,
     replace: bool,
     fsync: bool,
+    _mode: Mode,
 ) -> io::Result<u64> {
     let full = loc.full();
     let dir = full.parent().ok_or(io::ErrorKind::InvalidInput)?;
     let _pin = pin_dir(dir)?;
+    if lstat(loc)?.is_some_and(|i| i.kind == Kind::Other) {
+        return Err(special());
+    }
     for _ in 0..16 {
         let tmp = dir.join(temp_name(loc.name(), "tmp"));
         let h = match create(&tmp, GENERIC_WRITE | DELETE | SYNCHRONIZE, CREATE_NEW) {
