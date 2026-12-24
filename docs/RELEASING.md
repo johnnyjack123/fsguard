@@ -8,7 +8,12 @@
 2. Set the same version in `rust/Cargo.toml`, `python/pyproject.toml`,
    `python/src/fsguard/__init__.py`, `package.json`, `cpp/CMakeLists.txt`, `dart/pubspec.yaml`,
    `csharp/src/Fsguard/Fsguard.csproj`, `tools/bypass_scan.py` and `tools/check_update.py`
-   (`tools/tests/test_versions.py` checks that they agree). Merge to `main` and wait for green CI.
+   (`tools/tests/test_versions.py` checks that they agree), and also in
+   `cpp/include/fsguard/fsguard.hpp`, `dart/lib/src/confinement.dart` (`_version`),
+   `python/src/fsguard/testing.py` (`_VERSION`) and `package-lock.json`, which that test does not
+   check yet. Merge to `main` and wait for green CI. Work branches get CI only through their pull
+   requests; `main` runs it on push. When the macOS arm64 runners have no capacity, run
+   `system.yml` by hand with `macos_runner=macos-15-intel`.
 3. Tag that commit and push only the tag. The tag must be `vX.Y.Z` without a suffix; the release
    workflow refuses anything else.
 
