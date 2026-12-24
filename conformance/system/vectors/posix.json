@@ -542,6 +542,34 @@
         { "content": "A/f.txt", "equals": "two" },
         { "content": "A/f.txt.bak", "equals": "one" }
       ]
+    },
+    {
+      "id": "system/posix/file-root-created-gets-source-mode",
+      "description": "A copy or backup that creates a file root removed after registration gives it the source's permission bits, not 0666 reduced by the umask (spec 6.3, 10.3; finding F-05 of the final 1.0 review).",
+      "platforms": ["linux", "macos"],
+      "umask": "022",
+      "setup": [
+        { "file": "src/s.txt", "content": "s" },
+        { "chmod": "src/s.txt", "mode": "640" },
+        { "file": "out/copy.txt", "content": "gone" },
+        { "file": "out/f.txt", "content": "old" },
+        { "chmod": "out/f.txt", "mode": "640" },
+        { "file": "out/f.txt.bak", "content": "gone" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/src", "perms": "read-only" }, { "path": "${S}/out/copy.txt", "perms": "read-write" }, { "path": "${S}/out/f.txt", "perms": "read-write" }, { "path": "${S}/out/f.txt.bak", "perms": "read-write" }] },
+      "steps": [
+        { "op": "copy", "path": "${S}/src/s.txt", "target": "${S}/out/copy.txt", "prep": [{ "remove": "${S}/out/copy.txt" }], "expect": { "ok": true } },
+        { "op": "write", "path": "${S}/out/f.txt", "content": "new", "options": { "backup": true }, "prep": [{ "remove": "${S}/out/f.txt.bak" }], "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "out/copy.txt", "equals": "s" },
+        { "mode": "out/copy.txt", "equals": "640" },
+        { "content": "out/f.txt.bak", "equals": "old" },
+        { "mode": "out/f.txt.bak", "equals": "640" },
+        { "content": "out/f.txt", "equals": "new" },
+        { "mode": "out/f.txt", "equals": "640" },
+        { "count": "out", "equals": 3 }
+      ]
     }
   ]
 }

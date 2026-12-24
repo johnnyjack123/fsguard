@@ -27,6 +27,8 @@ def prep(cmds):
             elif "file" in c:
                 with open(c["file"], "w", encoding="utf-8") as f:
                     f.write(c.get("content", ""))
+            elif "remove" in c:
+                os.remove(c["remove"])
         except OSError:
             pass
 

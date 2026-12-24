@@ -179,7 +179,7 @@ def validate_vector(v: Any) -> List[str]:
         if exp is not None and (not isinstance(exp, dict) or set(exp) - EXPECT_KEYS):
             bad.append(f"step {st['op']}: unsupported expect {exp!r}")
         for c in st.get("prep", []):
-            if not (isinstance(c, dict) and (set(c) == {"mkdir"} or set(c) - {"content"} == {"file"})):
+            if not (isinstance(c, dict) and (set(c) in ({"mkdir"}, {"remove"}) or set(c) - {"content"} == {"file"})):
                 bad.append(f"step {st['op']}: unsupported prep {c!r}")
         if ("repeat" in st or "sync" in st) and "race" not in v:
             bad.append("repeat/sync steps need a race")
@@ -716,14 +716,15 @@ def run_vector(vec: Dict[str, Any], lang: str, cmd: List[str], opts: Options, xf
             policy = substitute(vec.get("policy", {"version": 1, "roots": []}), variables)
             steps = substitute(vec["steps"], variables)
             race = substitute(vec["race"], variables) if "race" in vec else None
-            if race is not None:
-                outside = [race[k] for k in RACE_PATH_KEYS if k in race and not inside(S, race[k])]
-                for st in steps:
-                    outside += [st[k] for k in ("sync",) if k in st and not inside(S, st[k])]
-                    outside += [c.get("mkdir") or c.get("file") for c in st.get("prep", [])
-                                if not inside(S, c.get("mkdir") or c.get("file"))]
-                if outside:
-                    raise SetupError(f"race paths outside the sandbox: {outside}")
+            outside = [race[k] for k in RACE_PATH_KEYS if k in race and not inside(S, race[k])] if race else []
+            for st in steps:
+                outside += [st[k] for k in ("sync",) if k in st and not inside(S, st[k])]
+                for c in st.get("prep", []):
+                    p = c.get("mkdir") or c.get("file") or c.get("remove")
+                    if not inside(S, p):
+                        outside.append(p)
+            if outside:
+                raise SetupError(f"race or prep paths outside the sandbox: {outside}")
         except SetupError as exc:
             result["setup_error"] = str(exc)
             return result

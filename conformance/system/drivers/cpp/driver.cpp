@@ -54,6 +54,8 @@ static void prep(const J::Value* cmds) {
         } else if (has(c, "file")) {
             std::ofstream f(fsguard::u8path(str(c, "file")), std::ios::binary);
             f << str(c, "content");
+        } else if (has(c, "remove")) {
+            fs::remove(fsguard::u8path(str(c, "remove")), ec);
         }
     }
 }

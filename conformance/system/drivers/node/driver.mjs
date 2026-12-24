@@ -10,6 +10,7 @@ const prep = (cmds) => {
     try {
       if (c.mkdir) fs.mkdirSync(c.mkdir, { recursive: true });
       else if (c.file) fs.writeFileSync(c.file, c.content ?? '');
+      else if (c.remove) fs.unlinkSync(c.remove);
     } catch { /* the attacker may have moved the folder; the next iteration retries */ }
   }
 };

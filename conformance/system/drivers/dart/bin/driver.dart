@@ -16,6 +16,8 @@ void prep(List? cmds) {
         Directory(c['mkdir']).createSync(recursive: true);
       } else if (c['file'] != null) {
         File(c['file']).writeAsStringSync(c['content'] ?? '');
+      } else if (c['remove'] != null) {
+        File(c['remove']).deleteSync();
       }
     } catch (_) {
       // The attacker may have moved the folder; the next iteration retries.

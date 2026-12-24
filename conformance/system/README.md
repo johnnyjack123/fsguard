@@ -211,7 +211,7 @@ Paths are relative to the sandbox and must stay inside it (no absolute paths, no
 | `for` | `explain`: the operation to explain |
 | `options` | `atomic`, `overwrite`, `create_parents`, `backup`, `fsync`, `create`, `parents`, `exist_ok`, `marker`, `max_files`, `max_bytes`, `require_marker`, `contents_only`, `missing_ok`, `permanent` |
 | `expect` | required for every step of a non-race vector, see below |
-| `repeat`, `sync`, `prep` | race vectors: iterations, the pause directory shared with the attacker, and plain-API preparation (`{"mkdir": p}`, `{"file": p, "content": c}`) before each iteration |
+| `repeat`, `sync`, `prep` | race vectors: iterations and the pause directory shared with the attacker; `prep`, also in other vectors: plain-API preparation (`{"mkdir": p}`, `{"file": p, "content": c}`, `{"remove": p}` for a file) before the step or each iteration, inside the sandbox |
 
 `expect`:
 

@@ -40,6 +40,8 @@ fn prep(cmds: &Value) {
             let _ = std::fs::create_dir_all(p);
         } else if let Some(p) = c.get("file").and_then(Value::as_str) {
             let _ = std::fs::write(p, s(c, "content"));
+        } else if let Some(p) = c.get("remove").and_then(Value::as_str) {
+            let _ = std::fs::remove_file(p);
         }
     }
 }

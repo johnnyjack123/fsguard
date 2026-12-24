@@ -14,6 +14,7 @@ static void Prep(JsonNode? cmds)
         {
             if (c!["mkdir"] is JsonNode m) Directory.CreateDirectory((string)m!);
             else if (c["file"] is JsonNode f) File.WriteAllText((string)f!, (string?)c["content"] ?? "");
+            else if (c["remove"] is JsonNode r) File.Delete((string)r!);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
