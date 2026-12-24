@@ -259,7 +259,7 @@ public sealed partial class ApiTests
     [Fact]
     public void A_backup_needs_read_on_the_target()
     {
-        box.File("x.txt", "secret");
+        box.File("root/x.txt", "secret");
         using var guard = RootGuard(Perms.Create | Perms.Modify, new RootOptions { Name = "root", Backup = true });
         Fails(ErrorCode.PermissionMissing, () => guard.WriteText(R("x.txt"), "new"));
         Assert.False(File.Exists(R("x.txt.bak")));
