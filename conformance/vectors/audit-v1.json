@@ -821,7 +821,7 @@
     },
     {
       "id": "audit-v1/backup-needs-read",
-      "description": "A write that makes a backup needs read on the target; without it nothing changes, and writes without a backup need no read (10.3).",
+      "description": "A write that makes a backup needs read on the target, also in explain with the root's backup setting; without it nothing changes, and writes without a backup need no read (6.7, 10.3).",
       "setup": [
         {
           "file": "w/x.txt",
@@ -850,6 +850,23 @@
         ]
       },
       "steps": [
+        {
+          "op": "explain",
+          "for": "write",
+          "path": "${S}/w/x.txt",
+          "expect": {
+            "allowed": false,
+            "code": "permission-missing"
+          }
+        },
+        {
+          "op": "explain",
+          "for": "write",
+          "path": "${S}/w/fresh.txt",
+          "expect": {
+            "allowed": true
+          }
+        },
         {
           "op": "write",
           "path": "${S}/w/x.txt",
@@ -915,6 +932,95 @@
         {
           "count": "w",
           "equals": 3
+        }
+      ]
+    },
+    {
+      "id": "audit-v1/file-root-backup-no-temp-outside",
+      "description": "A write with backup where target and backup are file roots in a folder that is no root writes the backup in place: nothing else appears in the folder, and both roots keep working (6.2, 10.3).",
+      "setup": [
+        {
+          "file": "A/f.txt",
+          "content": "one"
+        },
+        {
+          "file": "A/f.txt.bak",
+          "content": "old"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/A/f.txt",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/A/f.txt.bak",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${S}/A/f.txt",
+          "content": "two",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/A/f.txt.bak",
+          "expect": {
+            "ok": true,
+            "content": "one"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/A/f.txt",
+          "content": "three",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "read",
+          "path": "${S}/A/f.txt.bak",
+          "expect": {
+            "ok": true,
+            "content": "two"
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/A/f.txt.bak",
+          "content": "direct",
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "count": "A",
+          "equals": 2
+        },
+        {
+          "content": "A/f.txt",
+          "equals": "three"
+        },
+        {
+          "content": "A/f.txt.bak",
+          "equals": "direct"
         }
       ]
     },

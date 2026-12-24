@@ -21,11 +21,12 @@ path actually leads to, so a link, junction or rename that exists when the opera
 leads it outside the registered roots. How far an implementation also closes the window between
 check and use, while another process changes things during the operation, is defined per
 implementation and platform in section 8, together with its documented limits: Node.js namespace
-operations outside Linux, Windows directory handles that allow delete sharing (Python, Dart, C#),
-and on Linux and macOS an in-place modification of a file that another process hard-links into a
-root and unlinks again right after the open. An atomic `write` into a directory root replaces the
-file instead of writing through it and is not affected by the last limit; writes, copies and
-backups onto a file root are in place (6.2).
+operations on macOS, Windows directory handles that allow delete sharing (Python, Dart, C#), and
+on POSIX systems other than Linux with `/proc` a narrow window for an in-place modification of a
+file that another process hard-links into a root and unlinks again during the operation ("Hard
+links on POSIX"). An atomic `write` into a directory root replaces the file instead of writing
+through it and is not affected by the last limit; writes, copies and backups onto a file root are
+in place (6.2).
 
 It is **not** a security boundary against malicious code in the same process. Code that wants to
 bypass the guard can call the operating system directly. The optional kernel sandbox (section 11)
@@ -515,7 +516,8 @@ and `granted` list permission names in the order `read, create, modify, delete, 
 `open`, `op` is `open:r`, `open:w`, `open:a`, `open:x` or `open:r+`. For `delete_tree` only the top
 path is examined. Quotas are checked as if the operation added no bytes, so `explain` reports
 `quota-exceeded` only when the usage already exceeds a quota. Options are the defaults (for
-`write`, `overwrite` is true).
+`write`, `overwrite` is true and `backup` is the governing root's setting, so replacing a regular
+file in a root with `backup` also requires `read`, 10.3).
 
 `check(op, path, target?)` raises the error that `explain` describes. It exists for paths that must
 be handed to code outside the guard (a third-party library that opens files itself); the gap
@@ -592,14 +594,24 @@ Requirements for every implementation, independent of the level:
   (`O_NONBLOCK`, cleared after the check) and check the type with `fstat` (`special-file`), so a
   FIFO can never hang the program; in-place modifications check the link count on the opened
   handle before the first byte is changed (`hard-link`). A check on the path alone could be
-  raced by replacing the file with a hard link after the check. A process that removes the opened
-  name right after the open lowers the count on the handle to 1 while the file keeps its name
-  outside the root; on Windows, in-place modifications therefore open the file without
-  `FILE_SHARE_DELETE`, so the opened name can be neither removed nor renamed until the operation
-  ends. Delete sharing is checked per name: other names of the file can still be removed, which
-  only leaves the file with its name inside the root. A stream returned by `open` in a writing
-  mode blocks deleting and renaming its file the same way until the caller closes it. POSIX has no
-  such interface; see "Hard links on POSIX" below.
+  raced by replacing the file with a hard link after the check.
+- **In-place modifications open the entry the decision saw.** An existing file is opened without
+  `O_CREAT` (`OPEN_EXISTING`; if it is gone by then, the operation fails with `not-found` and
+  creates nothing), and the identity of the opened handle (device and inode, volume serial and
+  file id) MUST equal the identity the decision saw; otherwise the handle is closed before a byte
+  changes and the operation fails with `race-detected`. A missing file is created
+  only exclusively (`O_CREAT | O_EXCL`, `CREATE_NEW`); if the name exists by then, the operation
+  fails with `race-detected` and never falls back to opening what appeared.
+- **Opened names stay in place on Windows.** A process that removes the opened name right after
+  the open lowers the count on the handle to 1 while the file keeps its name outside the root; on
+  Windows, in-place modifications therefore open the file without `FILE_SHARE_DELETE`, so the
+  opened name can be neither removed nor renamed until the operation ends. Delete sharing is
+  checked per name: other names of the file can still be removed, which only leaves the file with
+  its name inside the root, and new names can be added (`CreateHardLink` on the open file), which
+  needs the right to create entries at that place and gives nothing that moving the file in and out
+  of the root would not. A stream returned by `open` in a writing mode blocks deleting and renaming
+  its file the same way until the caller closes it. POSIX has no such interface; see "Hard links
+  on POSIX" below.
 - **Own artifacts are cleaned up.** When an operation detects a race after it created something
   (a directory, an empty file, a temporary file), it removes what it created through its handle
   before raising `race-detected`.
@@ -622,22 +634,47 @@ handles, so they reach the objects that were checked and no others, and entries 
 verified afterwards and removed again on a mismatch (`race-detected`).
 
 **Hard links on POSIX.** No POSIX interface keeps a name from being removed while the file is
-open, so the link-count check of in-place modifications has a window on Linux and macOS: a
-process hard-links a file from outside the roots into a root, waits until the guard has opened
-it, and removes the link before the count is read. The count then reads 1 and the modification
-goes into the outside file. This is a documented limit of every implementation, not a bug of one.
-It needs all of the following:
+open. Without further checks a process could hard-link a file from outside the roots into a root,
+wait until the guard has opened it, and remove the link before the count is read: the count then
+reads 1 and the modification goes into the outside file. The 1.0 re-verification measured this
+against every implementation that only checked the count. After the checks above (identity equal
+to the decision, exclusive creation, count 1 on the handle), an in-place modification of an
+existing file on POSIX MUST also check that the opened name is still in place, before the first
+byte changes:
 
-- the process may create the hard link: Linux with `fs.protected_hardlinks=1` (the default of
-  common distributions) allows it only for files the process owns or may read and write; macOS has
-  no such restriction;
+- **Linux** (with `/proc`): take the parent directory's lock by removing a name that does not
+  exist in it (`unlinkat(parent, ".fsguard-lock-<random>", 0)`, expecting `ENOENT`; the kernel
+  holds the same lock while it removes a name, until the name is gone from its cache), then read
+  `/proc/self/fd/<n>` of the file's handle: it MUST be the path of the parent directory's handle
+  (read the same way) followed by `/` and one component, and that component MUST NOT end with the
+  suffix ` (deleted)` that marks a removed name, unless it is exactly the opened name. The
+  component is not compared otherwise: on a case-insensitive directory the kernel may report
+  another spelling of the same name. Without the lock the check is not enough: the kernel lowers
+  the link count before it drops the name. Without `/proc` the check is skipped.
+- **macOS**: `fcntl(F_GETPATH)` on the file's handle MUST succeed (it fails with `ENOENT` once
+  the name the file was opened through is removed) and name an entry of the parent directory, as
+  `fcntl(F_GETPATH)` on the parent's handle reports it. Node.js, which has no `fcntl`, looks the
+  name up again instead and compares its identity with the handle.
+
+Otherwise the handle is closed before a byte changes and the operation fails with `race-detected`.
+On Linux with `/proc` this closes the window. On macOS, on Linux without `/proc` and on other
+POSIX systems a narrow window remains, a documented limit of every implementation; it needs all of
+the following:
+
+- the process may write and search in the directory inside the root that holds the file;
+- the process may create the hard link: the outside file lies on the same file system (hard links
+  never cross file systems, on Linux not even two mounts of one file system: `EXDEV`), and Linux
+  with `fs.protected_hardlinks=1` allows links only to files the process owns or may read and
+  write, so the process gains nothing beyond its own rights. The kernel's default is 0; systemd
+  sets 1. macOS and the BSDs have no such restriction;
 - the process may remove the link again: in a sticky directory only if it owns the file or the
   directory;
 - the guarded program may write the outside file;
 - the operation modifies the file in place: `append`, `open` in a writing mode, `write` with
   `atomic: false` or on a file root, and backups and copies onto a file root;
-- the file lies on the same file system as the outside file (hard links never cross file
-  systems).
+- the process wins two races: its link must already be gone when the decision reads the entry's
+  attributes (a removal between the name lookup and the attribute read shows the outside file with
+  a count of 1), and again between the guard's checks on the handle and the first write.
 
 The default atomic `write` into a directory root creates a new file and renames it over the
 entry, so it never writes through an existing file. Programs whose roots are writable by untrusted
@@ -654,7 +691,7 @@ the final rename of an atomic `write`, `copy` or backup:
 | Linux without `/proc` | verified | checked |
 | macOS 11 and later | race-free (`O_NOFOLLOW_ANY`) | checked, narrowed by `/.vol` |
 | macOS 10.15 | verified | checked, narrowed by `/.vol` |
-| Windows | verified | checked, narrowed by pins |
+| Windows | verified | pinned (checked where no pin can be created) |
 
 - On Linux every directory is opened component by component from the root's descriptor, never
   following a link, and operations address names inside it as `/proc/self/fd/<fd>/<name>`, which
@@ -662,27 +699,36 @@ the final rename of an atomic `write`, `copy` or backup:
 - **Narrowed by `/.vol`** (macOS) is still **checked**: namespace calls address a directory as
   `/.vol/<device>/<inode>/<name>`, so a directory that moved is still found, but a link swapped in
   while the kernel looks that path up is followed.
-- **Narrowed by pins** (Windows) is still **checked**: before the system call the guard creates a
-  pin file `.fsguard-pin-<random>.tmp`, opened without sharing and delete-on-close, in each
-  directory involved and verifies that it lies in the checked directory; while it is open NTFS
-  refuses to rename that directory or any directory above it, like a parent held without delete
-  sharing. Pins are created only in directories inside a directory root (the guard creates nothing
-  next to a file root, 6.2); where none can be created the operation stays checked without one.
+- **Pinned** (Windows): before the system call the guard creates a pin file
+  `.fsguard-pin-<random>.tmp`, opened without sharing and delete-on-close, in each directory
+  involved and verifies that it lies in the checked directory; while it is open NTFS refuses to
+  rename or remove that directory or any directory above it, like a parent held without delete
+  sharing, so the path keeps naming the checked directory and the operation cannot be redirected
+  (the 1.0 re-verification measured no hit). Pins are created only in directories inside a
+  directory root (the guard creates nothing next to a file root, 6.2); where none can be created
+  (no right to create files there, a read-only volume) the operation is **checked**.
 
 At the checked level the Node.js implementation MUST re-verify the parent directory's identity
 immediately before and after each namespace system call and clean up its own artifacts, but a
 concurrent process that swaps a directory for a link inside a root at the right moment can still
 redirect a namespace operation (the 0.1.0 audit measured up to 38 % hits per attempt with a
-dedicated attacker on Linux, before 1.0 added the `/proc` walk). Programs whose roots are writable by
-untrusted processes SHOULD use Node.js only on Linux with `/proc`, or another implementation.
+dedicated attacker on Linux, before 1.0 added the `/proc` walk and the pins; the 1.0
+re-verification measured no hit on Linux and Windows and hits on macOS). Programs whose roots are
+writable by untrusted processes SHOULD NOT use Node.js at the checked level (macOS, Linux without
+`/proc`, Windows directories where no pin can be created) and SHOULD use another implementation
+there.
 Node.js MUST treat every name-surrogate reparse point as a link, including volume mount points,
 which `fs.lstat` reports as directories.
 
 On Windows, libuv offers no share mode that denies only deletion, so Node.js opens in-place
 modifications (including copies and backups onto a file root) without any sharing
-(`UV_FS_O_EXLOCK`): while it modifies a file in place or holds a writing stream, other programs
-cannot even read that file (they get a sharing violation, `EBUSY` in Node.js), and this guard's
-own operations on it fail with `io-error`.
+(`UV_FS_O_EXLOCK`). Windows checks sharing in both directions: while Node.js modifies a file in
+place or holds a writing stream, other programs cannot even read that file (they get a sharing
+violation, `EBUSY` in Node.js) and this guard's own operations on it fail with `io-error`; and
+while any other program has the file open, even only for reading, Node.js cannot open it for an
+in-place modification. It MAY retry such an open for a short bounded time (Node.js: five times
+10 ms) and then fails with `io-error`. Programs whose files are read by others while they write
+them SHOULD use atomic writes there.
 
 ## 9. Audit hook and dry run
 
@@ -1150,7 +1196,9 @@ the call (Python's `TypeError`), nothing more is needed. A binding that takes op
 maps or keyword dictionaries at run time (Node.js: the `Guard` constructor, root options, the
 options of every operation and of the test helper; Python: options passed through `**kwargs`)
 MUST reject an unknown name before doing anything, with `invalid-policy` and a message that names
-the closest valid option (`did you mean "dryRun"?`) or the method that sets it.
+the closest valid option (`did you mean "dryRun"?`) or the method that sets it. Like a call the
+language itself rejects, such a call reports no audit event. Policy documents and root entries
+read from them are strict already (10.7); implementations MAY name the closest key there as well.
 
 Dart: `ConfinementError` extends `Error` rather than `package:test`'s `TestFailure`, which lives in
 `test_api`; `flutter_test` pins `test_api` to one version per Flutter release, so a runtime

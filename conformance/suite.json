@@ -3,7 +3,7 @@
   "files": {
     "audit-findings.json": 18,
     "audit-fs.json": 32,
-    "audit-v1.json": 19,
+    "audit-v1.json": 20,
     "audit-verify.json": 11,
     "basics.json": 19,
     "confinement.json": 3,
@@ -19,5 +19,5 @@
     "safe-join.json": 2,
     "v1.json": 35
   },
-  "total": 1776
+  "total": 1777
 }

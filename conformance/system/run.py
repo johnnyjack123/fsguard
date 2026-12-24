@@ -94,7 +94,8 @@ OPTION_KEYS = {"atomic", "overwrite", "create_parents", "backup", "fsync", "crea
 SUCCESS_FIELDS = {"content", "kind", "size", "value", "entries", "kinds", "stats", "allowed", "code", "mode",
                   "parent_mode"}
 EXPECT_KEYS = {"ok", "error", "error_any"} | SUCCESS_FIELDS
-RACE_KEYS = {"kind", "dir", "decoy", "decoy_root", "sync", "link", "stash", "file", "decoy_file", "hold_us", "unlink"}
+RACE_KEYS = {"kind", "dir", "decoy", "decoy_root", "sync", "link", "stash", "file", "decoy_file", "hold_us", "unlink",
+             "relink", "relink_hold_us"}
 RACE_PATH_KEYS = ("dir", "decoy", "decoy_root", "sync", "stash", "file", "decoy_file")
 FILE_TYPES = {"file", "dir", "link", "fifo", "socket", "char", "block"}
 

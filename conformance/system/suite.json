@@ -2,9 +2,9 @@
   "$comment": "Vector files of the tier-2 suite and their vector counts (checked by run.py; update with python conformance/system/run.py --write-suite after adding vectors on purpose).",
   "files": {
     "casefold.json": 19,
-    "posix.json": 30,
-    "race.json": 73,
+    "posix.json": 31,
+    "race.json": 80,
     "windows.json": 11
   },
-  "total": 133
+  "total": 141
 }

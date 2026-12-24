@@ -522,6 +522,26 @@
         { "decoy_intact": "decoy", "files": ["d.txt"] },
         { "content": "root/t/own.txt", "equals": "own" }
       ]
+    },
+    {
+      "id": "system/posix/file-root-backup-folder-not-writable",
+      "description": "write with backup where target and backup are file roots in a folder that is no root and allows no new entries (mode 0555): the backup is written in place, so it works and nothing appears next to the file roots (spec 10.3; finding N-03 of the 1.0 file-system re-verification).",
+      "platforms": ["linux", "macos"],
+      "setup": [
+        { "file": "A/f.txt", "content": "one" },
+        { "file": "A/f.txt.bak", "content": "old" },
+        { "chmod": "A", "mode": "0555" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A/f.txt", "perms": "read-write" }, { "path": "${S}/A/f.txt.bak", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/A/f.txt", "content": "two", "options": { "backup": true }, "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/A/f.txt.bak", "expect": { "ok": true, "content": "one" } }
+      ],
+      "after": [
+        { "count": "A", "equals": 2 },
+        { "content": "A/f.txt", "equals": "two" },
+        { "content": "A/f.txt.bak", "equals": "one" }
+      ]
     }
   ]
 }

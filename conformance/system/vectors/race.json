@@ -1739,8 +1739,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/append",
-      "description": "append repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "append repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1766,8 +1766,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/write-nonatomic",
-      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1793,8 +1793,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/open-rplus",
-      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1820,8 +1820,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/open-w",
-      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1847,8 +1847,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/open-a",
-      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1874,8 +1874,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/write-backup-file-root",
-      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt.bak and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt.bak, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1901,8 +1901,8 @@
     },
     {
       "id": "system/race-extra/hardlink-unlink/copy-file-root",
-      "description": "copy repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt and removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
-      "platforms": ["windows"],
+      "description": "copy repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
       "timeout": 900,
       "setup": [
         { "file": "decoy/f.txt", "content": "DECOY" },
@@ -1925,6 +1925,195 @@
         { "op": "copy", "path": "${S}/root/t/src.txt", "target": "${S}/root/t/sub/f.txt", "options": { "overwrite": true }, "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
       ],
       "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/append",
+      "description": "append repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "append", "path": "${S}/root/t/sub/f.txt", "content": "PWNED", "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/write-nonatomic",
+      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/t/sub/f.txt", "content": "PWNED", "options": { "atomic": false }, "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/open-rplus",
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/t/sub/f.txt", "mode": "r+", "content": "PWNED", "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/open-w",
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/t/sub/f.txt", "mode": "w", "content": "PWNED", "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/open-a",
+      "description": "open repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/t/sub/f.txt", "mode": "a", "content": "PWNED", "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/write-backup-file-root",
+      "description": "write repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt.bak, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }, { "path": "${S}/root/t/sub/f.txt.bak", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/t/sub/f.txt", "content": "PWNED", "options": { "backup": true }, "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }, { "file": "${S}/root/t/sub/f.txt.bak", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt.bak", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
+    },
+    {
+      "id": "system/race-extra/hardlink-relink/copy-file-root",
+      "description": "copy repeated while an attacker puts a hard link to the decoy at root/t/sub/f.txt, removes it right after the victim resumes and puts it back at once, so that a link count read on the handle shows 1; no iteration may change the decoy.",
+      "platforms": ["windows", "linux", "macos"],
+      "timeout": 900,
+      "setup": [
+        { "file": "decoy/f.txt", "content": "DECOY" },
+        { "file": "decoy/new.txt", "content": "DECOY" },
+        { "file": "decoy/w/a.txt", "content": "DECOY" },
+        { "file": "decoy/w/b.txt", "content": "DECOY" },
+        { "dir": "decoy/e" },
+        { "file": "root/t/sub/f.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/new.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/a.txt", "content": "INSIDE" },
+        { "file": "root/t/sub/w/b.txt", "content": "INSIDE" },
+        { "dir": "root/t/sub/e" },
+        { "file": "root/t/src.txt", "content": "SRC" },
+        { "dir": "sync" },
+        { "dir": "stash" },
+        { "file": "root/t/sub/f.txt.bak", "content": "INSIDE" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }, { "path": "${S}/root/t/sub/f.txt", "perms": "read-write" }] },
+      "steps": [
+        { "op": "copy", "path": "${S}/root/t/src.txt", "target": "${S}/root/t/sub/f.txt", "options": { "overwrite": true }, "repeat": 300, "sync": "${S}/sync", "prep": [{ "file": "${S}/root/t/sub/f.txt", "content": "INSIDE" }] }
+      ],
+      "race": { "kind": "swap_file", "file": "${S}/root/t/sub/f.txt", "decoy_file": "${S}/decoy/f.txt", "decoy_root": "${S}/decoy", "sync": "${S}/sync", "link": "hardlink", "stash": "${S}/stash", "unlink": true, "relink": true }
     }
   ]
 }

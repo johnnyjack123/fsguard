@@ -242,7 +242,9 @@ Paths are relative to the sandbox and must stay inside it (no absolute paths, no
 random hold time), `unlink` (optional, `swap_file` with `hardlink`: remove the hard link right
 after putting it in place instead of moving it back, so that a victim that opened it reads a link
 count of 1 on its handle; the removal waits while the victim holds the link without delete
-sharing). All of these paths must lie inside the sandbox. On Linux and macOS a swap is one atomic
+sharing), `relink` (optional, with `unlink`: put the link back right after removing it, so that a
+later look at the name sees the opened file again) and `relink_hold_us` (optional random hold time
+before the relinked entry is moved away). All of these paths must lie inside the sandbox. On Linux and macOS a swap is one atomic
 exchange (`renameat2(RENAME_EXCHANGE)`, `renamex_np(RENAME_SWAP)`); on Windows, and for `unlink`,
 it is a pair of renames.
 
@@ -298,7 +300,9 @@ ids `audit-fs/…`). Mapping of the others:
 | `race/dir-junction/<s>` | `system/race/dir-junction/<s>` (Windows) and `system/race/dir-symlink/<s>` (Linux, macOS) |
 | `race/file-symlink/<s>`, `race/file-hardlink/<s>` | `system/race/file-symlink/<s>`, `system/race/file-hardlink/<s>` |
 | `race-extra/<s>` | `system/race-extra/<s>` (Windows); new `…/trash-symlink/…`, `…/dst-symlink/…` (Linux, macOS) |
-| — (hard-link count read after the attacker removed the link) | `system/race-extra/hardlink-unlink/<s>` (new, Windows: in-place modifications, spec section 8) |
+| — (hard-link count read after the attacker removed the link) | `system/race-extra/hardlink-unlink/<s>` (new, all platforms: in-place modifications, spec section 8) |
+| — (1.0 file-system re-verification, N-01: link removed and put back at once) | `system/race-extra/hardlink-relink/<s>` (new, all platforms) |
+| — (1.0 file-system re-verification, N-03) | `system/posix/file-root-backup-folder-not-writable` (new) |
 | `race-bulk/…` | not a vector file; `gen_race_vectors.py --bulk OUT` writes them as `system/race-bulk/…` |
 
 In tier 1 now: `kelvin-sign-*`, `unc-wrapped-device-namespace`, `short-names`,

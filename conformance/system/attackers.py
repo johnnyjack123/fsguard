@@ -342,6 +342,17 @@ class Attacker:
             # meantime now reads a link count of 1 on its handle although the decoy still names
             # the file. While the victim holds it without delete sharing the removal waits.
             self._retry(self._unlink_link(d))
+            if self.spec.get("relink") and not os.path.lexists(d):
+                # Put the decoy link back at once: a victim that read the count of 1 and then
+                # compares the name with its handle (lstat identity) sees the same file again.
+                try:
+                    os.link(self.spec["decoy_file"], d)
+                    self.stats["relinked"] = self.stats.get("relinked", 0) + 1
+                    if self.spec.get("relink_hold_us"):
+                        time.sleep(self.spec["relink_hold_us"] / 1e6 * random.random())
+                    self._retry(lambda: os.rename(d, lnk))
+                except OSError:
+                    pass
         elif self._is_link(d):
             self._retry(lambda: os.rename(d, lnk))
         if os.path.lexists(d):
