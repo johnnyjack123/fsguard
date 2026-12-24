@@ -160,6 +160,10 @@ inline void remove_tree(const fs::path& p) {
         return;
     }
     if (S_ISDIR(st.st_mode)) {
+        // A vector may have taken away the owner's rights (chmod); lstat said this is no link.
+        if ((st.st_mode & S_IRWXU) != S_IRWXU) {
+            ::chmod(p.c_str(), static_cast<mode_t>((st.st_mode & 07777) | S_IRWXU));
+        }
         std::error_code ec;
         for (fs::directory_iterator it(p, ec), end; !ec && it != end; it.increment(ec)) {
             remove_tree(it->path());

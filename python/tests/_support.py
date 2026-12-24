@@ -35,6 +35,9 @@ def remove_tree(path: str) -> None:
             os.unlink(path)
         return
     if stat.S_ISDIR(st.st_mode):
+        if not IS_WINDOWS and st.st_mode & 0o700 != 0o700:
+            # A vector's chmod setup may leave a directory that cannot be listed or emptied.
+            os.chmod(path, 0o700)
         for name in os.listdir(path):
             remove_tree(os.path.join(path, name))
         os.rmdir(path)
@@ -98,9 +101,88 @@ def capabilities() -> frozenset[str]:
             caps.add("case-insensitive-fs")
         else:
             caps.add("case-sensitive-fs")
+        if not IS_WINDOWS:
+            # On Windows os.chmod only toggles the read-only attribute.
+            mode_probe = os.path.join(probe, "f")
+            os.chmod(mode_probe, 0o640)
+            if stat.S_IMODE(os.lstat(mode_probe).st_mode) == 0o640:
+                caps.add("posix-modes")
     finally:
         remove_tree(probe)
     return frozenset(caps)
+
+
+CONFORMANCE_STATUSES = ("PASS", "FAIL", "XFAIL", "XPASS", "SKIP")
+_MAX_REASON = 600
+
+
+def one_line(text: str) -> str:
+    """Collapse ``text`` to a single ASCII line, so CI logs and their parsers stay readable."""
+    flat = "".join(_escape(ch) for ch in " ".join(text.split()))
+    return flat if len(flat) <= _MAX_REASON else flat[: _MAX_REASON - 3] + "..."
+
+
+def _escape(ch: str) -> str:
+    code = ord(ch)
+    if 0x20 <= code < 0x7F:
+        return ch
+    if code <= 0xFF:
+        return f"\\x{code:02x}"
+    return f"\\u{code:04x}" if code <= 0xFFFF else f"\\U{code:08x}"
+
+
+class ConformanceLog:
+    """Results of the conformance runner, shared between test_conformance.py and conftest.py.
+
+    pytest captures output while a test runs, so the runner collects its ``FSGUARD-CONFORMANCE``
+    lines here and conftest.py prints them in the terminal summary, where they also appear when
+    every test passed.
+    """
+
+    def __init__(self, language: str) -> None:
+        self.language = language
+        self.lines: list[str] = []
+        self.counts: dict[str, int] = dict.fromkeys(CONFORMANCE_STATUSES, 0)
+        # Number of vector tests pytest selected; 0 means the runner is not part of this session.
+        self.selected = 0
+        # Vector total from suite.json; the count check compares against it.
+        self.total: int | None = None
+        self.filter: str | None = None
+        # Suite-level problems found while loading (suite.json, expected-failures.json).
+        self.problems: list[str] = []
+        self.summary: list[str] = []
+        self.failed = False
+
+    def record(self, status: str, vector_id: str, reason: str = "") -> str:
+        line = f"FSGUARD-CONFORMANCE {status} {self.language} {PLATFORM} {vector_id}"
+        if reason:
+            line += " " + one_line(reason)
+        self.lines.append(line)
+        self.counts[status] += 1
+        return line
+
+    def finish(self) -> None:
+        """Runner rule 6: count check and overall verdict; fills ``summary`` and ``failed``."""
+        ran = sum(self.counts.values())
+        counts = ", ".join(f"{self.counts[s]} {s}" for s in CONFORMANCE_STATUSES)
+        problems = list(self.problems)
+        notes = [f"{self.language} on {PLATFORM}: {ran} vectors: {counts}"]
+        if self.filter is not None:
+            notes.append(f"FSGUARD_CONFORMANCE_FILTER={self.filter!r} is set: count check skipped")
+        elif ran != self.total:
+            problems.append(
+                f"count check failed: {ran} vectors run or skipped, suite.json lists "
+                f"{self.total} (use FSGUARD_CONFORMANCE_FILTER to run a subset)"
+            )
+        if self.counts["FAIL"] or self.counts["XPASS"]:
+            problems.append(f"{self.counts['FAIL']} FAIL and {self.counts['XPASS']} XPASS")
+        self.failed = bool(problems)
+        self.summary = notes + [f"conformance suite failed: {p}" for p in problems]
+        if not problems:
+            self.summary.append("conformance suite passed")
+
+
+CONFORMANCE = ConformanceLog("python")
 
 
 def run_python(code: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:

@@ -26,7 +26,12 @@ windows-sys = { version = "0.101", features = [
     "Win32_System_IO",
 ] }
 
-# The conformance runner prints its own summary and needs no test harness.
+[dev-dependencies]
+# FSGUARD_CONFORMANCE_FILTER of the conformance runner; no dependencies of its own.
+regex-lite = "0.1"
+
+# The conformance runner prints one status line per vector and needs no test harness; without
+# one, cargo does not capture its output, so the lines reach the CI log.
 [[test]]
 name = "conformance"
 harness = false

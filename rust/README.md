@@ -84,11 +84,13 @@ redirected while it runs (tested on NTFS). Linux and macOS act relative to direc
 
 ```sh
 cargo test               # unit tests, API tests and the shared conformance vectors
-cargo test --test conformance -- delete   # only vectors whose id contains "delete"
+cargo test --test conformance -- '^delete/'   # only vectors whose id matches the regex
 ```
 
-The conformance runner prints `conformance: X passed, Y failed, Z skipped` with a reason for every
-skipped vector.
+The conformance runner prints one `FSGUARD-CONFORMANCE <status> rust <platform> <id>` line per
+vector and a summary; failures listed in `../conformance/expected-failures.json` are accepted
+(see `../conformance/README.md`). `FSGUARD_CONFORMANCE_STRICT=1` fails when a capability the
+platform should have (symlinks, junctions, 8.3 names …) is missing instead of skipping.
 
 ## License
 

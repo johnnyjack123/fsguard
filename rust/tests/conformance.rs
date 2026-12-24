@@ -1,18 +1,35 @@
 //! Runs the shared conformance vectors (`../conformance/vectors/*.json`) against this crate.
-//! Format: `conformance/README.md`.
+//! Runner rules and vector format: `conformance/README.md`.
+//!
+//! Environment:
+//! - `FSGUARD_CONFORMANCE_STRICT=1`: a capability that `capabilities.json` expects on this
+//!   platform but that is unavailable fails instead of skipping (set in CI).
+//! - `FSGUARD_CONFORMANCE_FILTER=<regex>`, or a free argument as in
+//!   `cargo test --test conformance -- delete`: only matching vector ids, without the count check.
+//! - `FSGUARD_CONFORMANCE_DIR`: another `conformance/` directory (to test the runner itself).
+//!
+//! This target has no test harness (`harness = false`), so cargo never captures its output and
+//! the `FSGUARD-CONFORMANCE` lines always reach the log.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use fsguard::{
     AppendOptions, DeleteOptions, DirOptions, Event, Grant, Guard, MoveOptions, Op, OpenMode,
     Perms, TreeOptions, WriteOptions,
 };
 use serde_json::{json, Map, Value};
+
+#[path = "conformance/format.rs"]
+mod format;
+#[path = "conformance/sandbox.rs"]
+mod sandbox;
+
+const LANGUAGE: &str = "rust";
 
 const PLATFORM: &str = if cfg!(windows) {
     "windows"
@@ -22,234 +39,72 @@ const PLATFORM: &str = if cfg!(windows) {
     "linux"
 };
 
-fn unique(prefix: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    std::env::temp_dir().join(format!("{prefix}-{}-{nanos:x}", std::process::id()))
+// ------------------------------------------------------------------------------- variables
+
+/// `${S}` and `${S_REAL}` of one vector (README, "Variables").
+struct Vars {
+    s: String,
+    s_real: String,
 }
 
-fn rel(sandbox: &Path, r: &str) -> PathBuf {
-    let mut p = sandbox.to_path_buf();
-    for c in r.split('/').filter(|c| !c.is_empty()) {
-        p.push(c);
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+impl Vars {
+    fn text(&self, t: &str) -> String {
+        t.replace("${S}", &self.s)
+            .replace("${S_REAL}", &self.s_real)
     }
-    p
-}
 
-#[cfg(windows)]
-fn symlink(target: &Path, link: &Path, dir: bool) -> std::io::Result<()> {
-    if dir {
-        std::os::windows::fs::symlink_dir(target, link)
-    } else {
-        std::os::windows::fs::symlink_file(target, link)
+    /// For `policy_text`, which is parsed as JSON afterwards.
+    fn json_text(&self, t: &str) -> String {
+        t.replace("${S}", &json_escape(&self.s))
+            .replace("${S_REAL}", &json_escape(&self.s_real))
     }
-}
 
-#[cfg(unix)]
-fn symlink(target: &Path, link: &Path, _dir: bool) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-fn junction(target: &Path, link: &Path) -> std::io::Result<()> {
-    if !cfg!(windows) {
-        return Err(std::io::Error::other("junctions exist only on Windows"));
-    }
-    let out = std::process::Command::new("cmd")
-        .arg("/c")
-        .arg("mklink")
-        .arg("/J")
-        .arg(link)
-        .arg(target)
-        .output()?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(format!(
-            "mklink /J failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        )))
-    }
-}
-
-/// The read-only attribute on Windows, mode 0444 (or back to 0644) on POSIX.
-fn set_readonly(p: &Path, on: bool) -> std::io::Result<()> {
-    let mut perms = fs::metadata(p)?.permissions();
-    #[cfg(unix)]
-    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, if on { 0o444 } else { 0o644 });
-    #[cfg(windows)]
-    perms.set_readonly(on);
-    fs::set_permissions(p, perms)
-}
-
-/// Clears the read-only flag that setup gave some files, without following links.
-fn make_writable(p: &Path) {
-    let Ok(m) = fs::symlink_metadata(p) else {
-        return;
-    };
-    if m.is_dir() {
-        for e in fs::read_dir(p).into_iter().flatten().flatten() {
-            make_writable(&e.path());
-        }
-    } else if m.is_file() && m.permissions().readonly() {
-        let _ = set_readonly(p, false);
-    }
-}
-
-/// Removes a tree without following links (std's remove_dir_all removes links as links).
-fn remove(p: &Path) {
-    make_writable(p);
-    match fs::symlink_metadata(p) {
-        Ok(m) if m.is_dir() => {
-            let _ = fs::remove_dir_all(p);
-        }
-        Ok(_) => {
-            if fs::remove_file(p).is_err() {
-                let _ = fs::remove_dir(p);
+    fn value(&self, v: &Value) -> Value {
+        match v {
+            Value::String(x) => Value::String(self.text(x)),
+            Value::Array(a) => Value::Array(a.iter().map(|x| self.value(x)).collect()),
+            Value::Object(o) => {
+                Value::Object(o.iter().map(|(k, x)| (k.clone(), self.value(x))).collect())
             }
-        }
-        Err(_) => {}
-    }
-}
-
-fn capabilities() -> Vec<&'static str> {
-    let probe = unique("fsguard-probe");
-    let mut caps = Vec::new();
-    if fs::create_dir_all(probe.join("d")).is_err() {
-        return caps;
-    }
-    let _ = fs::write(probe.join("f.txt"), "x");
-    if symlink(&probe.join("f.txt"), &probe.join("fl"), false).is_ok()
-        && symlink(&probe.join("d"), &probe.join("dl"), true).is_ok()
-    {
-        caps.push("symlink");
-    }
-    if cfg!(windows) && junction(&probe.join("d"), &probe.join("j")).is_ok() {
-        caps.push("junction");
-    }
-    if fs::hard_link(probe.join("f.txt"), probe.join("h.txt")).is_ok() {
-        caps.push("hardlink");
-    }
-    if fs::create_dir(probe.join("LongDirectoryName")).is_ok()
-        && fs::symlink_metadata(probe.join("LONGDI~1")).is_ok()
-    {
-        caps.push("shortnames");
-    }
-    if fs::create_dir(probe.join("CaseProbe")).is_ok() {
-        if fs::symlink_metadata(probe.join("caseprobe")).is_ok() {
-            caps.push("case-insensitive-fs");
-        } else {
-            caps.push("case-sensitive-fs");
+            other => other.clone(),
         }
     }
-    remove(&probe);
-    caps
-}
 
-fn subst(v: &Value, s: &str) -> Value {
-    match v {
-        Value::String(x) => Value::String(x.replace("${S}", s)),
-        Value::Array(a) => Value::Array(a.iter().map(|x| subst(x, s)).collect()),
-        Value::Object(o) => {
-            Value::Object(o.iter().map(|(k, x)| (k.clone(), subst(x, s))).collect())
-        }
-        other => other.clone(),
+    /// The variables handed to `from_policy` and `add_root`: `{S}`.
+    fn policy_vars(&self) -> HashMap<String, String> {
+        [("S".to_string(), self.s.clone())].into()
     }
 }
 
-fn setup(sandbox: &Path, entries: &[Value]) -> Result<(), String> {
-    let e = |what: &str, err: std::io::Error| format!("setup {what}: {err}");
-    for s in entries {
-        if let Some(l) = s.get("symlink").and_then(Value::as_str) {
-            let target = rel(sandbox, s["target"].as_str().unwrap_or(""));
-            let dir = s.get("dir").and_then(Value::as_bool).unwrap_or(false);
-            let link = rel(sandbox, l);
-            fs::create_dir_all(link.parent().unwrap()).map_err(|x| e(l, x))?;
-            symlink(&target, &link, dir).map_err(|x| e(l, x))?;
-        } else if let Some(j) = s.get("junction").and_then(Value::as_str) {
-            let link = rel(sandbox, j);
-            fs::create_dir_all(link.parent().unwrap()).map_err(|x| e(j, x))?;
-            junction(&rel(sandbox, s["target"].as_str().unwrap_or("")), &link)
-                .map_err(|x| e(j, x))?;
-        } else if let Some(h) = s.get("hardlink").and_then(Value::as_str) {
-            let link = rel(sandbox, h);
-            fs::create_dir_all(link.parent().unwrap()).map_err(|x| e(h, x))?;
-            fs::hard_link(rel(sandbox, s["target"].as_str().unwrap_or("")), &link)
-                .map_err(|x| e(h, x))?;
-        } else if let Some(f) = s.get("file").and_then(Value::as_str) {
-            let p = rel(sandbox, f);
-            fs::create_dir_all(p.parent().unwrap()).map_err(|x| e(f, x))?;
-            fs::write(&p, s.get("content").and_then(Value::as_str).unwrap_or(""))
-                .map_err(|x| e(f, x))?;
-            if s.get("readonly").and_then(Value::as_bool) == Some(true) {
-                set_readonly(&p, true).map_err(|x| e(f, x))?;
-            }
-        } else if let Some(d) = s.get("dir").and_then(Value::as_str) {
-            fs::create_dir_all(rel(sandbox, d)).map_err(|x| e(d, x))?;
-        } else {
-            return Err(format!("unknown setup entry {s}"));
-        }
+// ------------------------------------------------------------------------------- one step
+
+/// Why a step did not succeed: an fsguard error (code, message), or a problem of the runner or
+/// the vector, which no `expect` accepts.
+enum StepErr {
+    Code(String, String),
+    Fail(String),
+}
+
+fn code(e: fsguard::Error) -> StepErr {
+    StepErr::Code(e.code().as_str().to_string(), e.to_string())
+}
+
+/// Errors of the native handle returned by `open`: an fsguard error inside, or `io-error`.
+fn handle_error(e: std::io::Error) -> StepErr {
+    match e.get_ref().and_then(|i| i.downcast_ref::<fsguard::Error>()) {
+        Some(f) => StepErr::Code(f.code().as_str().to_string(), f.to_string()),
+        None => StepErr::Code("io-error".to_string(), format!("file handle: {e}")),
     }
-    Ok(())
-}
-
-fn after(sandbox: &Path, checks: &[Value]) -> Result<(), String> {
-    for a in checks {
-        if let Some(r) = a.get("exists").and_then(Value::as_str) {
-            if fs::symlink_metadata(rel(sandbox, r)).is_err() {
-                return Err(format!("after: {r} should exist"));
-            }
-        } else if let Some(r) = a.get("missing").and_then(Value::as_str) {
-            if fs::symlink_metadata(rel(sandbox, r)).is_ok() {
-                return Err(format!("after: {r} should be missing"));
-            }
-        } else if let Some(r) = a.get("content").and_then(Value::as_str) {
-            let p = rel(sandbox, r);
-            let m = fs::symlink_metadata(&p).map_err(|e| format!("after: {r}: {e}"))?;
-            if !m.is_file() {
-                return Err(format!("after: {r} is not a regular file"));
-            }
-            let got = fs::read_to_string(&p).map_err(|e| format!("after: {r}: {e}"))?;
-            if Some(got.as_str()) != a["equals"].as_str() {
-                return Err(format!(
-                    "after: {r} contains {got:?}, expected {}",
-                    a["equals"]
-                ));
-            }
-        } else if let Some(r) = a.get("count").and_then(Value::as_str) {
-            let n = fs::read_dir(rel(sandbox, r))
-                .map_err(|e| format!("after: {r}: {e}"))?
-                .count() as u64;
-            if Some(n) != a["equals"].as_u64() {
-                return Err(format!(
-                    "after: {r} has {n} entries, expected {}",
-                    a["equals"]
-                ));
-            }
-        } else {
-            return Err(format!("unknown after entry {a}"));
-        }
-    }
-    Ok(())
-}
-
-fn opt_bool(o: &Map<String, Value>, k: &str) -> Option<bool> {
-    o.get(k).and_then(Value::as_bool)
-}
-
-fn opt_u64(o: &Map<String, Value>, k: &str) -> Option<u64> {
-    o.get(k).and_then(Value::as_u64)
-}
-
-fn str_of<'a>(step: &'a Value, k: &str) -> &'a str {
-    step.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
 /// The state of one vector: the guard, named grants and the recording hook.
 struct Run {
     guard: Guard,
-    vars: HashMap<String, String>,
+    vars: Vars,
     grants: HashMap<String, Grant>,
     /// The ops the hook vetoes, when the vector installs a hook.
     veto: Option<Vec<String>>,
@@ -263,7 +118,9 @@ impl Run {
         };
         let sink = self.events.clone();
         self.guard.on_event(move |e| {
-            sink.lock().unwrap().push(e.clone());
+            sink.lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(e.clone());
             if veto.iter().any(|v| v == e.op.as_str()) {
                 Err("vetoed by the conformance runner".into())
             } else {
@@ -286,23 +143,37 @@ fn event_json(e: &Event) -> Value {
     })
 }
 
-fn perms_of(v: &Value) -> Result<Perms, String> {
+fn perms_of(v: Option<&Value>) -> Result<Perms, StepErr> {
     let text = match v {
-        Value::String(s) => s.clone(),
-        Value::Array(a) => a
+        None => return Ok(Perms::READ_ONLY),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(a)) => a
             .iter()
             .filter_map(Value::as_str)
             .collect::<Vec<_>>()
             .join(","),
-        other => return Err(format!("bad perms {other}")),
+        Some(other) => return Err(StepErr::Fail(format!("bad perms {other}"))),
     };
-    text.parse().map_err(|_| format!("bad perms {text}"))
+    text.parse()
+        .map_err(|_| StepErr::Fail(format!("bad perms {text:?}")))
 }
 
-/// Performs one step; returns the success fields or the error code.
-fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
+fn str_of<'a>(step: &'a Value, k: &str) -> &'a str {
+    step.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// The operations whose library API arrives in phase 2 of the 1.0 work. Phase 2 replaces this
+/// function with the real calls: `canonical(path)` returning `{"path": …}` and
+/// `check_confinement(guard)` returning `{"failed": <number of failed probes>}`.
+fn phase2(_run: &mut Run, op: &str, _step: &Value) -> Result<Value, StepErr> {
+    Err(StepErr::Fail(format!("unsupported op (phase 2): {op}")))
+}
+
+/// Performs one step (variables already replaced); returns the success fields.
+// `..d` in the option structs keeps the runner compiling when 1.0 adds option fields.
+#[allow(clippy::needless_update)]
+fn perform(run: &mut Run, step: &Value) -> Result<Value, StepErr> {
     let guard = &run.guard;
-    let vars = &run.vars;
     let op = str_of(step, "op");
     let path = str_of(step, "path");
     let target = str_of(step, "target");
@@ -312,50 +183,59 @@ fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
         .get("options")
         .and_then(Value::as_object)
         .unwrap_or(&empty);
-    let code = |e: fsguard::Error| e.code().as_str().to_string();
+    let flag = |k: &str| o.get(k).and_then(Value::as_bool);
+    let num = |k: &str| o.get(k).and_then(Value::as_u64);
     let ok = json!({});
     match op {
         "read" => Ok(json!({ "content": guard.read_to_string(path).map_err(code)? })),
         "write" => {
             let d = WriteOptions::default();
-            let opts = WriteOptions {
-                atomic: opt_bool(o, "atomic").unwrap_or(d.atomic),
-                overwrite: opt_bool(o, "overwrite").unwrap_or(d.overwrite),
-                create_parents: opt_bool(o, "create_parents").unwrap_or(d.create_parents),
-                backup: opt_bool(o, "backup"),
-                fsync: opt_bool(o, "fsync").unwrap_or(d.fsync),
+            let w = WriteOptions {
+                atomic: flag("atomic").unwrap_or(d.atomic),
+                overwrite: flag("overwrite").unwrap_or(d.overwrite),
+                create_parents: flag("create_parents").unwrap_or(d.create_parents),
+                backup: flag("backup").or(d.backup),
+                fsync: flag("fsync").unwrap_or(d.fsync),
+                ..d
             };
             guard
-                .write_with(path, content.unwrap_or(""), opts)
+                .write_with(path, content.unwrap_or(""), w)
                 .map_err(code)?;
             Ok(ok)
         }
         "append" => {
-            let opts = AppendOptions {
-                create: opt_bool(o, "create").unwrap_or(true),
+            let d = AppendOptions::default();
+            let a = AppendOptions {
+                create: flag("create").unwrap_or(d.create),
+                ..d
             };
             guard
-                .append_with(path, content.unwrap_or(""), opts)
+                .append_with(path, content.unwrap_or(""), a)
                 .map_err(code)?;
             Ok(ok)
         }
         "create_dir" => {
-            let opts = DirOptions {
-                parents: opt_bool(o, "parents").unwrap_or(false),
-                exist_ok: opt_bool(o, "exist_ok").unwrap_or(false),
-                marker: opt_bool(o, "marker").unwrap_or(false),
+            let d = DirOptions::default();
+            let c = DirOptions {
+                parents: flag("parents").unwrap_or(d.parents),
+                exist_ok: flag("exist_ok").unwrap_or(d.exist_ok),
+                marker: flag("marker").unwrap_or(d.marker),
+                ..d
             };
-            guard.create_dir_with(path, opts).map_err(code)?;
+            guard.create_dir_with(path, c).map_err(code)?;
             Ok(ok)
         }
         "list_dir" => {
-            let entries: Vec<String> = guard
-                .list_dir(path)
-                .map_err(code)?
-                .into_iter()
+            let list = guard.list_dir(path).map_err(code)?;
+            let entries: Vec<String> = list
+                .iter()
                 .map(|e| e.name.to_string_lossy().into_owned())
                 .collect();
-            Ok(json!({ "entries": entries }))
+            let paths: Vec<String> = list
+                .iter()
+                .map(|e| e.path.to_string_lossy().into_owned())
+                .collect();
+            Ok(json!({ "entries": entries, "paths": paths }))
         }
         "metadata" => {
             let m = guard.metadata(path).map_err(code)?;
@@ -363,53 +243,58 @@ fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
         }
         "exists" => Ok(json!({ "value": guard.exists(path).map_err(code)? })),
         "copy" | "rename" => {
-            let opts = MoveOptions {
-                overwrite: opt_bool(o, "overwrite").unwrap_or(false),
+            let d = MoveOptions::default();
+            let m = MoveOptions {
+                overwrite: flag("overwrite").unwrap_or(d.overwrite),
+                ..d
             };
             if op == "copy" {
-                guard.copy_with(path, target, opts).map_err(code)?;
+                guard.copy_with(path, target, m).map_err(code)?;
             } else {
-                guard.rename_with(path, target, opts).map_err(code)?;
+                guard.rename_with(path, target, m).map_err(code)?;
             }
             Ok(ok)
         }
         "delete_file" | "delete_dir" => {
-            let opts = DeleteOptions {
-                permanent: opt_bool(o, "permanent").unwrap_or(false),
+            let d = DeleteOptions::default();
+            let del = DeleteOptions {
+                permanent: flag("permanent").unwrap_or(d.permanent),
+                ..d
             };
             if op == "delete_file" {
-                guard.delete_file_with(path, opts).map_err(code)?;
+                guard.delete_file_with(path, del).map_err(code)?;
             } else {
-                guard.delete_dir_with(path, opts).map_err(code)?;
+                guard.delete_dir_with(path, del).map_err(code)?;
             }
             Ok(ok)
         }
         "delete_tree" => {
-            let opts = TreeOptions {
-                max_files: opt_u64(o, "max_files"),
-                max_bytes: opt_u64(o, "max_bytes"),
-                require_marker: opt_bool(o, "require_marker"),
-                contents_only: opt_bool(o, "contents_only").unwrap_or(false),
-                missing_ok: opt_bool(o, "missing_ok").unwrap_or(false),
-                permanent: opt_bool(o, "permanent").unwrap_or(false),
+            let d = TreeOptions::default();
+            let t = TreeOptions {
+                max_files: num("max_files").or(d.max_files),
+                max_bytes: num("max_bytes").or(d.max_bytes),
+                require_marker: flag("require_marker").or(d.require_marker),
+                contents_only: flag("contents_only").unwrap_or(d.contents_only),
+                missing_ok: flag("missing_ok").unwrap_or(d.missing_ok),
+                permanent: flag("permanent").unwrap_or(d.permanent),
+                ..d
             };
-            let s = guard.delete_tree_with(path, opts).map_err(code)?;
+            let s = guard.delete_tree_with(path, t).map_err(code)?;
             Ok(json!({ "stats": { "files": s.files, "dirs": s.dirs, "bytes": s.bytes } }))
         }
         "open" => {
             let mode: OpenMode = str_of(step, "mode")
                 .parse()
-                .map_err(|_| format!("bad mode {}", str_of(step, "mode")))?;
+                .map_err(|_| StepErr::Fail(format!("bad mode {:?}", str_of(step, "mode"))))?;
             let mut f = guard.open(path, mode).map_err(code)?;
-            let io = |e: std::io::Error| format!("io-error ({e})");
             match content {
                 Some(c) => {
-                    f.write_all(c.as_bytes()).map_err(io)?;
+                    f.write_all(c.as_bytes()).map_err(handle_error)?;
                     Ok(ok)
                 }
                 None => {
                     let mut s = String::new();
-                    f.read_to_string(&mut s).map_err(io)?;
+                    f.read_to_string(&mut s).map_err(handle_error)?;
                     Ok(json!({ "content": s }))
                 }
             }
@@ -417,25 +302,23 @@ fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
         "explain" => {
             let for_op: Op = str_of(step, "for")
                 .parse()
-                .map_err(|_| format!("bad op {}", str_of(step, "for")))?;
-            let t = (!target.is_empty()).then(|| Path::new(target));
+                .map_err(|_| StepErr::Fail(format!("bad op {:?}", str_of(step, "for"))))?;
+            let t = step.get("target").map(|_| Path::new(target));
             let d = guard.explain(for_op, path, t);
             Ok(json!({ "allowed": d.allowed, "code": d.code.as_str() }))
         }
         "safe_join" => {
-            let parts: Vec<String> = step["parts"]
+            let parts: Vec<&str> = step["parts"]
                 .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|x| x.as_str().map(str::to_string))
-                        .collect()
-                })
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
                 .unwrap_or_default();
             let p = fsguard::safe_join(str_of(step, "base"), &parts).map_err(code)?;
             Ok(json!({ "path": p.to_string_lossy() }))
         }
         "add_root" => {
-            guard.add_root_value(&step["root"], vars).map_err(code)?;
+            guard
+                .add_root_value(&step["root"], &run.vars.policy_vars())
+                .map_err(code)?;
             Ok(ok)
         }
         "remove_root" => {
@@ -443,12 +326,27 @@ fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
             Ok(ok)
         }
         "load_policy" => {
-            run.guard = Guard::from_policy_value(&step["policy"], vars, None).map_err(code)?;
+            let mut vars: HashMap<String, String> = step
+                .get("vars")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                .collect();
+            vars.entry("S".to_string())
+                .or_insert_with(|| run.vars.s.clone());
+            let text = match step.get("policy_text").and_then(Value::as_str) {
+                Some(t) => t.to_string(),
+                None => step["policy"].to_string(),
+            };
+            run.guard = Guard::from_policy_json(&text, &vars).map_err(code)?;
             run.install_hook();
             Ok(ok)
         }
         "grant" => {
-            let g = guard.grant(path, perms_of(&step["perms"])?).map_err(code)?;
+            let g = guard
+                .grant(path, perms_of(step.get("perms"))?)
+                .map_err(code)?;
             run.grants.insert(str_of(step, "as").to_string(), g);
             Ok(ok)
         }
@@ -456,32 +354,25 @@ fn perform(run: &mut Run, step: &Value) -> Result<Value, String> {
             let name = str_of(step, "grant");
             run.grants
                 .remove(name)
-                .ok_or_else(|| format!("no grant named {name}"))?
+                .ok_or_else(|| StepErr::Fail(format!("no grant named {name:?}")))?
                 .revoke();
             Ok(ok)
         }
-        "events" => {
-            let recorded: Vec<Value> = run
-                .events
-                .lock()
-                .unwrap()
-                .drain(..)
-                .map(|e| event_json(&e))
-                .collect();
-            Ok(json!({ "events": recorded }))
-        }
-        other => Err(format!("unknown op {other}")),
+        "canonical" | "confinement" => phase2(run, op, step),
+        other => Err(StepErr::Fail(format!("unknown op {other}"))),
     }
 }
 
-fn norm_path(v: &Value) -> Value {
-    match v.as_str() {
-        Some(s) if cfg!(windows) => Value::String(s.replace('\\', "/")),
-        _ => v.clone(),
+/// Result paths are compared after `\` → `/` on Windows (README, "Steps").
+fn norm_paths(v: &Value) -> Value {
+    match v {
+        Value::String(s) if cfg!(windows) => Value::String(s.replace('\\', "/")),
+        Value::Array(a) => Value::Array(a.iter().map(norm_paths).collect()),
+        other => other.clone(),
     }
 }
 
-/// Compares recorded events with the expected ones (conformance/README.md, "Audit hook").
+/// Compares recorded events with the expected ones (README, "Audit hook").
 fn check_events(got: &[Value], want: &[Value]) -> Result<(), String> {
     if got.len() != want.len() {
         return Err(format!(
@@ -517,161 +408,514 @@ fn check_events(got: &[Value], want: &[Value]) -> Result<(), String> {
 }
 
 fn check_step(run: &mut Run, step: &Value) -> Result<(), String> {
-    let expect = &step["expect"];
-    let result = perform(run, step);
-    if str_of(step, "op") == "events" {
-        let got = result?;
-        let empty = Vec::new();
-        return check_events(
-            got["events"].as_array().unwrap_or(&empty),
-            expect["events"].as_array().unwrap_or(&empty),
-        );
+    let op = str_of(step, "op");
+    let empty = Map::new();
+    let expect = step["expect"].as_object().unwrap_or(&empty);
+    if op == "events" {
+        if run.veto.is_none() {
+            return Err("the vector installs no hook".to_string());
+        }
+        let recorded: Vec<Value> = run
+            .events
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .drain(..)
+            .map(|e| event_json(&e))
+            .collect();
+        if !expect.contains_key("ok") {
+            return Err("expected an error, but events cannot fail".to_string());
+        }
+        return match expect.get("events").and_then(Value::as_array) {
+            Some(want) => check_events(&recorded, want),
+            None => Ok(()),
+        };
     }
-    if str_of(step, "op") == "explain" {
-        let got = result?;
-        if got["allowed"] != expect["allowed"] || got["code"] != expect["code"] {
-            return Err(format!("expected {expect}, got {got}"));
+    let result = perform(run, step);
+    if op == "explain" {
+        let got = match result {
+            Ok(got) => got,
+            Err(StepErr::Code(c, m)) => return Err(format!("explain failed with {c} ({m})")),
+            Err(StepErr::Fail(m)) => return Err(m),
+        };
+        for (k, want) in expect {
+            if got.get(k) != Some(want) {
+                return Err(format!("{k}: expected {want}, got {}", got[k]));
+            }
         }
         return Ok(());
     }
-    match (expect.get("error").and_then(Value::as_str), result) {
-        (Some(want), Err(got)) if want == got => Ok(()),
-        (Some(want), Err(got)) => Err(format!("expected error {want}, got {got}")),
-        (Some(want), Ok(got)) => Err(format!("expected error {want}, got success {got}")),
-        (None, Err(got)) => Err(format!("expected success, got {got}")),
-        (None, Ok(got)) => {
-            for (k, want) in expect.as_object().into_iter().flatten() {
-                if k == "ok" {
-                    continue;
-                }
-                let have = got.get(k).cloned().unwrap_or(Value::Null);
-                let (have, want) = if k == "path" {
-                    (norm_path(&have), norm_path(want))
-                } else {
-                    (have, want.clone())
-                };
-                if have != want {
-                    return Err(format!("{k}: expected {want}, got {have}"));
-                }
-            }
-            Ok(())
-        }
-    }
-}
-
-fn run_vector(v: &Value, steps_run: &mut usize) -> Result<(), String> {
-    let sandbox = unique("fsguard-conf");
-    fs::create_dir_all(&sandbox).map_err(|e| format!("sandbox: {e}"))?;
-    let s = sandbox.to_string_lossy().into_owned();
-    let vars: HashMap<String, String> = [("S".to_string(), s.clone())].into();
-    let result = (|| {
-        setup(
-            &sandbox,
-            v["setup"].as_array().map(Vec::as_slice).unwrap_or(&[]),
-        )?;
-        let guard = match v.get("policy") {
-            Some(p) => {
-                Guard::from_policy_value(p, &vars, None).map_err(|e| format!("policy: {e}"))?
-            }
-            None => Guard::new(),
+    if let Some(want) = expect.get("error") {
+        let codes: Vec<&str> = match want {
+            Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+            other => other.as_str().into_iter().collect(),
         };
-        let veto = v.get("hook").map(|h| {
-            h["veto"]
-                .as_array()
+        let wanted = codes.join(" or ");
+        return match result {
+            Err(StepErr::Code(c, _)) if codes.contains(&c.as_str()) => Ok(()),
+            Err(StepErr::Code(c, m)) => Err(format!("expected error {wanted}, got {c} ({m})")),
+            Err(StepErr::Fail(m)) => Err(m),
+            Ok(got) => Err(format!("expected error {wanted}, got success {got}")),
+        };
+    }
+    if expect.contains_key("error_any") {
+        return match result {
+            Err(StepErr::Code(..)) => Ok(()),
+            Err(StepErr::Fail(m)) => Err(m),
+            Ok(got) => Err(format!("expected an error, got success {got}")),
+        };
+    }
+    let got = match result {
+        Ok(got) => got,
+        Err(StepErr::Code(c, m)) => return Err(format!("expected success, got {c} ({m})")),
+        Err(StepErr::Fail(m)) => return Err(m),
+    };
+    for (k, want) in expect {
+        if k == "ok" {
+            continue;
+        }
+        let have = got.get(k).cloned().unwrap_or(Value::Null);
+        let same = match k.as_str() {
+            "path" | "paths" => norm_paths(&have) == norm_paths(want),
+            // Only the counters the vector names are compared.
+            "stats" => want
+                .as_object()
                 .into_iter()
                 .flatten()
-                .filter_map(|x| x.as_str().map(str::to_string))
-                .collect()
-        });
-        let mut run = Run {
-            guard,
-            vars: vars.clone(),
-            grants: HashMap::new(),
-            veto,
-            events: Arc::new(Mutex::new(Vec::new())),
+                .all(|(sk, sv)| have.get(sk) == Some(sv)),
+            _ => have == *want,
         };
-        run.install_hook();
-        for (i, raw) in v["steps"].as_array().into_iter().flatten().enumerate() {
-            // Policies and roots keep `${S}` so that variable expansion is exercised.
-            let step = match raw.get("op").and_then(Value::as_str) {
-                Some("load_policy") | Some("add_root") => raw.clone(),
-                _ => subst(raw, &s),
-            };
-            *steps_run += 1;
-            check_step(&mut run, &step).map_err(|e| {
-                format!(
-                    "step {} ({} {}): {e}",
-                    i + 1,
-                    str_of(&step, "op"),
-                    str_of(&step, "path")
-                )
-            })?;
+        if !same {
+            return Err(format!("{k}: expected {want}, got {have}"));
         }
-        drop(run);
-        after(
-            &sandbox,
-            v["after"].as_array().map(Vec::as_slice).unwrap_or(&[]),
-        )
-    })();
-    remove(&sandbox);
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------- one vector
+
+fn run_in(v: &Value, sandbox: &Path) -> Result<(), String> {
+    let s = sandbox
+        .to_str()
+        .ok_or("sandbox path is not UTF-8")?
+        .to_string();
+    let s_real = sandbox::real_path(sandbox).map_err(|e| format!("sandbox: canonicalize: {e}"))?;
+    let vars = Vars { s, s_real };
+    sandbox::setup(
+        sandbox,
+        v["setup"].as_array().map(Vec::as_slice).unwrap_or(&[]),
+    )?;
+    let guard = match v.get("policy") {
+        Some(p) => Guard::from_policy_json(&vars.value(p).to_string(), &vars.policy_vars())
+            .map_err(|e| format!("policy: {} ({e})", e.code().as_str()))?,
+        None => Guard::new(),
+    };
+    let veto = v.get("hook").map(|h| {
+        h["veto"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x.as_str().map(str::to_string))
+            .collect()
+    });
+    let mut run = Run {
+        guard,
+        vars,
+        grants: HashMap::new(),
+        veto,
+        events: Arc::new(Mutex::new(Vec::new())),
+    };
+    run.install_hook();
+    for (i, raw) in v["steps"].as_array().into_iter().flatten().enumerate() {
+        let mut step = run.vars.value(raw);
+        if let Some(t) = raw.get("policy_text").and_then(Value::as_str) {
+            step["policy_text"] = Value::String(run.vars.json_text(t));
+        }
+        check_step(&mut run, &step).map_err(|e| {
+            format!(
+                "step {} ({} {}): {e}",
+                i + 1,
+                str_of(&step, "op"),
+                str_of(&step, "path")
+            )
+        })?;
+    }
+    drop(run);
+    sandbox::after(
+        sandbox,
+        v["after"].as_array().map(Vec::as_slice).unwrap_or(&[]),
+    )
+}
+
+fn panic_message(p: &(dyn std::any::Any + Send)) -> String {
+    p.downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| p.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string panic payload".to_string())
+}
+
+fn run_vector(v: &Value) -> Result<(), String> {
+    let sandbox = sandbox::create("fsguard-conf-").map_err(|e| format!("sandbox: {e}"))?;
+    // A panic in one vector must not stop the others (runner rule 4).
+    let result = panic::catch_unwind(AssertUnwindSafe(|| run_in(v, &sandbox)))
+        .unwrap_or_else(|p| Err(format!("panic: {}", panic_message(p.as_ref()))));
+    sandbox::remove_tree(&sandbox);
     result
 }
 
-fn main() {
-    let dir = std::env::var_os("FSGUARD_VECTORS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../conformance/vectors"));
-    let filter = std::env::args().skip(1).find(|a| !a.starts_with('-'));
-    let caps = capabilities();
-    println!("conformance: platform {PLATFORM}, capabilities {caps:?}");
-    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+// ------------------------------------------------------------------------------- the suite
+
+enum Outcome {
+    Pass,
+    Fail(String),
+    Skip(String),
+}
+
+struct Capabilities {
+    /// Names defined in `capabilities.json`.
+    known: Vec<String>,
+    /// Names `capabilities.json` expects on this platform.
+    expected: Vec<String>,
+    /// Names the sandbox offers.
+    present: Vec<&'static str>,
+    strict: bool,
+}
+
+fn evaluate(v: &Value, caps: &Capabilities) -> Outcome {
+    let errs = format::check(v, &caps.known);
+    if !errs.is_empty() {
+        return Outcome::Fail(format!("unsupported vector feature: {}", errs.join("; ")));
+    }
+    if let Some(p) = v.get("platforms").and_then(Value::as_array) {
+        if !p.iter().any(|x| x == PLATFORM) {
+            let names: Vec<&str> = p.iter().filter_map(Value::as_str).collect();
+            return Outcome::Skip(format!("only on {}", names.join(", ")));
+        }
+    }
+    let missing: Vec<&str> = v
+        .get("requires")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|r| !caps.present.contains(r))
         .collect();
+    if !missing.is_empty() {
+        let expected: Vec<&str> = missing
+            .iter()
+            .copied()
+            .filter(|m| caps.expected.iter().any(|e| e == m))
+            .collect();
+        if caps.strict && !expected.is_empty() {
+            return Outcome::Fail(format!(
+                "capability {} expected on {PLATFORM} but unavailable (FSGUARD_CONFORMANCE_STRICT=1)",
+                expected.join(", ")
+            ));
+        }
+        return Outcome::Skip(format!("missing capability {}", missing.join(", ")));
+    }
+    match run_vector(v) {
+        Ok(()) => Outcome::Pass,
+        Err(e) => Outcome::Fail(e),
+    }
+}
+
+fn read_json(p: &Path) -> Result<Value, String> {
+    let text = fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// One line, as runner rule 4 requires.
+fn one_line(s: &str) -> String {
+    const MAX: usize = 2000;
+    let mut out: String = s
+        .chars()
+        .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
+        .collect();
+    if out.len() > MAX {
+        let mut end = MAX;
+        while !out.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.truncate(end);
+        out.push_str(" ...");
+    }
+    out
+}
+
+/// The vector filter: `FSGUARD_CONFORMANCE_FILTER`, else the first free argument (libtest-style
+/// flags that take a value are skipped).
+fn filter_source() -> Option<String> {
+    if let Ok(f) = std::env::var("FSGUARD_CONFORMANCE_FILTER") {
+        if !f.is_empty() {
+            return Some(f);
+        }
+    }
+    const WITH_VALUE: &[&str] = &[
+        "--test-threads",
+        "--format",
+        "--color",
+        "--skip",
+        "--logfile",
+        "--shuffle-seed",
+        "-Z",
+    ];
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if WITH_VALUE.contains(&a.as_str()) {
+            args.next();
+        } else if !a.starts_with('-') {
+            return Some(a);
+        }
+    }
+    None
+}
+
+/// Loads `vectors/*.json` and checks the files and counts against `suite.json` (rule 1).
+fn load_vectors(conf: &Path, suite: &Value, errors: &mut Vec<String>) -> Vec<Value> {
+    let dir = conf.join("vectors");
+    let mut files: Vec<PathBuf> = match fs::read_dir(&dir) {
+        Ok(rd) => rd
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .collect(),
+        Err(e) => {
+            errors.push(format!("{}: {e}", dir.display()));
+            Vec::new()
+        }
+    };
     files.sort();
-    let (mut passed, mut failed, mut skipped, mut steps) = (0, 0, 0, 0);
-    for f in files {
-        let doc: Value = serde_json::from_str(&fs::read_to_string(&f).unwrap())
-            .unwrap_or_else(|e| panic!("{}: {e}", f.display()));
-        for v in doc["vectors"].as_array().into_iter().flatten() {
-            let id = str_of(v, "id");
-            if filter.as_deref().is_some_and(|flt| !id.contains(flt)) {
-                continue;
-            }
-            if let Some(p) = v.get("platforms").and_then(Value::as_array) {
-                if !p.iter().any(|x| x == PLATFORM) {
-                    println!("SKIP {id}: not for {PLATFORM}");
-                    skipped += 1;
+    let empty = Map::new();
+    let listed = suite["files"].as_object().unwrap_or(&empty);
+    let mut vectors = Vec::new();
+    let mut seen = HashSet::new();
+    for f in &files {
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        seen.insert(name.clone());
+        let list = match read_json(f) {
+            Ok(Value::Object(mut doc)) => match doc.remove("vectors") {
+                Some(Value::Array(list)) => list,
+                _ => {
+                    errors.push(format!("{name}: no \"vectors\" array"));
                     continue;
                 }
-            }
-            let missing: Vec<&str> = v
-                .get("requires")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .filter(|r| !caps.contains(r))
-                .collect();
-            if !missing.is_empty() {
-                println!("SKIP {id}: missing capability {}", missing.join(", "));
-                skipped += 1;
+            },
+            Ok(_) => {
+                errors.push(format!("{name}: not a JSON object"));
                 continue;
             }
-            match run_vector(v, &mut steps) {
-                Ok(()) => passed += 1,
-                Err(e) => {
-                    println!("FAIL {id}: {e}");
-                    failed += 1;
+            Err(e) => {
+                errors.push(e);
+                continue;
+            }
+        };
+        match listed.get(&name).and_then(Value::as_u64) {
+            None => errors.push(format!("{name} is not listed in suite.json")),
+            Some(n) if n != list.len() as u64 => errors.push(format!(
+                "{name} has {} vectors, suite.json says {n}",
+                list.len()
+            )),
+            Some(_) => {}
+        }
+        vectors.extend(list);
+    }
+    for name in listed.keys() {
+        if !seen.contains(name) {
+            errors.push(format!("{name} is listed in suite.json but missing"));
+        }
+    }
+    vectors
+}
+
+/// The ids listed in `expected-failures.json` for this language and platform (rule 5).
+fn expected_failures(
+    doc: &Value,
+    ids: &HashSet<&str>,
+    errors: &mut Vec<String>,
+) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let entries = match doc.get(LANGUAGE) {
+        Some(Value::Object(entries)) => entries,
+        _ => {
+            errors.push(format!("expected-failures.json: no object for {LANGUAGE}"));
+            return out;
+        }
+    };
+    for (id, plats) in entries {
+        if !ids.contains(id.as_str()) {
+            errors.push(format!(
+                "expected-failures.json: {LANGUAGE}: unknown vector {id}"
+            ));
+        }
+        match plats.as_array() {
+            Some(p) if p.iter().all(Value::is_string) => {
+                if p.iter().any(|x| x == PLATFORM) {
+                    out.insert(id.clone());
                 }
+            }
+            _ => errors.push(format!(
+                "expected-failures.json: {LANGUAGE}: {id}: platforms must be a list"
+            )),
+        }
+    }
+    out
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn main() {
+    if std::env::args().any(|a| a == "--list") {
+        println!("conformance: test");
+        return;
+    }
+    let conf = std::env::var_os("FSGUARD_CONFORMANCE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../conformance"));
+    let strict = std::env::var("FSGUARD_CONFORMANCE_STRICT").as_deref() == Ok("1");
+    let filter = filter_source().map(|f| match regex_lite::Regex::new(&f) {
+        Ok(r) => (f, r),
+        Err(e) => {
+            eprintln!("conformance: invalid filter {f:?}: {e}");
+            std::process::exit(2);
+        }
+    });
+    // Problems of the suite as a whole; each fails the run.
+    let mut errors: Vec<String> = Vec::new();
+    let mut load = |name: &str| {
+        read_json(&conf.join(name)).unwrap_or_else(|e| {
+            errors.push(e);
+            Value::Null
+        })
+    };
+    let suite_doc = load("suite.json");
+    let caps_doc = load("capabilities.json");
+    let xfail_doc = load("expected-failures.json");
+
+    let vectors = load_vectors(&conf, &suite_doc, &mut errors);
+    let total = suite_doc["total"].as_u64();
+    if total.is_none() {
+        errors.push("suite.json: no total".to_string());
+    }
+    let mut ids = HashSet::new();
+    for v in &vectors {
+        if let Some(id) = v.get("id").and_then(Value::as_str) {
+            if !ids.insert(id) {
+                errors.push(format!("duplicate vector id {id}"));
             }
         }
     }
+    let xfail = expected_failures(&xfail_doc, &ids, &mut errors);
+
+    let caps = Capabilities {
+        known: caps_doc["capabilities"]
+            .as_object()
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default(),
+        expected: strings(&caps_doc["expected"][PLATFORM]),
+        present: sandbox::capabilities(),
+        strict,
+    };
     println!(
-        "conformance: {passed} passed, {failed} failed, {skipped} skipped ({steps} steps run)"
+        "conformance: {LANGUAGE} on {PLATFORM}, capabilities [{}], strict {}",
+        caps.present.join(", "),
+        if strict { "on" } else { "off" }
     );
-    if failed > 0 {
+    let missing: Vec<&str> = caps
+        .expected
+        .iter()
+        .map(String::as_str)
+        .filter(|c| !caps.present.contains(c))
+        .collect();
+    if !missing.is_empty() {
+        let msg = format!(
+            "capabilities expected on {PLATFORM} but unavailable: {}",
+            missing.join(", ")
+        );
+        if strict {
+            errors.push(msg);
+        } else {
+            println!("conformance: {msg}; their vectors are skipped (FSGUARD_CONFORMANCE_STRICT=1 fails instead)");
+        }
+    }
+    if let Some((f, _)) = &filter {
+        println!("conformance: filter {f:?}; the count check is skipped");
+    }
+
+    let (mut pass, mut fail, mut xfailed, mut xpassed, mut skip) = (0u64, 0u64, 0u64, 0u64, 0u64);
+    for (index, v) in vectors.iter().enumerate() {
+        let raw_id = v.get("id").and_then(Value::as_str).unwrap_or("");
+        if let Some((_, re)) = &filter {
+            if !re.is_match(raw_id) {
+                continue;
+            }
+        }
+        // The id is one field of the status line.
+        let id = if raw_id.is_empty() {
+            format!("<vector-{}>", index + 1)
+        } else {
+            raw_id.split_whitespace().collect::<Vec<_>>().join("_")
+        };
+        let listed = xfail.contains(raw_id);
+        let (status, reason) = match evaluate(v, &caps) {
+            Outcome::Pass if listed => {
+                xpassed += 1;
+                (
+                    "XPASS",
+                    Some("passes but is listed in expected-failures.json".to_string()),
+                )
+            }
+            Outcome::Pass => {
+                pass += 1;
+                ("PASS", None)
+            }
+            Outcome::Fail(r) if listed => {
+                xfailed += 1;
+                ("XFAIL", Some(r))
+            }
+            Outcome::Fail(r) => {
+                fail += 1;
+                ("FAIL", Some(r))
+            }
+            Outcome::Skip(r) => {
+                skip += 1;
+                ("SKIP", Some(r))
+            }
+        };
+        match reason {
+            Some(r) => println!(
+                "FSGUARD-CONFORMANCE {status} {LANGUAGE} {PLATFORM} {id} {}",
+                one_line(&r)
+            ),
+            None => println!("FSGUARD-CONFORMANCE {status} {LANGUAGE} {PLATFORM} {id}"),
+        }
+    }
+
+    // Rule 6: every vector of suite.json was run or skipped.
+    let counted = pass + fail + xfailed + xpassed + skip;
+    if let (None, Some(total)) = (&filter, total) {
+        if counted != total {
+            errors.push(format!(
+                "{counted} vectors run or skipped, suite.json lists {total}"
+            ));
+        }
+    }
+    for e in &errors {
+        println!("conformance: ERROR {e}");
+    }
+    println!(
+        "conformance: {LANGUAGE} {PLATFORM}: {pass} passed, {fail} failed, {xfailed} xfail, {xpassed} xpass, {skip} skipped ({counted} vectors)"
+    );
+    if fail > 0 || xpassed > 0 || !errors.is_empty() {
         std::process::exit(1);
     }
 }

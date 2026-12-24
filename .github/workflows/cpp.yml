@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # A capability that conformance/capabilities.json expects on the runner's platform must not
+  # silently turn into skipped vectors (conformance/README.md, runner rule 3).
+  FSGUARD_CONFORMANCE_STRICT: "1"
+
 concurrency:
   group: cpp-${{ github.ref }}
   cancel-in-progress: true
@@ -41,12 +46,14 @@ jobs:
           else
             cmake -S cpp -B build -DFSGUARD_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           fi
-      - run: cmake --build build --config Release --parallel
-      - run: ctest --test-dir build -C Release --output-on-failure
-      - name: summary
-        if: always()
-        shell: bash
-        run: grep -hE '^(unit tests|conformance):|^(SKIP|FAIL) ' build/Testing/Temporary/LastTest.log || true
+      - id: build
+        run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure -E '^conformance$'
+      # -V shows the runner's FSGUARD-CONFORMANCE lines (one per vector) also when it passes;
+      # the step also runs after a failed unit test so that every vector is reported.
+      - name: conformance
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ctest --test-dir build -C Release -V -R '^conformance$'
 
   # macOS minutes are expensive in private repositories.
   test-macos:

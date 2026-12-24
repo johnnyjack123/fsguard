@@ -1,12 +1,13 @@
-set(FSGUARD_VECTORS_DIR "${PROJECT_SOURCE_DIR}/../conformance/vectors")
-get_filename_component(FSGUARD_VECTORS_DIR "${FSGUARD_VECTORS_DIR}" ABSOLUTE)
+# The conformance runner reads vectors/, suite.json, capabilities.json and expected-failures.json.
+set(FSGUARD_CONFORMANCE_DIR "${PROJECT_SOURCE_DIR}/../conformance")
+get_filename_component(FSGUARD_CONFORMANCE_DIR "${FSGUARD_CONFORMANCE_DIR}" ABSOLUTE)
 
 function(fsguard_test_program name)
   add_executable(${name} ${ARGN})
   target_link_libraries(${name} PRIVATE fsguard::fsguard)
   # The tests reuse the library's JSON reader.
   target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-  target_compile_definitions(${name} PRIVATE FSGUARD_VECTORS_DIR="${FSGUARD_VECTORS_DIR}")
+  target_compile_definitions(${name} PRIVATE FSGUARD_CONFORMANCE_DIR="${FSGUARD_CONFORMANCE_DIR}")
   fsguard_warnings(${name})
   if(WIN32)
     target_compile_definitions(${name} PRIVATE UNICODE _UNICODE)
@@ -19,7 +20,10 @@ fsguard_test_program(fsguard_unit_tests unit_tests.cpp)
 fsguard_test_program(fsguard_conformance conformance.cpp)
 
 add_test(NAME unit COMMAND fsguard_unit_tests)
-add_test(NAME conformance COMMAND fsguard_conformance "${FSGUARD_VECTORS_DIR}")
+# One FSGUARD-CONFORMANCE line per vector; CI runs this test with ctest -V so that the lines
+# reach the log also when it passes. FSGUARD_CONFORMANCE_STRICT and _FILTER come from the
+# environment.
+add_test(NAME conformance COMMAND fsguard_conformance "${FSGUARD_CONFORMANCE_DIR}")
 
 # Consumers: one through the installed package (find_package), one through add_subdirectory,
 # each configured, built and run as a separate project.
