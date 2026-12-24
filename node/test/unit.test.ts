@@ -731,3 +731,63 @@ test('the ESM and CommonJS entry points both load', async () => {
   }
   assert.notEqual(esm.Guard, cjs.Guard);
 });
+
+// Spec 8: an in-place modification must keep its name until the link count is read. libuv can
+// only deny all sharing, so on Windows a writing handle locks its file completely until closed.
+test('writing handles keep their file unshared on Windows', { skip: IS_WINDOWS ? false : 'share modes exist only on Windows' }, async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    const root = path.join(dir, 'root');
+    fs.mkdirSync(root);
+    const file = path.join(root, 'a.txt');
+    const moved = path.join(root, 'b.txt');
+    const outside = path.join(dir, 'outside.txt');
+    fs.writeFileSync(file, 'inside');
+    fs.linkSync(file, outside);
+    const guard = new Guard();
+    guard.addRoot(root, 'read-write');
+    const writing = ['r+', 'w', 'a', 'x'] as const;
+    for (const mode of ['r+', 'w', 'a'] as const) {
+      assert.equal(errorCode(() => fs.closeSync(guard.openSync(file, mode))), 'hard-link', mode);
+    }
+    fs.unlinkSync(outside);
+    const busy = (error: NodeJS.ErrnoException) => error.code === 'EBUSY' || error.code === 'EPERM';
+    for (const mode of writing) {
+      if (mode === 'x') {
+        fs.unlinkSync(file);
+      }
+      const fd = guard.openSync(file, mode);
+      try {
+        assert.throws(() => fs.unlinkSync(file), busy, `${mode}: unlink`);
+        assert.throws(() => fs.renameSync(file, moved), busy, `${mode}: rename`);
+        assert.throws(() => fs.readFileSync(file), busy, `${mode}: other readers are locked out too`);
+        assert.equal(errorCode(() => guard.deleteFileSync(file)), 'io-error', mode);
+        assert.equal(errorCode(() => guard.renameSync(file, moved)), 'io-error', mode);
+        assert.equal(fs.lstatSync(file).nlink, 1, `${mode}: metadata stays readable`);
+      } finally {
+        fs.closeSync(fd);
+      }
+      assert.ok(fs.existsSync(file), mode);
+      assert.equal(fs.existsSync(moved), false, mode);
+    }
+    const handle = await guard.open(file, 'a');
+    try {
+      assert.throws(() => fs.unlinkSync(file), busy, 'promise API: unlink');
+      assert.throws(() => fs.renameSync(file, moved), busy, 'promise API: rename');
+    } finally {
+      await handle.close();
+    }
+    // Reading keeps full sharing: both names can go while a reader is open.
+    fs.linkSync(file, outside);
+    const reader = guard.openSync(file, 'r');
+    try {
+      fs.unlinkSync(outside);
+      fs.unlinkSync(file);
+    } finally {
+      fs.closeSync(reader);
+    }
+    assert.equal(fs.existsSync(file), false);
+  } finally {
+    cleanup();
+  }
+});

@@ -291,6 +291,15 @@ const UV_FS_O_TEMPORARY = 0x40;
 const UV_FS_O_EXLOCK = 0x10000000;
 const PIN_PATTERN = /^\.fsguard-pin-[0-9a-f]{16}\.tmp$/;
 
+/**
+ * Extra open flags of an in-place modification (spec 8). On Windows nobody may remove or rename
+ * the opened name before its link count is read, or a hard link removed right after the open would
+ * make the count read 1 while the write goes into a file outside the roots. libuv offers no share
+ * mode that denies only deletion, so this denies all sharing: other programs cannot even read the
+ * file while it is open (they get EBUSY). Elsewhere it adds nothing.
+ */
+export const IN_PLACE = IS_WINDOWS ? UV_FS_O_EXLOCK : 0;
+
 /** Whether `name` is the name of a pin file (which disappears by itself). */
 export function isPinName(name: string): boolean {
   return PIN_PATTERN.test(name);

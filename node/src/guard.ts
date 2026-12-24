@@ -5,6 +5,7 @@ import * as nodePath from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { FsGuardError, describeCode, fromSystemError, type DecisionCode, type ErrorCode, type Op } from './errors.js';
 import {
+  IN_PLACE,
   IS_LINUX,
   IS_WINDOWS,
   RaceError,
@@ -2193,9 +2194,12 @@ export class Guard {
     dir.verify();
   }
 
-  /** Opens an existing file for an in-place change, or creates it, and checks the handle. */
+  /**
+   * Opens an existing file for an in-place change, or creates it, and checks the handle. On
+   * Windows the file is opened unshared until it is closed (see IN_PLACE).
+   */
   private openInPlace(evaluation: Evaluation, dir: DirRef, name: string, flags: number, expected: Stat | undefined, create: boolean): { fd: number; stat: Stat } {
-    const opened = openEntrySync(dir, name, flags | (create ? C.O_CREAT | C.O_EXCL : 0), 0o666);
+    const opened = openEntrySync(dir, name, flags | IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0), 0o666);
     try {
       if (!create) {
         this.checkHandle(evaluation, opened.stat, expected, true);
@@ -3097,13 +3101,14 @@ export class Guard {
     return r;
   }
 
+  /** Open flags of a mode; every writing mode is an in-place modification (IN_PLACE). */
   private openFlags(mode: BaseMode, create: boolean): number {
-    const extra = create ? C.O_CREAT | C.O_EXCL : 0;
+    const extra = IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0);
     switch (mode) {
       case 'r':
         return C.O_RDONLY;
       case 'r+':
-        return C.O_RDWR;
+        return C.O_RDWR | IN_PLACE;
       case 'a':
         return C.O_WRONLY | C.O_APPEND | extra;
       default:
@@ -3111,7 +3116,14 @@ export class Guard {
     }
   }
 
-  /** Opens a file and returns its descriptor (spec 6.5). The caller closes it. */
+  /**
+   * Opens a file and returns its descriptor (spec 6.5). The caller closes it.
+   *
+   * On Windows a writing mode (`w`, `a`, `r+`, `x`) opens the file unshared: until it is closed, no
+   * other program can read, write, delete or rename it (they get EBUSY), and this guard's own
+   * operations that open, delete or rename it fail with `io-error`. libuv cannot deny only deletion,
+   * which is what keeps a hard link from being removed before its link count is read (spec 8).
+   */
   openSync(path: string, mode: OpenMode = 'r'): number {
     const base = normalizeMode(mode);
     const evaluation = this.evaluateOpen(path, base);
@@ -3148,7 +3160,14 @@ export class Guard {
     }
   }
 
-  /** Opens a file and returns a `FileHandle` (spec 6.5). The caller closes it. */
+  /**
+   * Opens a file and returns a `FileHandle` (spec 6.5). The caller closes it.
+   *
+   * On Windows a writing mode (`w`, `a`, `r+`, `x`) opens the file unshared: until it is closed, no
+   * other program can read, write, delete or rename it (they get EBUSY), and this guard's own
+   * operations that open, delete or rename it fail with `io-error`. libuv cannot deny only deletion,
+   * which is what keeps a hard link from being removed before its link count is read (spec 8).
+   */
   async open(path: string, mode: OpenMode = 'r'): Promise<fsp.FileHandle> {
     const base = normalizeMode(mode);
     const evaluation = this.evaluateOpen(path, base);
