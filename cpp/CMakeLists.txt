@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(fsguard VERSION 0.1.0 LANGUAGES CXX
+project(fsguard VERSION 1.0.0 LANGUAGES CXX
         DESCRIPTION "Deny-by-default file-system guard"
         HOMEPAGE_URL "https://github.com/johnnyjack123/fsguard")
 

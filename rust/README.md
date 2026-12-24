@@ -15,7 +15,7 @@ languages.
 
 ```toml
 [dependencies]
-fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0" }
+fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v1.0.0" }
 ```
 
 ```rust
@@ -66,7 +66,7 @@ mirror of the guard's roots in a scratch directory with the probe catalogue of s
 
 ```toml
 [dev-dependencies]
-fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0", features = ["testing"] }
+fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v1.0.0", features = ["testing"] }
 ```
 
 ## Guarantees per platform

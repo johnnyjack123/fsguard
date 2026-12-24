@@ -8,14 +8,16 @@ Templates in this folder: [`renovate.json`](renovate.json) (update PRs),
 
 A tag can be moved, a commit SHA cannot. Pin the commit of a release and keep its tag as a
 comment on the same line: Renovate and `tools/check_update.py` read the version from that comment.
+`<commit of v1.0.0>` below stands for `git rev-parse v1.0.0^{commit}`; it is filled in once the
+release exists ([`docs/RELEASING.md`](../RELEASING.md), step 6).
 
 ```text
-Cargo.toml        fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39" } # v0.1.0
-requirements.txt  fsguard @ git+https://github.com/johnnyjack123/fsguard@fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39#subdirectory=python  # v0.1.0
-pyproject.toml    "fsguard @ git+https://github.com/johnnyjack123/fsguard@fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39#subdirectory=python",  # v0.1.0
-CMakeLists.txt    GIT_TAG fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
-pubspec.yaml      ref: fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
-workflow          uses: johnnyjack123/fsguard/.github/actions/check-update@fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
+Cargo.toml        fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "<commit of v1.0.0>" } # v1.0.0
+requirements.txt  fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit of v1.0.0>#subdirectory=python  # v1.0.0
+pyproject.toml    "fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit of v1.0.0>#subdirectory=python",  # v1.0.0
+CMakeLists.txt    GIT_TAG <commit of v1.0.0> # v1.0.0
+pubspec.yaml      ref: <commit of v1.0.0> # v1.0.0
+workflow          uses: johnnyjack123/fsguard/.github/actions/check-update@<commit of v1.0.0> # v1.0.0
 ```
 
 In `pyproject.toml` the dependency array must span several lines for the comment. `package.json`
@@ -29,12 +31,12 @@ Renovate writes the commit on every update. When you edit a pin by hand, take th
 the line that ends in `^{}` (the tags are annotated):
 
 ```sh
-git ls-remote https://github.com/johnnyjack123/fsguard 'refs/tags/v0.1.0*'
+git ls-remote https://github.com/johnnyjack123/fsguard 'refs/tags/v1.0.0*'
 ```
 
 ## npm and `prepare`
 
-`node/dist` is not committed, so an install from git (`github:johnnyjack123/fsguard#v0.1.0`)
+`node/dist` is not committed, so an install from git (`github:johnnyjack123/fsguard#v1.0.0`)
 builds fsguard on your machine: npm installs fsguard's development dependencies and runs its
 `prepare` script, code from that commit running in your CI with the secrets of the job.
 `--ignore-scripts` does not help there: it skips the build and leaves a package without code.

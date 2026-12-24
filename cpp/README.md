@@ -10,7 +10,7 @@ files are shared with the other languages; see the [main README](../README.md) a
 include(FetchContent)
 FetchContent_Declare(fsguard
   GIT_REPOSITORY https://github.com/johnnyjack123/fsguard.git
-  GIT_TAG        v0.1.0          # or a commit hash
+  GIT_TAG        v1.0.0          # or a commit hash
   SOURCE_SUBDIR  cpp)
 FetchContent_MakeAvailable(fsguard)
 

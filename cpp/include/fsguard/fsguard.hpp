@@ -23,7 +23,7 @@
 
 namespace fsguard {
 
-inline constexpr const char* version = "0.1.0";
+inline constexpr const char* version = "1.0.0";
 
 // Name of the ownership marker file and the marker id of a guard that sets none (spec 10.2).
 inline constexpr const char* marker_name = ".fsguard-owned";

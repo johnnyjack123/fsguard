@@ -7,9 +7,43 @@ All notable changes to fsguard are documented here. The format follows
 
 ## [Unreleased]
 
-Version 1.0 of the specification. It closes every finding of two independent security audits of
-0.1.0 (a file-system audit, F-01 to F-11, and a logic audit, L01 to L29); the decisions, vectors and
-work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow before the release.
+## [1.0.0] - unreleased
+
+Version 1.0 of the specification and of all six implementations. It closes every finding of two
+independent security audits of 0.1.0 (a file-system audit, F-01 to F-11, and a logic audit, L01 to
+L29) and of their re-verification of the release candidate (V1-01 to V1-09, N-01 to N-04); the
+decisions, vectors and work items are listed in `docs/AUDIT-FIXES.md`. Every language passes the
+whole conformance suite on Linux, macOS and Windows with an empty list of expected failures; the
+system-level suite lists only the documented Node.js namespace races on macOS (D12).
+
+### Breaking changes
+
+- Ownership markers contain `fsguard-owned:<marker id>` plus a line feed; markers written by 0.1.0
+  are not accepted. A marker counts only under its exact stored name `.fsguard-owned`
+  (`delete_tree(require_marker)` reports `marker-missing` for `.FSGUARD-OWNED`; Python and Dart
+  accepted it), and the name is reserved: entries with it are `denied-by-pattern` everywhere else.
+- A write that makes a backup needs `read` on the file it replaces (otherwise
+  `permission-missing`, nothing changes), and `create` or `modify` for the backup file. The trash
+  needs `read` and `delete` on the source.
+- Registering a root or grant inside an area that another root's deny patterns cover, or one whose
+  patterns cover an existing root, fails with `denied-by-pattern`.
+- Policies loaded from a string accept only absolute paths; a file-system root needs
+  `allow_filesystem_root`; unknown keys, permissions listed twice and empty variables are
+  `invalid-policy`.
+- `remove_root("temp")` is refused with `invalid-policy`; `close()` removes the temp root.
+- Python, Node.js, Dart and C# no longer revoke grants from a finalizer; revoke them explicitly.
+- Python and Node.js: a hook that returns exactly `False`/`false` vetoes the operation (`vetoed`).
+  C#: `OnEvent` rejects an `async` lambda; asynchronous hooks go through `OnEventAsync`.
+- Node.js: unknown option names (`{ dryrun: true }`, `trashDir` in the constructor) throw
+  `invalid-policy` naming the closest valid option, instead of being ignored.
+- In-place modifications fail with `race-detected` when the file changed or appeared between the
+  check and the open, and with `not-found` when it vanished; they never create a file the decision
+  did not expect.
+- Copies and backups onto a file root are written in place: they keep the file's identity and mode
+  and are refused with `hard-link` through a second hard link (Node.js replaced the file).
+- Node.js on Windows: in-place modifications are opened without any sharing (see below), so other
+  programs get `EBUSY` while they run, and they fail with `io-error` after a short retry while
+  another program has the file open.
 
 ### Security
 
@@ -25,16 +59,31 @@ work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow befor
   through the full decision (L06, L07, L08, L16, L17, L25).
 - Hard-link and file-type checks on the opened file; FIFOs and devices never block and are never
   read or written (F-05, F-07, L11, H-04). New error code `special-file`.
-- On Windows, in-place modifications open the file without delete sharing, so a process cannot
-  remove the opened hard link between the open and the link-count check. On Linux and macOS this
-  window is a documented limit (specification section 8, "Hard links on POSIX").
+- On Windows, in-place modifications (`append`, `open` for writing, `write` with `atomic: false`,
+  and writes, copies and backups onto a file root) open the file without delete sharing, so a
+  process cannot remove the opened hard link between the open and the link-count check: Rust, C++,
+  Python, Dart and C# deny deletion and renaming only; Node.js, whose libuv has no such share mode,
+  opens them unshared (`UV_FS_O_EXLOCK`), so other programs cannot even read the file meanwhile,
+  and another program's open handle makes Node.js retry briefly and then fail with `io-error`.
+- Hard links on Linux and macOS (N-01, all six languages): in-place modifications open only the
+  entry the decision saw (same identity, or created exclusively) and check the opened name again
+  after the link count, on Linux under the directory's lock through `/proc/self/fd`, on macOS with
+  `fcntl(F_GETPATH)`. This closes the window on Linux with `/proc`; on macOS and other POSIX
+  systems a narrow window remains, documented in specification section 8 with its preconditions.
+- Copies and backups onto a file root no longer create a temporary file or a pin next to it, which
+  wrote a full copy of the content into a folder the program never registered and failed in
+  folders without write access (V1-01, N-03, Node.js).
+- A backup made a file readable that its root did not allow to read (V1-02, all languages).
+- Node.js no longer ignores misspelled options, which could turn `dryRun` into a real delete
+  (V1-03).
 - POSIX modes: atomic writes keep the target's mode, copies and backups get the source's, the temp
   root is private (F-08, F-09, F-10).
 - `\\?\UNC\.\…` and `\\?\UNC\?\…` are rejected as device paths (F-11).
 - Strict, identical policy parsing; empty variables can no longer make the working directory or
   `/` a root (L09, L10, L21, L26).
 - Asynchronous audit hooks can veto (L12); temp prefixes are validated (L13); dry run never
-  touches the disk (L20); ownership markers carry a marker id and the marker name is reserved (L19).
+  touches the disk outside the guard's own temp root (L20); ownership markers carry a marker id and
+  the marker name is reserved (L19).
 - `tools/bypass_scan.py` fails closed on files it cannot parse or read, scans `build/`, `out/`,
   `dist/`, `vendor/` and `third_party/`, honours allow comments only in real comments and detects
   the evasions found by the audit (L14). The lint configs in `enforce/` ban more APIs and the
@@ -54,18 +103,23 @@ work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow befor
   unexplained skips and accept failures only from `conformance/expected-failures.json` (L29).
 - `tools/conformance.py` (suite index, format checks, matrix, expected failures) and
   `tools/unicode/` (pinned Unicode tables for deny-pattern folding).
+- The re-verification's vectors (`conformance/vectors/audit-v1.json`, the tier-2 hard-link races
+  `system/race-extra/hardlink-unlink/*` on every platform and `system/race-extra/hardlink-relink/*`
+  with the attacker mode `relink`), backup cases in the permission matrix, the confinement probe
+  `backup/needs-read` and the capability `env-empty`.
+- Documentation of the guarantees per language and platform (README "Platform guarantees" and
+  "File systems", specification section 8), including the documented limit that Python, Dart and
+  C# open directory handles on Windows with delete sharing.
 
 ### Changed
 
 - `list_dir` entries carry the caller's spelling of the listed folder joined with the stored name;
   `canonical()` returns the resolved spelling.
-- The ownership marker's content is `fsguard-owned:<marker id>` plus a line feed; markers written
-  by 0.1.0 are not accepted.
-- The trash needs `read` and `delete` on the source; a write with backup needs `create` or
-  `modify` for the backup file.
-- Policies loaded from a string accept only absolute paths; a file-system root needs
-  `allow_filesystem_root`.
-- Python, Node.js, Dart and C# no longer revoke grants from a finalizer; revoke them explicitly.
+- Names derived from a path stay valid: a `<name>.bak` over 255 units is `invalid-path` before
+  anything changes, and trash names over 255 units are shortened (the extension kept), so files
+  with long names can be deleted into the trash (V1-04).
+- Node.js: namespace operations are race-free on Linux with `/proc` and pinned on Windows; on macOS
+  they stay checked (narrowed by `/.vol`). Pins are never created next to a file root.
 - `nodePermissionFlags()` is documented as covering whole roots only (L27).
 - `temp_file` and `temp_dir` enable the temp root on demand in every language (Rust required
   `enable_temp` first).
@@ -101,5 +155,6 @@ work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow befor
   templates for Renovate (patch releases merge automatically when CI is green), Dependabot and a
   scheduled update check.
 
-[Unreleased]: https://github.com/johnnyjack123/fsguard/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/johnnyjack123/fsguard/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/johnnyjack123/fsguard/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/johnnyjack123/fsguard/releases/tag/v0.1.0

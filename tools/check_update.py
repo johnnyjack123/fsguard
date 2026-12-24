@@ -3,7 +3,7 @@
 
 A single, dependency-free file (Python 3.8+). Run it in CI or before a build:
 
-    python check_update.py [--path .] [--current 0.1.0] [--fail-on-any] [--no-fail-on-security]
+    python check_update.py [--path .] [--current 1.0.0] [--fail-on-any] [--no-fail-on-security]
                            [--allow-network-errors]
 
 It finds the pinned fsguard versions in Cargo.toml/Cargo.lock, package.json/package-lock.json,
@@ -61,7 +61,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Optional, Sequence, TextIO, Tuple
 
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 DEFAULT_REPO = "johnnyjack123/fsguard"
 SKIP_DIRS = {".git", "node_modules", "target", ".venv", "venv", "__pycache__", "build", "dist",
              "out", ".worktrees", ".tox", ".dart_tool", "obj", ".tools"}

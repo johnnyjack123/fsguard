@@ -27,7 +27,7 @@ or to a `Directory.Build.props` for every project:
 ```
 
 ```sh
-curl -fsSL -o BannedSymbols.txt https://raw.githubusercontent.com/johnnyjack123/fsguard/v0.1.0/enforce/csharp/BannedSymbols.txt
+curl -fsSL -o BannedSymbols.txt https://raw.githubusercontent.com/johnnyjack123/fsguard/v1.0.0/enforce/csharp/BannedSymbols.txt
 ```
 
 A justified exception (for example a third-party API that insists on a path) is written as

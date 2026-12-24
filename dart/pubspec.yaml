@@ -2,7 +2,7 @@ name: fsguard
 description: >-
   Deny-by-default file-system guard: register the folders a program may touch, each with the
   smallest permission set, and route every file operation through the guard.
-version: 0.1.0
+version: 1.0.0
 repository: https://github.com/johnnyjack123/fsguard
 issue_tracker: https://github.com/johnnyjack123/fsguard/issues
 topics:

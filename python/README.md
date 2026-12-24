@@ -11,7 +11,7 @@ per-platform guarantees: <https://github.com/johnnyjack123/fsguard>.
 ## Install
 
 ```sh
-pip install "fsguard @ git+https://github.com/johnnyjack123/fsguard@v0.1.0#subdirectory=python"
+pip install "fsguard @ git+https://github.com/johnnyjack123/fsguard@v1.0.0#subdirectory=python"
 ```
 
 ## Quick start

@@ -17,12 +17,12 @@ dependencies:
     git:
       url: https://github.com/johnnyjack123/fsguard
       path: dart
-      ref: fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
+      ref: v1.0.0
 ```
 
 Pin the release commit in `ref:` with the tag as a comment on the same line, so that
 `tools/check_update.py` and Renovate find it; a tag can be moved, a commit cannot. With Dart 3.9
-or newer, `tag_pattern: v{{version}}` plus `version: ^0.1.0` lets `dart pub upgrade` pick newer
+or newer, `tag_pattern: v{{version}}` plus `version: ^1.0.0` lets `dart pub upgrade` pick newer
 releases instead.
 
 ## Quick start

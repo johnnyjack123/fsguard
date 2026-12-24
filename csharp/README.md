@@ -18,9 +18,9 @@ fsguard is not published to nuget.org. Each GitHub release carries `Fsguard.<ver
 put it into a folder of your repository and point NuGet at that folder.
 
 ```sh
-gh release download v0.1.0 --repo johnnyjack123/fsguard --pattern "Fsguard.0.1.0.nupkg" --dir packages
+gh release download v1.0.0 --repo johnnyjack123/fsguard --pattern "Fsguard.1.0.0.nupkg" --dir packages
 # or without the GitHub CLI:
-curl -fsSL --create-dirs -o packages/Fsguard.0.1.0.nupkg https://github.com/johnnyjack123/fsguard/releases/download/v0.1.0/Fsguard.0.1.0.nupkg
+curl -fsSL --create-dirs -o packages/Fsguard.1.0.0.nupkg https://github.com/johnnyjack123/fsguard/releases/download/v1.0.0/Fsguard.1.0.0.nupkg
 ```
 
 Releases after v0.1.0 also carry `SHA256SUMS` and build provenance; verify the package before use:
@@ -55,11 +55,11 @@ gh attestation verify packages/Fsguard.X.Y.Z.nupkg --repo johnnyjack123/fsguard
 In the project:
 
 ```xml
-<PackageReference Include="Fsguard" Version="0.1.0" />
+<PackageReference Include="Fsguard" Version="1.0.0" />
 ```
 
-NuGet picks the lowest version that satisfies a reference, so this stays on 0.1.0 until you change
-it (`Version="[0.1.0]"` forbids anything else). Commit the `.nupkg` or download it in CI before
+NuGet picks the lowest version that satisfies a reference, so this stays on 1.0.0 until you change
+it (`Version="[1.0.0]"` forbids anything else). Commit the `.nupkg` or download it in CI before
 `dotnet restore`. To update, download the new release and change the version in one place.
 
 Alternative without a package: add the repository as a git submodule pinned to a tag and
@@ -67,7 +67,7 @@ reference the project.
 
 ```sh
 git submodule add https://github.com/johnnyjack123/fsguard external/fsguard
-git -C external/fsguard checkout v0.1.0
+git -C external/fsguard checkout v1.0.0
 ```
 
 ```xml

@@ -1,6 +1,6 @@
 {
   "name": "fsguard",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Deny-by-default file-system guard: every file access goes through registered roots with least-privilege permissions.",
   "license": "MIT OR Apache-2.0",
   "author": "johnnyjack123 and contributors",

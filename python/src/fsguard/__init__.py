@@ -39,7 +39,7 @@ from ._types import (
     SandboxStatus,
 )
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "MARKER_NAME",

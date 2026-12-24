@@ -32,7 +32,8 @@ editable even on immutable releases: never remove the security marker from a pub
 ## Repository settings (owner only)
 
 Agents and workflows do not change repository settings. The owner enables these once, before the
-next release. Immutability only applies to releases published afterwards; v0.1.0 stays mutable.
+next release; both were enabled before 1.0. Immutability only applies to releases published
+afterwards; v0.1.0 stays mutable.
 
 1. **Tag ruleset for `v*`.** Settings → Rules → Rulesets → New ruleset → New tag ruleset: name
    `release tags`, enforcement status *Active*, no bypass list, target tags → Add target →

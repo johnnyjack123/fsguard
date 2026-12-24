@@ -90,7 +90,7 @@ All six implementations share the operation names of the [specification](spec/SP
 
 ```toml
 [dependencies]
-fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0" }
+fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v1.0.0" }
 ```
 
 ```rust
@@ -118,7 +118,7 @@ fn main() -> Result<(), fsguard::Error> {
 ### Python (3.10+)
 
 ```sh
-pip install "fsguard @ git+https://github.com/johnnyjack123/fsguard@v0.1.0#subdirectory=python"
+pip install "fsguard @ git+https://github.com/johnnyjack123/fsguard@v1.0.0#subdirectory=python"
 ```
 
 ```python
@@ -138,7 +138,7 @@ Errors are `fsguard.FsGuardError` subclasses with a stable `code`; `AccessDenied
 ### Node.js (20+)
 
 ```sh
-npm install github:johnnyjack123/fsguard#v0.1.0
+npm install github:johnnyjack123/fsguard#v1.0.0
 ```
 
 ```js
@@ -163,7 +163,7 @@ CommonJS builds are included; TypeScript types ship with the package.
 include(FetchContent)
 FetchContent_Declare(fsguard
   GIT_REPOSITORY https://github.com/johnnyjack123/fsguard.git
-  GIT_TAG v0.1.0
+  GIT_TAG v1.0.0
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(fsguard)
 target_link_libraries(my_app PRIVATE fsguard::fsguard)
@@ -201,7 +201,7 @@ dependencies:
     git:
       url: https://github.com/johnnyjack123/fsguard
       path: dart
-      ref: v0.1.0
+      ref: v1.0.0
 ```
 
 ```dart
@@ -232,11 +232,11 @@ a folder of your repository (or download it in CI) and add that folder as a pack
 package source mapping ([full recipe](csharp/README.md#install)):
 
 ```sh
-gh release download v0.1.0 --repo johnnyjack123/fsguard --pattern "Fsguard.0.1.0.nupkg" --dir packages
+gh release download v1.0.0 --repo johnnyjack123/fsguard --pattern "Fsguard.1.0.0.nupkg" --dir packages
 ```
 
 ```xml
-<PackageReference Include="Fsguard" Version="0.1.0" />
+<PackageReference Include="Fsguard" Version="1.0.0" />
 ```
 
 ```csharp
@@ -544,21 +544,24 @@ without review, so the recommended setup is:
    `.github/workflows/` (weekly and on pull requests), or use the composite action:
 
    ```yaml
-   - uses: johnnyjack123/fsguard/.github/actions/check-update@fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
+   - uses: johnnyjack123/fsguard/.github/actions/check-update@<commit of v1.0.0> # v1.0.0
      with:
        fail-on-security: true
    ```
+
+   `<commit of v1.0.0>` stands for the commit of the release tag (`git rev-parse v1.0.0^{commit}`);
+   it is filled in once the release exists ([`docs/RELEASING.md`](docs/RELEASING.md), step 6).
 
    Locally, before a build: `python check_update.py --path .` (exit 1 on a pending security fix).
 
 | ecosystem | pin | update |
 |---|---|---|
-| Cargo | `fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "<commit>" } # v0.1.0` | Renovate PR, then `cargo update -p fsguard` |
-| npm | release tarball `…/releases/download/vX.Y.Z/fsguard-X.Y.Z.tgz` installed with `npm install --ignore-scripts` (releases after v0.1.0), or `"github:johnnyjack123/fsguard#v0.1.0"` with a committed `package-lock.json` (runs fsguard's `prepare` build at install) | Renovate PR |
-| pip | `fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit>#subdirectory=python  # v0.1.0` | Renovate PR |
-| CMake | `FetchContent_Declare(... GIT_TAG <commit> # v0.1.0` + `SOURCE_SUBDIR cpp)` | Renovate PR |
-| pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: <commit>}} # v0.1.0` | Renovate PR, then `dart pub upgrade fsguard` |
-| NuGet | `<PackageReference Include="Fsguard" Version="0.1.0" />` + the release's `.nupkg` in a local source, verified with `sha256sum -c SHA256SUMS` or `gh attestation verify` | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
+| Cargo | `fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "<commit>" } # v1.0.0` | Renovate PR, then `cargo update -p fsguard` |
+| npm | release tarball `…/releases/download/vX.Y.Z/fsguard-X.Y.Z.tgz` installed with `npm install --ignore-scripts` (releases after v0.1.0), or `"github:johnnyjack123/fsguard#v1.0.0"` with a committed `package-lock.json` (runs fsguard's `prepare` build at install) | Renovate PR |
+| pip | `fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit>#subdirectory=python  # v1.0.0` | Renovate PR |
+| CMake | `FetchContent_Declare(... GIT_TAG <commit> # v1.0.0` + `SOURCE_SUBDIR cpp)` | Renovate PR |
+| pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: <commit>}} # v1.0.0` | Renovate PR, then `dart pub upgrade fsguard` |
+| NuGet | `<PackageReference Include="Fsguard" Version="1.0.0" />` + the release's `.nupkg` in a local source, verified with `sha256sum -c SHA256SUMS` or `gh attestation verify` | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
 
 The repository is public, so installs, the update check (with the workflow's default token) and
 Renovate need no extra credentials. A **private fork** needs a fine-grained token with read access

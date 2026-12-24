@@ -70,7 +70,7 @@ import tokenize
 from dataclasses import asdict, dataclass
 from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 
 EXTENSIONS = {
     ".rs": "rust",

@@ -42,7 +42,7 @@ __all__ = [
     "check_confinement",
 ]
 
-_VERSION = "0.1.0"
+_VERSION = "1.0.0"
 _CATALOGUE_VERSION = 1
 _QUOTA_CAP = 1 << 20
 _PLATFORM = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")

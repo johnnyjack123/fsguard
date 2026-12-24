@@ -27,7 +27,8 @@ jobs:
       - name: check for newer fsguard releases
         env:
           FSGUARD_TOKEN: ${{ secrets.FSGUARD_TOKEN || github.token }}
-          FSGUARD_REF: fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
+          # The commit of the release tag: git rev-parse v1.0.0^{commit} (docs/RELEASING.md, step 6).
+          FSGUARD_REF: <commit of v1.0.0> # v1.0.0
         run: |
           curl -fsSL --proto '=https' -H "Authorization: Bearer $FSGUARD_TOKEN" \
             -H "Accept: application/vnd.github.raw" \

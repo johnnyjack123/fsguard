@@ -17,7 +17,7 @@ import 'native/backend.dart';
 import 'paths.dart';
 import 'types.dart';
 
-const String _version = '0.1.0';
+const String _version = '1.0.0';
 const int _catalogueVersion = 1;
 const int _quotaCap = 1 << 20;
 final String _platform = isWindows ? 'windows' : (isMacOS ? 'macos' : 'linux');
