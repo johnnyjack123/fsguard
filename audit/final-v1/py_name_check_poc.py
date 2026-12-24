@@ -1,16 +1,19 @@
-"""Linux: deterministic proof that the name check of spec 8 is skipped when the parent's /proc
-path cannot be read, though /proc is mounted (final 1.0 review, audit branch only).
+"""Deterministic checks of the name check of spec 8 ("Hard links on POSIX") in the Python
+implementation (final 1.0 review, audit branch only).
 
 The attacker's timing is simulated: the audit hook (between decision and action) adds an outside
-name to the checked file, and a wrapped os.fstat removes the inside name right before the guard
-reads the link count on the handle. The guard then sees what the real attack (spec 8, "Hard links
-on POSIX") makes it see: the checked identity, a link count of 1, a removed opened name.
+name to the checked file, and wrapped system calls change the file system at the exact moments the
+real attack aims for. The guard then sees what the real attack makes it see: the checked identity,
+a link count of 1 on the handle, and a changed opened name.
 
-- control: the name check catches it (race-detected), the outside file is untouched;
-- long parent: in the same instant an ancestor directory inside the root is renamed to a longer
-  name, so the parent's resolved path exceeds PATH_MAX. readlink("/proc/self/fd/<parent>") fails
-  with ENAMETOOLONG, the check is skipped as if /proc were missing, and the append lands in the
-  file that now lives only outside the roots.
+- unlink: the inside name is removed right before the guard reads the link count. Expected:
+  race-detected on Linux and macOS, the outside file untouched.
+- long-parent (Linux): as unlink, and ancestors inside the root are renamed to longer names in the
+  same instant, so the parent's path exceeds PATH_MAX and readlink("/proc/self/fd/<parent>")
+  fails with ENAMETOOLONG although /proc is mounted.
+- relink (macOS): as unlink, and the name is linked to the file again right after the link count
+  was read (at the first F_GETPATH), the documented residual window of spec 8 on macOS. The
+  second lookup then sees the same file, but with a link count of 2.
 """
 
 import os
@@ -20,47 +23,54 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src"))
 
+import fcntl  # noqa: E402
+
 import fsguard  # noqa: E402
 
 SHORT = "d" * 100
 LONG = "e" * 250
-LEVELS = 30
-RENAMED = 12
 
 
-def run(long_parent: bool) -> None:
+def run(mode: str) -> None:
     base = os.path.realpath(tempfile.mkdtemp(prefix="fsg-poc-"))
     root = os.path.join(base, "root")
     outside = os.path.join(base, "outside")
     os.makedirs(outside)
-    parts = [f"{i:02d}{SHORT}" for i in range(LEVELS)]
+    levels = 30 if mode == "long-parent" else 2
+    parts = [f"{i:02d}{SHORT}" for i in range(levels)]
     deep = os.path.join(root, "t", *parts)
     os.makedirs(deep)
     target = os.path.join(deep, "f.txt")
     with open(target, "w") as f:
         f.write("INSIDE")
     out_name = os.path.join(outside, "f.txt")
-    print(f"--- {'long parent' if long_parent else 'control'}: len(N)={len(target)}", flush=True)
+    print(f"--- {mode}: len(N)={len(target)}", flush=True)
 
     g = fsguard.Guard()
     g.add_root(root, fsguard.READ_WRITE)
-    real_fstat = os.fstat
+    real_fstat, real_fcntl = os.fstat, fcntl.fcntl
     ino = os.stat(target).st_ino
-    state = {"armed": False, "fired": False}
+    state = {"armed": False, "unlinked": False, "relinked": False, "seen_nlink": None}
 
     def fstat(fd, *a, **k):
         st = real_fstat(fd, *a, **k)
-        if state["armed"] and not state["fired"] and st.st_ino == ino:
-            state["fired"] = True
+        if state["armed"] and not state["unlinked"] and st.st_ino == ino:
+            state["unlinked"] = True
             os.unlink(target)  # the inside name goes; the file keeps its outside name
-            if long_parent:
-                # Lengthen the parent's path by renaming ancestors inside the root (bottom-up, so
-                # each rename uses the not yet renamed path above it).
-                for i in range(RENAMED, 0, -1):
+            if mode == "long-parent":
+                for i in range(12, 0, -1):  # bottom-up, so each path above is still the old one
                     old = os.path.join(root, "t", *parts[:i])
                     os.rename(old, os.path.join(os.path.dirname(old), f"{i - 1:02d}{LONG}"))
             st = real_fstat(fd, *a, **k)
+            state["seen_nlink"] = st.st_nlink
         return st
+
+    def fcntl_wrap(fd, cmd, *a):
+        if (mode == "relink" and state["unlinked"] and not state["relinked"]
+                and cmd == getattr(fcntl, "F_GETPATH", -1)):
+            state["relinked"] = True
+            os.link(out_name, target)
+        return real_fcntl(fd, cmd, *a)
 
     def hook(event):
         if event.op == "append" and not state["armed"]:
@@ -69,28 +79,29 @@ def run(long_parent: bool) -> None:
         return None
 
     g.on_event(hook)
-    os.fstat = fstat
+    os.fstat, fcntl.fcntl = fstat, fcntl_wrap
     try:
         g.append(target, b"PWNED")
         print("append: ok", flush=True)
     except fsguard.FsGuardError as exc:
-        print(f"append: {exc.code}: {exc}", flush=True)
+        print(f"append: {exc.code}: {exc.detail if hasattr(exc, 'detail') else ''}", flush=True)
     finally:
-        os.fstat = real_fstat
+        os.fstat, fcntl.fcntl = real_fstat, real_fcntl
         g.close()
     with open(out_name) as f:
         content = f.read()
-    print(f"hook fired: {state['fired']}; outside file now: {content!r}"
+    print(f"state: {state}; outside file now: {content!r}"
           f" -> {'WRITTEN THROUGH' if content != 'INSIDE' else 'untouched'}", flush=True)
     shutil.rmtree(base, ignore_errors=True)
 
 
 def main() -> int:
-    if not sys.platform.startswith("linux"):
-        print("Linux only")
-        return 0
-    run(long_parent=False)
-    run(long_parent=True)
+    print(sys.platform, os.uname().release, flush=True)
+    run("unlink")
+    if sys.platform.startswith("linux"):
+        run("long-parent")
+    if sys.platform == "darwin":
+        run("relink")
     return 0
 
 
