@@ -146,6 +146,39 @@ def extra_vectors(n: int = N) -> list:
         ]
         for sid, policy, race, step, prep in cases:
             vectors.append(_vector(f"system/race-extra/{sid}", platforms, race, step, prep, policy, setup, 900, n))
+    vectors += hardlink_unlink_vectors(n)
+    return vectors
+
+
+def hardlink_unlink_vectors(n: int = N) -> list:
+    """In-place modifications while an attacker puts a hard link to the decoy at the path and
+    removes it again right away: a victim that opened the link reads a link count of 1 on its
+    handle unless the name it opened cannot be removed. Windows only: the specification closes the
+    window there (no delete sharing, section 8) and documents it as a limit on POSIX."""
+    refill = [{"file": SUB + "/f.txt", "content": "INSIDE"}]
+    file_root_policy = {"version": 1, "roots": [{"path": "${S}/root", "perms": "read-write"},
+                                                {"path": SUB + "/f.txt.bak", "perms": "read-write"}]}
+    cases = [
+        ("append", {"op": "append", "path": SUB + "/f.txt", "content": "PWNED"}, "f.txt", BASE_POLICY),
+        ("write-nonatomic", {"op": "write", "path": SUB + "/f.txt", "content": "PWNED", "options": {"atomic": False}},
+         "f.txt", BASE_POLICY),
+        ("open-rplus", {"op": "open", "path": SUB + "/f.txt", "mode": "r+", "content": "PWNED"}, "f.txt", BASE_POLICY),
+        ("open-w", {"op": "open", "path": SUB + "/f.txt", "mode": "w", "content": "PWNED"}, "f.txt", BASE_POLICY),
+        ("open-a", {"op": "open", "path": SUB + "/f.txt", "mode": "a", "content": "PWNED"}, "f.txt", BASE_POLICY),
+        # A backup that is itself a file root is written in place (spec 10.3).
+        ("write-backup-file-root", {"op": "write", "path": SUB + "/f.txt", "content": "PWNED", "options": {"backup": True}},
+         "f.txt.bak", file_root_policy),
+    ]
+    vectors = []
+    for sid, step, attacked, policy in cases:
+        race = dict(file_race("hardlink"), file=f"{SUB}/{attacked}", unlink=True)
+        prep = refill + ([{"file": SUB + "/f.txt.bak", "content": "INSIDE"}] if attacked != "f.txt" else [])
+        v = _vector(f"system/race-extra/hardlink-unlink/{sid}", WINDOWS, race, step, prep, policy,
+                    DECOY_SETUP + ROOT_SETUP + [{"file": "root/t/sub/f.txt.bak", "content": "INSIDE"}], 900, n)
+        v["description"] = (f"{step['op']} repeated while an attacker puts a hard link to the decoy at "
+                            f"root/t/sub/{attacked} and removes it right after the victim resumes, so that a link "
+                            "count read on the handle shows 1; no iteration may change the decoy.")
+        vectors.append(v)
     return vectors
 
 

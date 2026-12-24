@@ -337,7 +337,12 @@ class Attacker:
         self.stats["swaps"] += 1
         if hold:
             time.sleep(hold * random.random())
-        if self._is_link(d):
+        if self.spec.get("unlink"):
+            # Remove the hard link instead of moving it back: a victim that opened it in the
+            # meantime now reads a link count of 1 on its handle although the decoy still names
+            # the file. While the victim holds it without delete sharing the removal waits.
+            self._retry(self._unlink_link(d))
+        elif self._is_link(d):
             self._retry(lambda: os.rename(d, lnk))
         if os.path.lexists(d):
             self._drop(real)  # the victim replaced the link (atomic write, rename): keep its entry
@@ -366,7 +371,8 @@ class Attacker:
 
     def run_swaps(self, d: str) -> None:
         self._make_links()
-        self.ex = _exchange_fn() if not IS_WIN else None
+        # The unlink attack removes the link instead of swapping it back: plain renames.
+        self.ex = _exchange_fn() if not IS_WIN and not self.spec.get("unlink") else None
         if self.sync:
             # The driver loads the policy before its first pause. A swap during load_policy
             # tests the policy check (a trash_dir that is a link), not the operation under test.
@@ -382,6 +388,13 @@ class Attacker:
                     self._cycle(d, fresh=True)
                 continue
             self._cycle(d)
+
+    def _unlink_link(self, d: str):
+        def go() -> None:
+            if self._is_link(d):
+                os.unlink(d)
+                self.stats["unlinked"] = self.stats.get("unlinked", 0) + 1
+        return go
 
     def _is_link(self, p: str) -> bool:
         try:

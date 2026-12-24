@@ -1,6 +1,26 @@
 {
   "$comment": "Vectors of the tier-2 suite known to fail per language and platform (same rules as conformance/expected-failures.json; see conformance/system/README.md). The first version was predicted from the findings of the file-system audit of fsguard 0.1.0; regenerate it from CI logs with python conformance/system/run.py --xfail-from-logs LOG... --write.",
   "rust": {},
+  "python": {
+    "system/race-extra/hardlink-unlink/append": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-a": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-rplus": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-w": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-backup-file-root": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-nonatomic": [
+      "windows"
+    ]
+  },
   "node": {
     "system/casefold-vfat/nested-root-itself": [
       "linux"
@@ -120,6 +140,24 @@
       "linux",
       "macos"
     ],
+    "system/race-extra/hardlink-unlink/append": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-a": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-rplus": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-w": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-backup-file-root": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-nonatomic": [
+      "windows"
+    ],
     "system/race-extra/trash-junction/delete-file": [
       "windows"
     ],
@@ -195,6 +233,26 @@
     ]
   },
   "cpp": {},
+  "dart": {
+    "system/race-extra/hardlink-unlink/append": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-a": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-rplus": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-w": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-backup-file-root": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-nonatomic": [
+      "windows"
+    ]
+  },
   "csharp": {
     "system/casefold-vfat/nested-root-itself": [
       "linux"
@@ -305,6 +363,24 @@
     "system/posix/temp-modes": [
       "linux",
       "macos"
+    ],
+    "system/race-extra/hardlink-unlink/append": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-a": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-rplus": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/open-w": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-backup-file-root": [
+      "windows"
+    ],
+    "system/race-extra/hardlink-unlink/write-nonatomic": [
+      "windows"
     ],
     "system/race/file-hardlink/append": [
       "linux",

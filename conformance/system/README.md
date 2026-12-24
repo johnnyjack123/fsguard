@@ -237,9 +237,12 @@ Paths are relative to the sandbox and must stay inside it (no absolute paths, no
 `decoy`) or `swap_file` (swaps `file` for a link to `decoy_file`), `link` `junction`, `symlink` or
 `hardlink`, `decoy_root` (the tree compared after every iteration), `sync` (pause directory),
 `stash` (where the real entry and the link wait, outside the victim's tree), `hold_us` (optional
-random hold time). All of these paths must lie inside the sandbox. On Linux and macOS a swap is
-one atomic exchange (`renameat2(RENAME_EXCHANGE)`, `renamex_np(RENAME_SWAP)`); on Windows it is a
-pair of renames.
+random hold time), `unlink` (optional, `swap_file` with `hardlink`: remove the hard link right
+after putting it in place instead of moving it back, so that a victim that opened it reads a link
+count of 1 on its handle; the removal waits while the victim holds the link without delete
+sharing). All of these paths must lie inside the sandbox. On Linux and macOS a swap is one atomic
+exchange (`renameat2(RENAME_EXCHANGE)`, `renamex_np(RENAME_SWAP)`); on Windows, and for `unlink`,
+it is a pair of renames.
 
 Before every iteration the driver creates `pause.<i>` in `sync` and waits for `paused.<i>`; the
 attacker puts the real entry back, compares the decoy with its first state (and repairs it), then
@@ -293,6 +296,7 @@ ids `audit-fs/…`). Mapping of the others:
 | `race/dir-junction/<s>` | `system/race/dir-junction/<s>` (Windows) and `system/race/dir-symlink/<s>` (Linux, macOS) |
 | `race/file-symlink/<s>`, `race/file-hardlink/<s>` | `system/race/file-symlink/<s>`, `system/race/file-hardlink/<s>` |
 | `race-extra/<s>` | `system/race-extra/<s>` (Windows); new `…/trash-symlink/…`, `…/dst-symlink/…` (Linux, macOS) |
+| — (hard-link count read after the attacker removed the link) | `system/race-extra/hardlink-unlink/<s>` (new, Windows: in-place modifications, spec section 8) |
 | `race-bulk/…` | not a vector file; `gen_race_vectors.py --bulk OUT` writes them as `system/race-bulk/…` |
 
 In tier 1 now: `kelvin-sign-*`, `unc-wrapped-device-namespace`, `short-names`,

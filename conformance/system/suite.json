@@ -3,8 +3,8 @@
   "files": {
     "casefold.json": 19,
     "posix.json": 30,
-    "race.json": 66,
+    "race.json": 72,
     "windows.json": 11
   },
-  "total": 126
+  "total": 132
 }
