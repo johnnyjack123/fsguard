@@ -339,6 +339,12 @@ class Attacker:
                 time.sleep(0.0005)
         while not self.stop_flag.is_set():
             if self.paused():
+                # Swap at once after the driver resumes: its operation runs now, and a fast driver
+                # posts its next pause before this loop would come round again. A swap that lands
+                # after the operation is harmless: the driver waits for the next acknowledgement,
+                # and paused() restores the entry first.
+                if not self.stop_flag.is_set():
+                    self._cycle(d)
                 continue
             self._cycle(d)
 
