@@ -248,6 +248,11 @@ export interface Anchor {
   path: string;
   dev: bigint;
   ino: bigint;
+  /**
+   * False for the parent of a file root that no directory root covers: the guard creates nothing
+   * there, not even a pin file (spec 6.2, 8).
+   */
+  pins?: boolean;
 }
 
 /** A verified reference to a directory through which its entries are addressed. */
@@ -419,6 +424,11 @@ class ProcDir implements DirRef {
     return `/proc/self/fd/${this.fd}`;
   }
 
+  /** The `/proc/self/fd` path of the directory's descriptor. */
+  get procPath(): string {
+    return this.base;
+  }
+
   entry(name: string): string {
     return `${this.base}/${name}`;
   }
@@ -525,6 +535,7 @@ class PathDir implements DirRef {
     readonly dev: bigint,
     readonly ino: bigint,
     private readonly chain: readonly Anchor[],
+    private readonly pins = true,
   ) {}
 
   entry(name: string): string {
@@ -550,14 +561,18 @@ class PathDir implements DirRef {
    * refuses to rename the directory or any ancestor, nobody can move the pin away, and the
    * directory cannot be removed, so paths below it keep naming the checked directory. A pin that
    * landed elsewhere (the directory was swapped while it was created) vanishes when it is closed.
-   * Where no pin can be created (no create right, read-only volume) the caller's verification
-   * before and after each call remains.
+   * Where no pin can be created (no create right, read-only volume) or none may be (the parent of
+   * a file root), the caller's verification before and after each call remains.
    */
   pin(): Pin {
     if (!IS_WINDOWS) {
       return NO_PIN;
     }
     this.verify();
+    if (!this.pins) {
+      // Nothing is created next to a file root; the verification around each call remains.
+      return NO_PIN;
+    }
     for (let attempt = 0; attempt < 5; attempt++) {
       const name = `.fsguard-pin-${randomBytes(8).toString('hex')}.tmp`;
       let fd: number;
@@ -612,7 +627,7 @@ class PathDir implements DirRef {
       error.code = 'ENOTDIR';
       throw error;
     }
-    const dir = new PathDir(path, st.dev, st.ino, [...this.chain, { path: this.path, dev: this.dev, ino: this.ino }]);
+    const dir = new PathDir(path, st.dev, st.ino, [...this.chain, { path: this.path, dev: this.dev, ino: this.ino }], this.pins);
     this.verify();
     return dir;
   }
@@ -643,7 +658,7 @@ export function openDir(anchor: Anchor, rest: readonly string[]): { dir: DirRef;
     if (st === undefined) {
       throw new RaceError(`${anchor.path} no longer exists`);
     }
-    dir = new PathDir(anchor.path, st.dev, st.ino, []);
+    dir = new PathDir(anchor.path, st.dev, st.ino, [], anchor.pins !== false);
   }
   if (!sameIdentity(dir, anchor)) {
     dir.close();
@@ -705,6 +720,50 @@ export function verifyOpened(dir: DirRef, name: string, stat: Stat): void {
     throw new RaceError(`${dir.entry(name)} changed while it was opened`);
   }
   dir.verify();
+}
+
+/**
+ * Checks that the name an in-place modification opened still names the opened file (spec 8,
+ * "Hard links on POSIX"): a process may hard-link an outside file into the directory and remove
+ * the link right after the open, leaving the handle with a link count of 1. On Linux the
+ * directory's lock is taken by removing a name that does not exist, which waits for a removal in
+ * progress until it has dropped the name, and then the descriptor's `/proc` path must still name an
+ * entry of the directory that was not removed. Elsewhere {@link verifyOpened} compares the name's identity
+ * with the handle (Node.js has no `fcntl(F_GETPATH)` on macOS).
+ */
+export function checkOpenedName(dir: DirRef, name: string, fd: number): void {
+  if (!IS_LINUX || !(dir instanceof ProcDir)) {
+    return;
+  }
+  const parent = dir.procPath;
+  let removed = true;
+  try {
+    fs.unlinkSync(`${parent}/.fsguard-lock-${randomBytes(16).toString('hex')}`);
+  } catch (error) {
+    if (errnoOf(error) !== 'ENOENT') {
+      throw new RaceError(`cannot lock ${dir.path}: ${(error as Error).message}`);
+    }
+    removed = false;
+  }
+  if (removed) {
+    throw new RaceError(`a lock name existed in ${dir.path}`);
+  }
+  const base = fs.readlinkSync(parent, { encoding: 'buffer' });
+  const prefix = base.length === 1 && base[0] === 0x2f ? base : Buffer.concat([base, Buffer.from('/')]);
+  let actual: Buffer;
+  try {
+    actual = fs.readlinkSync(`/proc/self/fd/${fd}`, { encoding: 'buffer' });
+  } catch (error) {
+    throw new RaceError(`cannot read the path of ${joinName(dir.path, name)}: ${(error as Error).message}`);
+  }
+  // The component itself is not compared: a case-insensitive directory may report another
+  // spelling. A removed name carries the suffix " (deleted)".
+  const component = actual.subarray(prefix.length);
+  const opened = Buffer.from(name, 'utf8');
+  const gone = component.toString('latin1').endsWith(' (deleted)') && !component.equals(opened);
+  if (!actual.subarray(0, prefix.length).equals(prefix) || component.length === 0 || component.includes(0x2f) || gone) {
+    throw new RaceError(`${joinName(dir.path, name)} was removed or moved while it was opened`);
+  }
 }
 
 /** Opens the entry `name` of `dir` synchronously and verifies the handle (spec 8). */

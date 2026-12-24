@@ -204,6 +204,7 @@ const AFTER_KINDS: [string, string[]][] = [
   ['content', ['content', 'equals']],
   ['count', ['count', 'equals']],
   ['mode', ['mode', 'equals']],
+  ['names', ['names', 'like']],
 ];
 
 const COMMON_STEP = ['op', 'path', 'expect'];
@@ -530,6 +531,9 @@ export function validateVector(vector: JsonObject): string[] {
       }
       if (kind === 'content' && typeof entry.equals !== 'string') {
         bad('content needs a string in equals');
+      }
+      if (kind === 'names' && typeof entry.like !== 'string') {
+        bad('names needs a string pattern in like');
       }
       if (kind === 'count' && !Number.isInteger(entry.equals)) {
         bad('count needs an integer in equals');

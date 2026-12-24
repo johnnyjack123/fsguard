@@ -4,11 +4,13 @@ import * as os from 'node:os';
 import * as nodePath from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { FsGuardError, describeCode, fromSystemError, type DecisionCode, type ErrorCode, type Op } from './errors.js';
+import { checkOptions, OPTION_KEYS } from './options.js';
 import {
   IN_PLACE,
   IS_LINUX,
   IS_WINDOWS,
   RaceError,
+  checkOpenedName,
   discardCreated,
   errnoOf,
   kindOf,
@@ -488,6 +490,82 @@ function trashStamp(): string {
 }
 
 /** Ordinal comparison: UTF-16 code units on Windows, code points (the UTF-8 byte order) elsewhere. */
+/**
+ * Windows: how often and how long the guard's own in-place opens wait while another program has
+ * the file open. Those opens deny all sharing (IN_PLACE), so any other handle, even a reader's,
+ * makes them fail with EBUSY; a short bounded retry absorbs brief readers such as scanners.
+ */
+const BUSY_RETRIES = 5;
+const BUSY_WAIT_MS = 10;
+const BUSY_SLEEPER = new Int32Array(new SharedArrayBuffer(4));
+
+function isBusy(error: unknown, attempt: number): boolean {
+  return IS_WINDOWS && attempt < BUSY_RETRIES && errnoOf(error) === 'EBUSY';
+}
+
+function retryBusySync<T>(open: () => T): T {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return open();
+    } catch (error) {
+      if (!isBusy(error, attempt)) {
+        throw error;
+      }
+      Atomics.wait(BUSY_SLEEPER, 0, 0, BUSY_WAIT_MS);
+    }
+  }
+}
+
+/**
+ * Opens an entry for an in-place modification. A file the decision saw missing is created
+ * exclusively; if the name exists by then, something appeared after the check (spec 8), and the
+ * guard never falls back to opening it.
+ */
+function openExclusive(dir: DirRef, name: string, flags: number, create: boolean): { fd: number; stat: Stat } {
+  try {
+    return openEntrySync(dir, name, flags, 0o666);
+  } catch (error) {
+    if (create && errnoOf(error) === 'EEXIST') {
+      throw new RaceError(`${dir.entry(name)} appeared after the check`);
+    }
+    throw error;
+  }
+}
+
+/** Longest name a trash entry may have, in UTF-16 units (Windows) or UTF-8 bytes (POSIX). */
+const NAME_LIMIT = 255;
+
+/**
+ * The name of an entry in the trash (spec 10.5): `prefix` plus `name`, shortened if needed so that
+ * it stays one valid component. The extension (from the last dot that is not the first character,
+ * at most 16 units) is kept, and the rest is cut without splitting a character.
+ */
+export function trashName(prefix: string, name: string, windows = IS_WINDOWS): string {
+  const units = (text: string): number => (windows ? text.length : Buffer.byteLength(text, 'utf8'));
+  if (units(prefix) + units(name) <= NAME_LIMIT) {
+    return prefix + name;
+  }
+  const dot = name.lastIndexOf('.');
+  let extension = dot > 0 ? name.slice(dot) : '';
+  if (units(extension) > 16) {
+    extension = '';
+  }
+  const stem = extension === '' ? name : name.slice(0, dot);
+  const budget = NAME_LIMIT - units(prefix) - units(extension);
+  let cut = '';
+  let used = 0;
+  // Iterating a string yields code points; an unpaired surrogate comes as one character.
+  for (const character of stem) {
+    const size = units(character);
+    if (used + size > budget) {
+      break;
+    }
+    cut += character;
+    used += size;
+  }
+  return prefix + cut + extension;
+}
+
 function nameCompare(a: string, b: string): number {
   if (IS_WINDOWS) {
     return a < b ? -1 : a > b ? 1 : 0;
@@ -694,6 +772,7 @@ export class Guard {
     const invalid = (detail: string): never => {
       throw new FsGuardError('invalid-policy', 'load_policy', '<options>', { detail });
     };
+    checkOptions('load_policy', '<options>', options, OPTION_KEYS.guard);
     this.dryRun = options.dryRun ?? false;
     this.requireMarker = options.requireMarker ?? false;
     this.maxDeleteFiles = options.maxDeleteFiles ?? DEFAULT_MAX_DELETE_FILES;
@@ -823,6 +902,7 @@ export class Guard {
     const fail = (detail: string, cause?: unknown): never => {
       throw new FsGuardError('invalid-policy', op, input, { detail, cause });
     };
+    checkOptions(op, input, options, OPTION_KEYS.root);
     // Everything that needs no file-system access is checked before anything is created (spec 2).
     let permSet: Set<Perm> = new Set();
     let ownDeny: DenyPattern[] = [];
@@ -1466,7 +1546,7 @@ export class Guard {
   /** Checks of the trash target for a delete of `source` (spec 10.5). */
   private checkTrash(resolver: Resolver, source: Resolved, tree: TreeScan | undefined): TrashPlan {
     const trash = this.resolveSide(resolver, this.trashInput as string, 'trash');
-    const name = `${trashStamp()}-${hex(3)}-${source.c.parts[source.c.parts.length - 1] ?? 'root'}`;
+    const name = trashName(`${trashStamp()}-${hex(3)}-`, source.c.parts[source.c.parts.length - 1] ?? 'root');
     const target = [...comps(trash.c), name];
     const bytes = tree?.stats.bytes ?? sizeOf(source);
     this.checkSide(
@@ -1545,7 +1625,9 @@ export class Guard {
       const r = (sides.source = this.resolveSide(resolver, path, 'source'));
       const replaces = r.kind !== undefined && (options.overwrite ?? true);
       const inPlace = options.atomic === false || this.governing(r)?.isFile === true;
-      const perms: Perm[] = replaces ? ['modify'] : ['create'];
+      // A backup turns the old content into a new file, so it needs read (spec 10.3).
+      const makesBackup = replaces && r.kind === 'file' && this.wantsBackup(r, options.backup);
+      const perms: Perm[] = replaces ? (makesBackup ? ['read', 'modify'] : ['modify']) : ['create'];
       const old = replaces ? sizeOf(r) : 0;
       this.checkSide(
         resolver,
@@ -1561,7 +1643,7 @@ export class Guard {
         },
         'source',
       );
-      if (replaces && r.kind === 'file' && this.wantsBackup(r, options.backup)) {
+      if (makesBackup) {
         const b = this.resolveSide(resolver, `${r.nText}.bak`, 'backup');
         const bexists = b.kind !== undefined;
         this.checkSide(
@@ -1573,7 +1655,8 @@ export class Guard {
             perms: bexists ? ['modify'] : ['create'],
             protectSelf: false,
             protectTree: false,
-            inPlace: false,
+            // A backup onto a file root is written in place (spec 10.3).
+            inPlace: bexists && this.governing(b)?.isFile === true,
             quota: size === undefined ? () => 0 : (root) => (r.containing.includes(root) ? size - old : 0) + old - sizeOf(b),
           },
           'backup',
@@ -1628,7 +1711,8 @@ export class Guard {
           perms,
           protectSelf: false,
           protectTree: false,
-          inPlace: false,
+          // A copy onto a file root is written in place (spec 6.3).
+          inPlace: replaces && this.governing(d)?.isFile === true,
           quota: explain ? () => 0 : () => size - (replaces ? sizeOf(d) : 0),
         },
         'target',
@@ -1787,7 +1871,7 @@ export class Guard {
         continue;
       }
       const anchor: Anchor = root.isFile
-        ? { path: formatPath({ prefix: root.parsed.prefix, parts: root.parsed.parts.slice(0, -1) }), dev: root.parentDev, ino: root.parentIno }
+        ? { path: formatPath({ prefix: root.parsed.prefix, parts: root.parsed.parts.slice(0, -1) }), dev: root.parentDev, ino: root.parentIno, pins: false }
         : { path: root.canonical, dev: root.dev, ino: root.ino };
       best = { anchor, rest: dirComps.slice(base.length), depth: base.length };
     }
@@ -2199,10 +2283,11 @@ export class Guard {
    * Windows the file is opened unshared until it is closed (see IN_PLACE).
    */
   private openInPlace(evaluation: Evaluation, dir: DirRef, name: string, flags: number, expected: Stat | undefined, create: boolean): { fd: number; stat: Stat } {
-    const opened = openEntrySync(dir, name, flags | IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0), 0o666);
+    const opened = retryBusySync(() => openExclusive(dir, name, flags | IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0), create));
     try {
       if (!create) {
         this.checkHandle(evaluation, opened.stat, expected, true);
+        checkOpenedName(dir, name, opened.fd);
       }
       return opened;
     } catch (error) {
@@ -2211,19 +2296,73 @@ export class Guard {
     }
   }
 
-  /** Copies the current target to `<target>.bak` atomically with the original's mode. */
+  /**
+   * Copies the current target to `<target>.bak`: atomically with the original's mode, or in place
+   * when the backup's governing root is a file root, which has no siblings (spec 10.3).
+   */
   private makeBackup(evaluation: Evaluation, r: Resolved, dir: DirRef, backup: Resolved): void {
     const source = openEntrySync(dir, this.leafName(r), C.O_RDONLY);
     try {
       this.checkHandle(evaluation, source.stat, r.stat, false);
       const bdir = this.openExisting(evaluation, backup);
       try {
-        this.atomicReplaceSync(evaluation, bdir, this.leafName(backup), (fd) => copyFdSync(source.fd, fd), Number(source.stat.mode), backup.kind !== undefined, false, backup.stat);
+        if (this.governing(backup)?.isFile === true) {
+          this.fillInPlaceSync(evaluation, bdir, this.leafName(backup), backup, (fd) => copyFdSync(source.fd, fd), Number(source.stat.mode), false);
+        } else {
+          this.atomicReplaceSync(evaluation, bdir, this.leafName(backup), (fd) => copyFdSync(source.fd, fd), Number(source.stat.mode), backup.kind !== undefined, false, backup.stat);
+        }
       } finally {
         bdir.close();
       }
     } finally {
       closeQuietly(source.fd);
+    }
+  }
+
+  /**
+   * Writes the whole content of a file root in place (spec 6.2): an existing file is opened
+   * without truncation (unshared on Windows), its link count and identity are checked on the
+   * handle, then it is truncated and filled; it keeps its mode. A missing one is created
+   * exclusively with `mode`.
+   */
+  private fillInPlaceSync(evaluation: Evaluation, dir: DirRef, name: string, r: Resolved, fill: (fd: number) => void, mode: number, fsync: boolean): void {
+    const create = r.kind === undefined;
+    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create);
+    try {
+      if (create) {
+        if (!IS_WINDOWS) {
+          fs.fchmodSync(opened.fd, mode & 0o777);
+        }
+      } else {
+        fs.ftruncateSync(opened.fd, 0);
+      }
+      fill(opened.fd);
+      if (fsync) {
+        fs.fsyncSync(opened.fd);
+      }
+    } finally {
+      fs.closeSync(opened.fd);
+    }
+  }
+
+  /** Promise form of {@link fillInPlaceSync}. */
+  private async fillInPlace(evaluation: Evaluation, dir: DirRef, name: string, r: Resolved, fill: (fd: number) => Promise<void>, mode: number, fsync: boolean): Promise<void> {
+    const create = r.kind === undefined;
+    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create);
+    try {
+      if (create) {
+        if (!IS_WINDOWS) {
+          fs.fchmodSync(opened.fd, mode & 0o777);
+        }
+      } else {
+        fs.ftruncateSync(opened.fd, 0);
+      }
+      await fill(opened.fd);
+      if (fsync) {
+        await fdCall(opened.fd, 'fsync');
+      }
+    } finally {
+      await fdCall(opened.fd, 'close');
     }
   }
 
@@ -2267,6 +2406,7 @@ export class Guard {
 
   /** Writes a file, atomically by default (spec 6.2). */
   writeSync(path: string, data: string | Uint8Array, options: WriteOptions = {}): void {
+    checkOptions('write', String(path), options, OPTION_KEYS.write);
     const buffer = toBuffer(data);
     const { evaluation, backup } = this.evaluateWrite(path, options, buffer.length);
     this.gate(evaluation);
@@ -2303,6 +2443,7 @@ export class Guard {
 
   /** Writes a file, atomically by default (spec 6.2). */
   async write(path: string, data: string | Uint8Array, options: WriteOptions = {}): Promise<void> {
+    checkOptions('write', String(path), options, OPTION_KEYS.write);
     const buffer = toBuffer(data);
     const { evaluation, backup } = this.evaluateWrite(path, options, buffer.length);
     await this.gateAsync(evaluation);
@@ -2356,6 +2497,7 @@ export class Guard {
 
   /** Appends to a file, creating it unless `create` is false. */
   appendSync(path: string, data: string | Uint8Array, options: AppendOptions = {}): void {
+    checkOptions('append', String(path), options, OPTION_KEYS.append);
     const buffer = toBuffer(data);
     const evaluation = this.evaluateAppend(path, buffer.length);
     this.gate(evaluation);
@@ -2377,6 +2519,7 @@ export class Guard {
 
   /** Appends to a file, creating it unless `create` is false. */
   async append(path: string, data: string | Uint8Array, options: AppendOptions = {}): Promise<void> {
+    checkOptions('append', String(path), options, OPTION_KEYS.append);
     const buffer = toBuffer(data);
     const evaluation = this.evaluateAppend(path, buffer.length);
     await this.gateAsync(evaluation);
@@ -2474,6 +2617,7 @@ export class Guard {
 
   /** Creates a directory (spec 6.2). */
   createDirSync(path: string, options: CreateDirOptions = {}): void {
+    checkOptions('create_dir', String(path), options, OPTION_KEYS.createDir);
     const evaluation = this.evaluateCreateDir(path);
     this.gate(evaluation);
     if (this.dryRun) {
@@ -2488,6 +2632,7 @@ export class Guard {
 
   /** Creates a directory (spec 6.2). */
   async createDir(path: string, options: CreateDirOptions = {}): Promise<void> {
+    checkOptions('create_dir', String(path), options, OPTION_KEYS.createDir);
     const evaluation = this.evaluateCreateDir(path);
     await this.gateAsync(evaluation);
     if (this.dryRun) {
@@ -2529,8 +2674,12 @@ export class Guard {
     }
   }
 
-  /** Copies a regular file; the destination is written atomically with the source's mode (spec 6.3). */
+  /**
+   * Copies a regular file (spec 6.3): atomically with the source's mode, or in place when the
+   * destination's governing root is a file root.
+   */
   copySync(source: string, target: string, options: OverwriteOptions = {}): void {
+    checkOptions('copy', String(source), options, OPTION_KEYS.overwrite);
     const evaluation = this.evaluateCopy(source, target, options);
     this.gate(evaluation);
     if (this.dryRun) {
@@ -2539,7 +2688,11 @@ export class Guard {
     try {
       const c = this.prepareCopy(evaluation, options);
       try {
-        this.atomicReplaceSync(evaluation, c.dir, this.leafName(c.d), (out) => copyFdSync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+        if (this.governing(c.d)?.isFile === true) {
+          this.fillInPlaceSync(evaluation, c.dir, this.leafName(c.d), c.d, (out) => copyFdSync(c.fd, out), c.mode, true);
+        } else {
+          this.atomicReplaceSync(evaluation, c.dir, this.leafName(c.d), (out) => copyFdSync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+        }
       } finally {
         c.dir.close();
         fs.closeSync(c.fd);
@@ -2551,8 +2704,12 @@ export class Guard {
     }
   }
 
-  /** Copies a regular file; the destination is written atomically with the source's mode (spec 6.3). */
+  /**
+   * Copies a regular file (spec 6.3): atomically with the source's mode, or in place when the
+   * destination's governing root is a file root.
+   */
   async copy(source: string, target: string, options: OverwriteOptions = {}): Promise<void> {
+    checkOptions('copy', String(source), options, OPTION_KEYS.overwrite);
     const evaluation = this.evaluateCopy(source, target, options);
     await this.gateAsync(evaluation);
     if (this.dryRun) {
@@ -2561,7 +2718,11 @@ export class Guard {
     try {
       const c = this.prepareCopy(evaluation, options);
       try {
-        await this.atomicReplace(evaluation, c.dir, this.leafName(c.d), (out) => copyFdAsync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+        if (this.governing(c.d)?.isFile === true) {
+          await this.fillInPlace(evaluation, c.dir, this.leafName(c.d), c.d, (out) => copyFdAsync(c.fd, out), c.mode, true);
+        } else {
+          await this.atomicReplace(evaluation, c.dir, this.leafName(c.d), (out) => copyFdAsync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+        }
       } finally {
         c.dir.close();
         await fdCall(c.fd, 'close');
@@ -2656,6 +2817,7 @@ export class Guard {
 
   /** Moves or renames a file, link or directory (spec 6.3). */
   renameSync(source: string, target: string, options: OverwriteOptions = {}): void {
+    checkOptions('rename', String(source), options, OPTION_KEYS.overwrite);
     const evaluation = this.evaluateRename(source, target, options);
     this.gate(evaluation);
     if (this.dryRun) {
@@ -2670,6 +2832,7 @@ export class Guard {
 
   /** Moves or renames a file, link or directory (spec 6.3). */
   async rename(source: string, target: string, options: OverwriteOptions = {}): Promise<void> {
+    checkOptions('rename', String(source), options, OPTION_KEYS.overwrite);
     const evaluation = this.evaluateRename(source, target, options);
     await this.gateAsync(evaluation);
     if (this.dryRun) {
@@ -2768,6 +2931,7 @@ export class Guard {
 
   /** Deletes a file, link or special file (spec 6.4). */
   deleteFileSync(path: string, options: DeleteOptions = {}): void {
+    checkOptions('delete_file', String(path), options, OPTION_KEYS.delete);
     const { evaluation, trash } = this.evaluateDelete('delete_file', path, options);
     this.gate(evaluation);
     if (this.dryRun) {
@@ -2782,6 +2946,7 @@ export class Guard {
 
   /** Deletes a file, link or special file (spec 6.4). */
   async deleteFile(path: string, options: DeleteOptions = {}): Promise<void> {
+    checkOptions('delete_file', String(path), options, OPTION_KEYS.delete);
     const { evaluation, trash } = this.evaluateDelete('delete_file', path, options);
     await this.gateAsync(evaluation);
     if (this.dryRun) {
@@ -2828,6 +2993,7 @@ export class Guard {
 
   /** Deletes an empty directory; a valid ownership marker alone counts as empty (spec 6.4). */
   deleteDirSync(path: string, options: DeleteOptions = {}): void {
+    checkOptions('delete_dir', String(path), options, OPTION_KEYS.delete);
     const { evaluation, trash } = this.evaluateDelete('delete_dir', path, options);
     this.gate(evaluation);
     if (this.dryRun) {
@@ -2842,6 +3008,7 @@ export class Guard {
 
   /** Deletes an empty directory; a valid ownership marker alone counts as empty (spec 6.4). */
   async deleteDir(path: string, options: DeleteOptions = {}): Promise<void> {
+    checkOptions('delete_dir', String(path), options, OPTION_KEYS.delete);
     const { evaluation, trash } = this.evaluateDelete('delete_dir', path, options);
     await this.gateAsync(evaluation);
     if (this.dryRun) {
@@ -3062,6 +3229,7 @@ export class Guard {
    * deleted if anything is denied, a root or mount point lies in the tree, or a limit is hit.
    */
   deleteTreeSync(path: string, options: DeleteTreeOptions = {}): DeleteStats {
+    checkOptions('delete_tree', String(path), options, OPTION_KEYS.deleteTree);
     const { evaluation, trash } = this.evaluateDelete('delete_tree', path, options);
     this.gate(evaluation);
     try {
@@ -3076,6 +3244,7 @@ export class Guard {
    * deleted if anything is denied, a root or mount point lies in the tree, or a limit is hit.
    */
   async deleteTree(path: string, options: DeleteTreeOptions = {}): Promise<DeleteStats> {
+    checkOptions('delete_tree', String(path), options, OPTION_KEYS.deleteTree);
     const { evaluation, trash } = this.evaluateDelete('delete_tree', path, options);
     await this.gateAsync(evaluation);
     try {
@@ -3136,10 +3305,14 @@ export class Guard {
       const create = r.kind === undefined;
       const dir = this.writableParent(evaluation, r, false);
       try {
-        const opened = openEntrySync(dir, this.leafName(r), this.openFlags(base, create), 0o666);
+        const flags = this.openFlags(base, create);
+        const opened = base === 'r' ? openEntrySync(dir, this.leafName(r), flags, 0o666) : retryBusySync(() => openExclusive(dir, this.leafName(r), flags, create));
         try {
           if (!create) {
             this.checkHandle(evaluation, opened.stat, r.stat, base !== 'r');
+            if (base !== 'r') {
+              checkOpenedName(dir, this.leafName(r), opened.fd);
+            }
           }
           if (base === 'w' && !create) {
             fs.ftruncateSync(opened.fd, 0);
@@ -3183,19 +3356,34 @@ export class Guard {
         dir.verify();
         const name = this.leafName(r);
         const spec = openSpec(dir, name, this.openFlags(base, create));
-        // A new file must be created in the checked directory (see openEntrySync).
-        const pin = create ? dir.pin() : undefined;
-        let handle: fsp.FileHandle;
-        try {
-          handle = await fsp.open(spec.path, spec.flags, 0o666);
-        } finally {
-          pin?.release();
+        let handle: fsp.FileHandle | undefined;
+        for (let attempt = 0; handle === undefined; attempt++) {
+          // A new file must be created in the checked directory (see openEntrySync).
+          const pin = create ? dir.pin() : undefined;
+          try {
+            handle = await fsp.open(spec.path, spec.flags, 0o666);
+          } catch (error) {
+            if (create && errnoOf(error) === 'EEXIST') {
+              throw new RaceError(`${dir.entry(name)} appeared after the check`);
+            }
+            if (base === 'r' || !isBusy(error, attempt)) {
+              throw error;
+            }
+          } finally {
+            pin?.release();
+          }
+          if (handle === undefined) {
+            await new Promise((resolve) => setTimeout(resolve, BUSY_WAIT_MS));
+          }
         }
         try {
           const stat = await handle.stat({ bigint: true });
           verifyOpened(dir, name, stat);
           if (!create) {
             this.checkHandle(evaluation, stat, r.stat, base !== 'r');
+            if (base !== 'r') {
+              checkOpenedName(dir, name, handle.fd);
+            }
           }
           if (base === 'w' && !create) {
             await handle.truncate(0);

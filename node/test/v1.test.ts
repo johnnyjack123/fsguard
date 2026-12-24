@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FsGuardError, Guard, type GuardEvent } from '../src/index.js';
+import { trashName } from '../src/guard.js';
 import { sandbox } from './helpers.js';
 
 function code(error: unknown): string | undefined {
@@ -191,6 +192,137 @@ test('list_dir paths keep the caller spelling', () => {
       guard.listDirSync(spelled).map((entry) => entry.path),
       [`${spelled}a.txt`, `${spelled}b.txt`],
     );
+  } finally {
+    cleanup();
+  }
+});
+
+test('unknown option names are invalid-policy and name the closest option', async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'a');
+    const options = (value: object) => value as never;
+    const message = (fn: () => unknown): string => {
+      try {
+        fn();
+      } catch (error) {
+        assert.equal(code(error), 'invalid-policy');
+        return (error as Error).message;
+      }
+      return assert.fail('expected invalid-policy');
+    };
+    assert.match(message(() => new Guard(options({ dryrun: true }))), /did you mean "dryRun"/);
+    assert.match(message(() => new Guard(options({ trashDir: dir }))), /setTrashDir/);
+    assert.match(message(() => new Guard(options({ dry_run: true }))), /did you mean "dryRun"/);
+    const guard = new Guard();
+    assert.match(message(() => guard.addRoot(dir, 'read-write', options({ quota: 5 }))), /quotaBytes/);
+    guard.addRoot(dir, 'read-write');
+    const file = path.join(dir, 'a.txt');
+    assert.match(message(() => guard.writeSync(file, 'x', options({ bakup: true }))), /did you mean "backup"/);
+    throwsCode(() => guard.appendSync(file, 'x', options({ create_new: true })), 'invalid-policy');
+    throwsCode(() => guard.createDirSync(path.join(dir, 'd'), options({ exist_ok: true })), 'invalid-policy');
+    throwsCode(() => guard.copySync(file, path.join(dir, 'b.txt'), options({ overwrites: true })), 'invalid-policy');
+    throwsCode(() => guard.renameSync(file, path.join(dir, 'b.txt'), options({ force: true })), 'invalid-policy');
+    throwsCode(() => guard.deleteFileSync(file, options({ permament: true })), 'invalid-policy');
+    throwsCode(() => guard.deleteDirSync(dir, options({ recursive: true })), 'invalid-policy');
+    throwsCode(() => guard.deleteTreeSync(dir, options({ dryRun: true })), 'invalid-policy');
+    throwsCode(() => guard.writeSync(file, 'x', options(null as unknown as object)), 'invalid-policy');
+    await rejectsCode(guard.write(file, 'x', options({ atomc: false })), 'invalid-policy');
+    await rejectsCode(guard.deleteTree(dir, options({ max_files: 1 })), 'invalid-policy');
+    // Nothing happened, and valid options still work.
+    assert.equal(fs.readFileSync(file, 'utf8'), 'a');
+    guard.writeSync(file, 'b', { atomic: false, fsync: false });
+    assert.equal(fs.readFileSync(file, 'utf8'), 'b');
+  } finally {
+    cleanup();
+  }
+});
+
+test('trash names are shortened to one valid component', () => {
+  const prefix = '20261224T120000Z-abcdef-';
+  assert.equal(trashName(prefix, 'short.txt', true), `${prefix}short.txt`);
+  const long = `${'t'.repeat(244)}.txt`;
+  assert.equal(trashName(prefix, long, true), `${prefix}${'t'.repeat(227)}.txt`);
+  assert.equal(trashName(prefix, `${'t'.repeat(200)}.${'x'.repeat(40)}`, false), `${prefix}${'t'.repeat(200)}.${'x'.repeat(30)}`);
+  assert.equal(trashName(prefix, `.${'h'.repeat(240)}`, true), `${prefix}.${'h'.repeat(230)}`);
+  // POSIX counts UTF-8 bytes, Windows UTF-16 units; neither splits a character.
+  assert.equal(trashName(prefix, `${'\u00e9'.repeat(120)}.txt`, false), `${prefix}${'\u00e9'.repeat(113)}.txt`);
+  assert.equal(trashName(prefix, `${'\u{1F600}'.repeat(122)}.txt`, true), `${prefix}${'\u{1F600}'.repeat(113)}.txt`);
+  for (const windows of [true, false]) {
+    const name = trashName(prefix, `${'\u{1F600}'.repeat(200)}`, windows);
+    assert.ok((windows ? name.length : Buffer.byteLength(name)) <= 255);
+    assert.equal(name.endsWith('\u{1F600}'), true);
+  }
+});
+
+test('copies and backups onto a file root are made in place', () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    fs.mkdirSync(path.join(dir, 'root'));
+    fs.mkdirSync(path.join(dir, 'picked'));
+    fs.writeFileSync(path.join(dir, 'root', 'a.txt'), 'new');
+    const target = path.join(dir, 'picked', 'f.txt');
+    fs.writeFileSync(target, 'old');
+    fs.writeFileSync(`${target}.bak`, 'older');
+    const before = fs.statSync(target, { bigint: true }).ino;
+    const guard = new Guard();
+    guard.addRoot(path.join(dir, 'root'), 'read-write');
+    guard.addRoot(target, 'read-write');
+    guard.addRoot(`${target}.bak`, 'read-write');
+    guard.copySync(path.join(dir, 'root', 'a.txt'), target, { overwrite: true });
+    assert.equal(fs.statSync(target, { bigint: true }).ino, before);
+    guard.writeSync(target, 'newest', { backup: true });
+    assert.equal(fs.readFileSync(`${target}.bak`, 'utf8'), 'new');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'newest');
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'picked')).sort(), ['f.txt', 'f.txt.bak']);
+  } finally {
+    cleanup();
+  }
+});
+
+test('in-place modifications open only the entry the decision saw', async () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    const file = path.join(dir, 'x.txt');
+    const guard = new Guard();
+    guard.addRoot(dir, 'read-write');
+    let swap: (() => void) | undefined;
+    // The hook runs after the decision and before the file system is touched (spec 9.1).
+    guard.onEvent(() => {
+      const run = swap;
+      swap = undefined;
+      run?.();
+    });
+    const replace = (): void => {
+      fs.renameSync(file, path.join(dir, 'aside.txt'));
+      fs.writeFileSync(file, 'other');
+    };
+    const cases: [string, () => unknown][] = [
+      ['appendSync', () => guard.appendSync(file, 'X')],
+      ['writeSync atomic false', () => guard.writeSync(file, 'X', { atomic: false })],
+      ['openSync r+', () => fs.closeSync(guard.openSync(file, 'r+'))],
+    ];
+    for (const [label, run] of cases) {
+      fs.rmSync(path.join(dir, 'aside.txt'), { force: true });
+      fs.writeFileSync(file, 'checked');
+      swap = replace;
+      throwsCode(run, 'race-detected');
+      assert.equal(fs.readFileSync(file, 'utf8'), 'other', label);
+      assert.equal(fs.readFileSync(path.join(dir, 'aside.txt'), 'utf8'), 'checked', label);
+    }
+    fs.writeFileSync(file, 'checked');
+    fs.rmSync(path.join(dir, 'aside.txt'), { force: true });
+    swap = replace;
+    await rejectsCode(guard.append(file, 'X'), 'race-detected');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'other');
+    // A file that appears after the decision saw none is never opened.
+    const fresh = path.join(dir, 'fresh.txt');
+    for (const run of [() => guard.appendSync(fresh, 'X'), () => fs.closeSync(guard.openSync(fresh, 'a'))]) {
+      fs.rmSync(fresh, { force: true });
+      swap = () => fs.writeFileSync(fresh, 'appeared');
+      throwsCode(run, 'race-detected');
+      assert.equal(fs.readFileSync(fresh, 'utf8'), 'appeared');
+    }
   } finally {
     cleanup();
   }

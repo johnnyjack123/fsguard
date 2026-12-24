@@ -8,6 +8,7 @@ import * as nodePath from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { FsGuardError } from '../errors.js';
+import { checkOptions, OPTION_KEYS } from '../options.js';
 import { Guard, type GuardDescription, type OpenMode, type RootDescription } from '../guard.js';
 import { parseTrusted } from '../paths.js';
 import type { Perm } from '../perms.js';
@@ -1241,6 +1242,7 @@ function checkWorkDir(desc: GuardDescription, workReal: string): void {
  * reports the outcome (spec 13). The guard itself is only asked for `describe()`.
  */
 export async function checkConfinement(guard: Guard, options: ConfinementOptions = {}): Promise<ConfinementReport> {
+  checkOptions('load_policy', '<options>', options, OPTION_KEYS.confinement);
   const catalogue = loadCatalogue();
   const desc = guard.describe();
   const allClasses = [...new Set(catalogue.probes.map((probe) => probe.class))];

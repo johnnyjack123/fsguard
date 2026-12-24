@@ -128,7 +128,35 @@ function detectCapabilities(): Set<string> {
   } finally {
     removeTree(probe);
   }
+  if (process.env.FSGUARD_CONFORMANCE_EMPTY === '') {
+    caps.add('env-empty');
+  }
   return caps;
+}
+
+/** Whether `name` matches `pattern`: `?` is one code point, `*` any run, the rest literal. */
+function likeName(name: string, pattern: string): boolean {
+  const n = [...name];
+  const p = [...pattern];
+  const memo = new Map<string, boolean>();
+  const at = (i: number, j: number): boolean => {
+    const key = `${i},${j}`;
+    const known = memo.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    let result: boolean;
+    if (j === p.length) {
+      result = i === n.length;
+    } else if (p[j] === '*') {
+      result = at(i, j + 1) || (i < n.length && at(i + 1, j));
+    } else {
+      result = i < n.length && (p[j] === '?' || p[j] === n[i]) && at(i + 1, j + 1);
+    }
+    memo.set(key, result);
+    return result;
+  };
+  return at(0, 0);
 }
 
 const capabilities = detectCapabilities();
@@ -238,6 +266,16 @@ function checkAfter(sandbox: string, entry: JsonObject): void {
       check(stat.isDirectory(), `after: ${rel} is not a directory`);
       const count = fs.readdirSync(at).length;
       check(count === entry.equals, `after: ${rel} has ${count} entries, expected ${show(entry.equals)}`);
+      return;
+    }
+    case 'names': {
+      check(stat !== undefined, `after: ${rel} does not exist`);
+      check(stat.isDirectory(), `after: ${rel} is not a directory`);
+      const names = fs.readdirSync(at);
+      check(names.length > 0, `after: ${rel} is empty`);
+      for (const name of names) {
+        check(likeName(name, entry.like as string), `after: ${rel}/${show(name)} does not match ${show(entry.like)}`);
+      }
       return;
     }
     case 'mode': {
