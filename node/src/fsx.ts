@@ -6,11 +6,12 @@
 //   - Linux: /proc/self/fd/<fd>/<name>, where <fd> is a directory opened one component at a time
 //     with O_NOFOLLOW from a root whose identity was checked (the kernel resolves the magic link to
 //     the opened directory itself, like openat(fd, name)). Race-free for every operation.
-//   - macOS: /.vol/<dev>/<ino>/<name> (volfs). The kernel translates it into the directory's
-//     current path and looks that up, so a directory that moved is still found, but a link swapped
-//     into that path during the lookup is followed. Opens add O_NOFOLLOW_ANY, which refuses any
-//     link in the path, so content operations are race-free; namespace calls (unlink, rename,
-//     mkdir, rmdir) keep the short window inside the kernel: the "checked" level of spec 8 (D12).
+//   - macOS 11 and later: namespace calls (unlink, rename, mkdir, rmdir) use /.vol/<dev>/<ino>/<name>
+//     (volfs). The kernel translates it into the directory's current path and looks that up, so a
+//     link swapped into that path during the lookup is still followed: the window shrinks to the
+//     kernel's lookup, the level stays "checked" (D12). Opens, and the walk from the root, use the
+//     canonical path with O_NOFOLLOW_ANY (volfs paths reject that flag with EINVAL), which refuses
+//     a link anywhere in the path, and compare the opened identity with the volfs entry.
 // Elsewhere (Windows, or when neither is usable) directories are addressed by their canonical path
 // and re-verified around each call: the "checked" level of spec 8 for namespace operations. Content
 // opens are verified on the handle: macOS refuses every link with O_NOFOLLOW_ANY, Windows compares
@@ -149,16 +150,12 @@ let volfs: boolean | undefined;
 export function hasVolfs(): boolean {
   if (volfs === undefined) {
     volfs = false;
-    if (IS_MAC && process.env.FSGUARD_NODE_NO_VOLFS !== '1') {
+    if (IS_MAC && process.env.FSGUARD_NODE_NO_VOLFS !== '1' && oNoFollowAny() !== 0) {
       try {
         const real = fs.realpathSync.native(process.env.TMPDIR || '/tmp');
         const st = fs.lstatSync(real, { bigint: true });
         const via = fs.lstatSync(`/.vol/${st.dev}/${st.ino}`, { bigint: true });
         volfs = sameIdentity(st, via) && via.isDirectory();
-        if (volfs && oNoFollowAny() !== 0) {
-          // VolDir.verify and every open rely on volfs paths working with O_NOFOLLOW_ANY.
-          fs.closeSync(fs.openSync(`/.vol/${st.dev}/${st.ino}`, C.O_RDONLY | O_DIRECTORY | oNoFollowAny()));
-        }
       } catch {
         volfs = false;
       }
@@ -265,6 +262,8 @@ export interface DirRef {
   readonly byIdentity: boolean;
   /** Path that addresses the entry `name` of this directory. */
   entry(name: string): string;
+  /** Path through which the entry `name` is opened (see {@link openSpec}). */
+  openPath(name: string): string;
   /** Throws {@link RaceError} if the directory is no longer where it was (path-based levels). */
   verify(): void;
   /** Opens a subdirectory without following a link; undefined if it does not exist. */
@@ -358,9 +357,9 @@ function joinName(dir: string, name: string): string {
   return dir.endsWith(sep) ? dir + name : dir + sep + name;
 }
 
-function openDirFd(path: string, noFollow: boolean): number | undefined {
+function openDirFd(path: string, noFollow: boolean, noFollowAny = false): number | undefined {
   try {
-    return fs.openSync(path, C.O_RDONLY | O_DIRECTORY | (noFollow ? O_NOFOLLOW | oNoFollowAny() : 0));
+    return fs.openSync(path, C.O_RDONLY | O_DIRECTORY | (noFollow ? O_NOFOLLOW : 0) | (noFollowAny ? oNoFollowAny() : 0));
   } catch (error) {
     const code = errnoOf(error);
     if (code === 'ENOENT') {
@@ -409,6 +408,10 @@ class ProcDir implements DirRef {
     return `${this.base}/${name}`;
   }
 
+  openPath(name: string): string {
+    return this.entry(name);
+  }
+
   verify(): void {}
 
   pin(): Pin {
@@ -429,9 +432,11 @@ class ProcDir implements DirRef {
   }
 }
 
-/** macOS: a directory addressed through volfs by its identity. */
+/**
+ * macOS: namespace calls address entries through volfs; opens use the canonical path with
+ * O_NOFOLLOW_ANY and are compared with the volfs entry (see the header).
+ */
 class VolDir implements DirRef {
-  // volfs re-resolves the directory's path inside the kernel (see the header).
   readonly raceFree = false;
   readonly byIdentity = true;
 
@@ -445,18 +450,15 @@ class VolDir implements DirRef {
     return `/.vol/${this.dev}/${this.ino}/${name}`;
   }
 
-  /**
-   * The directory's current path must contain no link: a link swapped in above it would redirect
-   * the next namespace call (spec 8 asks for this check right before and after each such call).
-   */
+  openPath(name: string): string {
+    return joinName(this.path, name);
+  }
+
+  /** The canonical path must still lead, without any link, to this directory. */
   verify(): void {
-    const any = oNoFollowAny();
-    if (any === 0) {
-      return;
-    }
     let fd: number;
     try {
-      fd = fs.openSync(`/.vol/${this.dev}/${this.ino}`, C.O_RDONLY | O_DIRECTORY | any);
+      fd = fs.openSync(this.path, C.O_RDONLY | O_DIRECTORY | oNoFollowAny());
     } catch (error) {
       const code = errnoOf(error);
       if (code === 'ELOOP' || code === 'ENOENT' || code === 'ENOTDIR') {
@@ -464,7 +466,13 @@ class VolDir implements DirRef {
       }
       throw error;
     }
-    fs.closeSync(fd);
+    try {
+      if (!sameIdentity(fs.fstatSync(fd, { bigint: true }), this)) {
+        throw new RaceError(`${this.path} is no longer the checked directory`);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 
   pin(): Pin {
@@ -472,13 +480,18 @@ class VolDir implements DirRef {
   }
 
   child(name: string): DirRef | undefined {
-    const fd = openDirFd(this.entry(name), true);
+    const path = joinName(this.path, name);
+    const fd = openDirFd(path, true, true);
     if (fd === undefined) {
       return undefined;
     }
     try {
       const st = fs.fstatSync(fd, { bigint: true });
-      return new VolDir(joinName(this.path, name), st.dev, st.ino);
+      const via = lstatOrUndefined(this.entry(name));
+      if (via === undefined || !sameIdentity(via, st)) {
+        throw new RaceError(`${path} is not the entry of the checked directory`);
+      }
+      return new VolDir(path, st.dev, st.ino);
     } finally {
       fs.closeSync(fd);
     }
@@ -500,6 +513,10 @@ class PathDir implements DirRef {
   ) {}
 
   entry(name: string): string {
+    return joinName(this.path, name);
+  }
+
+  openPath(name: string): string {
     return joinName(this.path, name);
   }
 
@@ -605,6 +622,7 @@ export function openDir(anchor: Anchor, rest: readonly string[]): { dir: DirRef;
     dir = new ProcDir(fd, anchor.path);
   } else if (hasVolfs()) {
     dir = new VolDir(anchor.path, anchor.dev, anchor.ino);
+    dir.verify();
   } else {
     const st = lstatOrUndefined(anchor.path);
     if (st === undefined) {
@@ -657,17 +675,16 @@ export function openSpec(dir: DirRef, name: string, flags: number): { path: stri
   if (!dir.raceFree && IS_MAC) {
     extra |= oNoFollowAny();
   }
-  return { path: dir.entry(name), flags: flags | extra };
+  return { path: dir.openPath(name), flags: flags | extra };
 }
 
 /**
- * Checks an opened descriptor against the entry it was meant to open. Race-free references and
- * O_NOFOLLOW_ANY already guarantee it; on the path-based levels the identity of the handle must
- * equal the entry at the checked path, and the directory must not have moved, both before and
- * after the comparison.
+ * Checks an opened descriptor against the entry it was meant to open. Race-free references
+ * already guarantee it; otherwise the identity of the handle must equal the entry of the checked
+ * directory, and the directory must not have moved, both before and after the comparison.
  */
 export function verifyOpened(dir: DirRef, name: string, stat: Stat): void {
-  if (dir.raceFree || (IS_MAC && oNoFollowAny() !== 0)) {
+  if (dir.raceFree) {
     return;
   }
   dir.verify();
