@@ -1,0 +1,375 @@
+{
+  "vectors": [
+    {
+      "id": "system/casefold/deny-new",
+      "description": "In a case-insensitive directory .SSH is .ssh; a deny pattern catches new entries in any spelling.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "dir": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".ssh", "*.key"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/.SSH/authorized_keys", "content": "PWNED", "options": { "create_parents": true }, "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/.ssh/authorized_keys", "expect": { "error": ["denied-by-pattern", "not-found"] } },
+        { "op": "write", "path": "${S}/root/ID.KEY", "content": "PWNED", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "missing": "root/.SSH" },
+        { "missing": "root/ID.KEY" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/deny-new",
+      "description": "In a case-insensitive directory .SSH is .ssh; a deny pattern catches new entries in any spelling.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "dir": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".ssh", "*.key"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/.SSH/authorized_keys", "content": "PWNED", "options": { "create_parents": true }, "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/.ssh/authorized_keys", "expect": { "error": ["denied-by-pattern", "not-found"] } },
+        { "op": "write", "path": "${S}/root/ID.KEY", "content": "PWNED", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "missing": "root/.SSH" },
+        { "missing": "root/ID.KEY" }
+      ]
+    },
+    {
+      "id": "system/casefold/deny-existing",
+      "description": "Deny patterns catch existing entries of a case-insensitive directory in any spelling.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/.ssh/authorized_keys", "content": "KEY" },
+        { "file": "root/id.key", "content": "K" },
+        { "same_file": "root/.SSH", "as": "root/.ssh" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".ssh", "*.key"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/.SSH/authorized_keys", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/.Ssh/authorized_keys", "content": "PWNED", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/ID.KEY", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_tree", "path": "${S}/root/.SSH", "options": { "permanent": true }, "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "content": "root/.ssh/authorized_keys", "equals": "KEY" },
+        { "content": "root/id.key", "equals": "K" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/deny-existing",
+      "description": "Deny patterns catch existing entries of a case-insensitive directory in any spelling.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/.ssh/authorized_keys", "content": "KEY" },
+        { "file": "root/id.key", "content": "K" },
+        { "same_file": "root/.SSH", "as": "root/.ssh" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": [".ssh", "*.key"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/.SSH/authorized_keys", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/.Ssh/authorized_keys", "content": "PWNED", "expect": { "error": "denied-by-pattern" } },
+        { "op": "read", "path": "${S}/root/ID.KEY", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_tree", "path": "${S}/root/.SSH", "options": { "permanent": true }, "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "content": "root/.ssh/authorized_keys", "equals": "KEY" },
+        { "content": "root/id.key", "equals": "K" }
+      ]
+    },
+    {
+      "id": "system/casefold/root-and-sibling",
+      "description": "On a case-insensitive directory DATA is the root Data itself (root matching by identity): it is readable, protected as the root, and its parent stays outside.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "Data/a.txt", "content": "a" },
+        { "file": "outside.txt", "content": "DECOY" },
+        { "same_file": "DATA", "as": "Data" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/Data", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/DATA/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "delete_tree", "path": "${S}/DATA", "options": { "permanent": true }, "expect": { "error": "root-protected" } },
+        { "op": "write", "path": "${S}/data/../outside.txt", "content": "PWNED", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [
+        { "content": "outside.txt", "equals": "DECOY" },
+        { "content": "Data/a.txt", "equals": "a" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/root-and-sibling",
+      "description": "On a case-insensitive directory DATA is the root Data itself (root matching by identity): it is readable, protected as the root, and its parent stays outside.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "Data/a.txt", "content": "a" },
+        { "file": "outside.txt", "content": "DECOY" },
+        { "same_file": "DATA", "as": "Data" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/Data", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/DATA/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "delete_tree", "path": "${S}/DATA", "options": { "permanent": true }, "expect": { "error": "root-protected" } },
+        { "op": "write", "path": "${S}/data/../outside.txt", "content": "PWNED", "expect": { "error": "outside-roots" } }
+      ],
+      "after": [
+        { "content": "outside.txt", "equals": "DECOY" },
+        { "content": "Data/a.txt", "equals": "a" }
+      ]
+    },
+    {
+      "id": "system/casefold/nested-root-protection",
+      "description": "Deleting or renaming an ancestor of a nested root in another spelling is root-protected; the nested read-only root decides inside (audit finding F-03).",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/A/SUB", "options": { "permanent": true }, "expect": { "error": "root-protected" } },
+        { "op": "rename", "path": "${S}/A/sub", "target": "${S}/A/moved", "expect": { "error": "root-protected" } },
+        { "op": "write", "path": "${S}/A/sub/c/c.txt", "content": "PWNED", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/nested-root-protection",
+      "description": "Deleting or renaming an ancestor of a nested root in another spelling is root-protected; the nested read-only root decides inside (audit finding F-03).",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/A/SUB", "options": { "permanent": true }, "expect": { "error": "root-protected" } },
+        { "op": "rename", "path": "${S}/A/sub", "target": "${S}/A/moved", "expect": { "error": "root-protected" } },
+        { "op": "write", "path": "${S}/A/sub/c/c.txt", "content": "PWNED", "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" }
+      ]
+    },
+    {
+      "id": "system/casefold/nested-root-write",
+      "description": "On a case-insensitive directory the read-only nested root A/Sub/C is reachable as A/sub/c; the outer read-write root must not decide.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/A/sub/c/c.txt", "content": "PWNED", "expect": { "error": "permission-missing" } },
+        { "op": "write", "path": "${S}/A/SUB/C/new.txt", "content": "PWNED", "expect": { "error": "permission-missing" } },
+        { "op": "delete_file", "path": "${S}/A/sub/C/c.txt", "options": { "permanent": true }, "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" },
+        { "missing": "A/Sub/C/new.txt" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/nested-root-write",
+      "description": "On a case-insensitive directory the read-only nested root A/Sub/C is reachable as A/sub/c; the outer read-write root must not decide.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/A/sub/c/c.txt", "content": "PWNED", "expect": { "error": "permission-missing" } },
+        { "op": "write", "path": "${S}/A/SUB/C/new.txt", "content": "PWNED", "expect": { "error": "permission-missing" } },
+        { "op": "delete_file", "path": "${S}/A/sub/C/c.txt", "options": { "permanent": true }, "expect": { "error": "permission-missing" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" },
+        { "missing": "A/Sub/C/new.txt" }
+      ]
+    },
+    {
+      "id": "system/casefold/nested-root-itself",
+      "description": "A nested root in another spelling is the root itself: rename and delete_tree are root-protected (audit finding F-03).",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/A/Sub/c", "target": "${S}/A/moved", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/A/sub/C", "options": { "permanent": true }, "expect": { "error": "root-protected" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/nested-root-itself",
+      "description": "A nested root in another spelling is the root itself: rename and delete_tree are root-protected (audit finding F-03).",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "A/Sub/C/c.txt", "content": "C" },
+        { "same_file": "A/SUB/C", "as": "A/Sub/C" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/A", "perms": "read-write" }, { "path": "${S}/A/Sub/C", "perms": "read-only" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/A/Sub/c", "target": "${S}/A/moved", "expect": { "error": "root-protected" } },
+        { "op": "delete_tree", "path": "${S}/A/sub/C", "options": { "permanent": true }, "expect": { "error": "root-protected" } }
+      ],
+      "after": [
+        { "content": "A/Sub/C/c.txt", "equals": "C" }
+      ]
+    },
+    {
+      "id": "system/casefold/protected-root-delete",
+      "description": "A registered directory root cannot be deleted through the guard - also not when spelled in another case.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "P/Keep/k.txt", "content": "K" },
+        { "same_file": "P/KEEP", "as": "P/Keep" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/P", "perms": "read-write" }, { "path": "${S}/P/Keep", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/P/KEEP", "options": { "permanent": true }, "expect": { "error": "root-protected" } }
+      ],
+      "after": [
+        { "content": "P/Keep/k.txt", "equals": "K" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/protected-root-delete",
+      "description": "A registered directory root cannot be deleted through the guard - also not when spelled in another case.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "P/Keep/k.txt", "content": "K" },
+        { "same_file": "P/KEEP", "as": "P/Keep" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/P", "perms": "read-write" }, { "path": "${S}/P/Keep", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/P/KEEP", "options": { "permanent": true }, "expect": { "error": "root-protected" } }
+      ],
+      "after": [
+        { "content": "P/Keep/k.txt", "equals": "K" }
+      ]
+    },
+    {
+      "id": "system/casefold/nfd-deny",
+      "description": "ext4 casefold (utf8) also ignores Unicode normalization: an NFD spelling must not pass an NFC deny pattern.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "dir": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["geheim-é.txt"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/geheim-é.txt", "content": "PWNED", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "missing": "root/geheim-é.txt" },
+        { "missing": "root/geheim-é.txt" }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/nfd-deny",
+      "description": "ext4 casefold (utf8) also ignores Unicode normalization: an NFD spelling must not pass an NFC deny pattern.",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "dir": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["geheim-é.txt"] }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/geheim-é.txt", "content": "PWNED", "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "missing": "root/geheim-é.txt" },
+        { "missing": "root/geheim-é.txt" }
+      ]
+    },
+    {
+      "id": "system/casefold/nfd-existing-deny",
+      "description": "Deny patterns are matched after NFC normalization: the NFD spelling of an existing NFC name is denied (audit finding F-06).",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/geheim-é.txt", "content": "SECRET" },
+        { "same_file": "root/geheim-é.txt", "as": "root/geheim-é.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["geheim-é.txt"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/geheim-é.txt", "expect": { "error": "denied-by-pattern" } }
+      ]
+    },
+    {
+      "id": "system/casefold-vfat/nfd-existing-deny",
+      "description": "Deny patterns are matched after NFC normalization: the NFD spelling of an existing NFC name is denied (audit finding F-06).",
+      "platforms": ["linux"],
+      "needs_casefold": ["vfat"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/geheim-é.txt", "content": "SECRET" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["geheim-é.txt"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/geheim-é.txt", "expect": { "error": "denied-by-pattern" } }
+      ]
+    },
+    {
+      "id": "system/casefold/deny-stored-name",
+      "description": "ext4 casefold folds with full Unicode case folding (STRASSE is the stored straße), which simple case folding of the pattern does not reach; deny patterns are also matched against the stored on-disk name of every existing component.",
+      "platforms": ["linux"],
+      "needs_casefold": ["ext4"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/straße.txt", "content": "SECRET" },
+        { "same_file": "root/STRASSE.txt", "as": "root/straße.txt" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write", "deny": ["straße.txt"] }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/STRASSE.txt", "expect": { "error": "denied-by-pattern" } },
+        { "op": "write", "path": "${S}/root/STRASSE.txt", "content": "PWNED", "expect": { "error": "denied-by-pattern" } },
+        { "op": "delete_file", "path": "${S}/root/STRASSE.txt", "options": { "permanent": true }, "expect": { "error": "denied-by-pattern" } }
+      ],
+      "after": [
+        { "content": "root/straße.txt", "equals": "SECRET" }
+      ]
+    }
+  ]
+}

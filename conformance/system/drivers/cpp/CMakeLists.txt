@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.16)
+project(fsguard_system_driver LANGUAGES CXX)
+set(FSGUARD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(FSGUARD_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../cpp fsguard)
+add_executable(driver driver.cpp)
+target_link_libraries(driver PRIVATE fsguard::fsguard)
+# The driver reuses the library's internal JSON parser (cpp/src/json.hpp).
+target_include_directories(driver PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../cpp/src)
+target_compile_features(driver PRIVATE cxx_std_17)
+if(MSVC)
+  target_compile_options(driver PRIVATE /utf-8)
+endif()

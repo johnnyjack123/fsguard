@@ -1,0 +1,12 @@
+[package]
+name = "fsguard-system-driver"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fsguard = { path = "../../../../rust" }
+serde_json = "1"
+
+# A standalone workspace: the driver must not join or disturb the library's own workspace.
+[workspace]

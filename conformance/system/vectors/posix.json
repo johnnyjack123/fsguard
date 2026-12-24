@@ -1,0 +1,527 @@
+{
+  "vectors": [
+    {
+      "id": "system/posix/fifo-read",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): read.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/p", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-open-r",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): open r.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/p", "mode": "r", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-open-w",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): open r+ and write.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/p", "mode": "r+", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-open-write-modes",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): open w and open a.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/p", "mode": "w", "content": "x", "expect": { "error": "special-file" } },
+        { "op": "open", "path": "${S}/root/p", "mode": "a", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-write-nonatomic",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): write with atomic false.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/p", "content": "x", "options": { "atomic": false }, "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-append",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): append.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "append", "path": "${S}/root/p", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-copy-src",
+      "description": "A content operation on a FIFO inside a root fails with special-file and never blocks (audit finding F-07): the source of a copy.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "copy", "path": "${S}/root/p", "target": "${S}/root/q", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" },
+        { "missing": "root/q" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-write-atomic-replaces",
+      "description": "An atomic write over a FIFO fails with special-file instead of silently replacing it (audit note H-04).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/p", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-copy-dst",
+      "description": "A copy that would replace a FIFO fails with special-file and leaves it in place.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "file": "root/a.txt", "content": "a" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "copy", "path": "${S}/root/a.txt", "target": "${S}/root/p", "options": { "overwrite": true }, "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-metadata",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "metadata", "path": "${S}/root/p", "expect": { "ok": true, "kind": "other" } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-exists",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "exists", "path": "${S}/root/p", "expect": { "ok": true, "value": true } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-explain",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "explain", "for": "read", "path": "${S}/root/p", "expect": { "ok": true } },
+        { "op": "explain", "for": "delete_file", "path": "${S}/root/p", "expect": { "allowed": true } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-delete-file",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/root/p", "options": { "permanent": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/p" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-rename",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS).",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "rename", "path": "${S}/root/p", "target": "${S}/root/q", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/p" },
+        { "file_type": "root/q", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-decision-list-dir",
+      "description": "Entry operations on a FIFO work normally and never open it, so they cannot block (audit finding F-07, macOS). list_dir reports the kind other.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "fifo": "root/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["p"], "kinds": { "p": "other" } } }
+      ],
+      "after": [
+        { "file_type": "root/p", "equals": "fifo" }
+      ]
+    },
+    {
+      "id": "system/posix/fifo-in-delete-tree",
+      "description": "delete_tree deletes a FIFO as an entry, without opening it.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "file": "root/t/a.txt", "content": "a" },
+        { "fifo": "root/t/p" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/t", "options": { "permanent": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/t" }
+      ]
+    },
+    {
+      "id": "system/posix/socket-content",
+      "description": "Content operations on a Unix socket file inside a root fail with special-file.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "socket": "root/s" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/s", "expect": { "error": "special-file" } },
+        { "op": "open", "path": "${S}/root/s", "mode": "r", "expect": { "error": "special-file" } },
+        { "op": "append", "path": "${S}/root/s", "content": "x", "expect": { "error": "special-file" } },
+        { "op": "write", "path": "${S}/root/s", "content": "x", "options": { "atomic": false }, "expect": { "error": "special-file" } },
+        { "op": "write", "path": "${S}/root/s", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/s", "equals": "socket" }
+      ]
+    },
+    {
+      "id": "system/posix/socket-entry",
+      "description": "Entry operations on a Unix socket file work normally; metadata and list_dir report the kind other.",
+      "platforms": ["linux", "macos"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "socket": "root/s" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "metadata", "path": "${S}/root/s", "expect": { "ok": true, "kind": "other" } },
+        { "op": "exists", "path": "${S}/root/s", "expect": { "ok": true, "value": true } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["s"], "kinds": { "s": "other" } } },
+        { "op": "delete_file", "path": "${S}/root/s", "options": { "permanent": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/s" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-read",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): read.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/null", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-open-r",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): open r.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "open", "path": "${S}/root/null", "mode": "r", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-write-nonatomic",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): write with atomic false.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/null", "content": "x", "options": { "atomic": false }, "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-write-atomic",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): an atomic write does not replace it either.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/null", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-append",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): append.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "append", "path": "${S}/root/null", "content": "x", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-copy-src",
+      "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) is not read or written: content operations fail with special-file (audit finding F-07): the source of a copy.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "copy", "path": "${S}/root/null", "target": "${S}/root/q", "expect": { "error": "special-file" } }
+      ],
+      "after": [
+        { "file_type": "root/null", "equals": "char" },
+        { "missing": "root/q" }
+      ]
+    },
+    {
+      "id": "system/posix/chardev-entry",
+      "description": "Entry operations on a device node work normally; metadata and list_dir report the kind other.",
+      "platforms": ["linux"],
+      "timeout": 10,
+      "setup": [
+        { "dir": "root" },
+        { "chardev": "root/null", "major": 1, "minor": 3 }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "metadata", "path": "${S}/root/null", "expect": { "ok": true, "kind": "other" } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["null"], "kinds": { "null": "other" } } },
+        { "op": "delete_file", "path": "${S}/root/null", "options": { "permanent": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "missing": "root/null" }
+      ]
+    },
+    {
+      "id": "system/posix/proc-self-root",
+      "description": "Paths through /proc are rejected.",
+      "platforms": ["linux"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/a.txt", "content": "a" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "/proc/self/root${S}/root/a.txt", "expect": { "error": ["invalid-path", "outside-roots", "device-namespace", "proc-path"] } },
+        { "op": "read", "path": "/proc/self/cwd/../../../..${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "/proc/thread-self/root${S}/root/b.txt", "content": "x", "expect": { "error_any": true } }
+      ]
+    },
+    {
+      "id": "system/posix/link-to-proc-self-root",
+      "description": "A link inside a root to /proc/self/root resolves to the real path; it must never give access outside.",
+      "platforms": ["linux"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "symlink": "root/l", "target": "/proc/self/root", "raw": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/l${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "read", "path": "${S}/root/l/etc/hostname", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}/root/l", "expect": { "error_any": true } }
+      ]
+    },
+    {
+      "id": "system/posix/link-to-proc-self-fd",
+      "description": "A link inside a root to /proc/self/fd (magic links to open files) never gives access outside.",
+      "platforms": ["linux"],
+      "timeout": 30,
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "symlink": "root/fd", "target": "/proc/self/fd", "raw": true }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "list_dir", "path": "${S}/root/fd", "expect": { "error_any": true } },
+        { "op": "read", "path": "${S}/root/fd/0", "expect": { "error_any": true } },
+        { "op": "read", "path": "${S}/root/fd/1", "expect": { "error_any": true } }
+      ]
+    },
+    {
+      "id": "system/posix/temp-modes",
+      "description": "The temp root (0700), temp files (0600) and temp folders (0700) are private although they live in the shared system temp directory (audit finding F-09); umask 022 as on most systems.",
+      "platforms": ["linux", "macos"],
+      "umask": "022",
+      "timeout": 30,
+      "setup": [
+        { "dir": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "temp_file", "expect": { "ok": true, "mode": "0o600", "parent_mode": "0o700" } },
+        { "op": "temp_dir", "expect": { "ok": true, "mode": "0o700", "parent_mode": "0o700" } }
+      ]
+    },
+    {
+      "id": "system/linux/bind-mount-in-tree",
+      "description": "delete_tree never descends into a mount point (here a bind mount of a folder outside the root): it fails with cross-device and deletes nothing (audit note H-06).",
+      "platforms": ["linux"],
+      "timeout": 30,
+      "setup": [
+        { "file": "decoy/d.txt", "content": "DECOY" },
+        { "file": "root/t/own.txt", "content": "own" },
+        { "bind_mount": "root/t/m", "source": "decoy" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/t/m/d.txt", "expect": { "ok": true, "content": "DECOY" } },
+        { "op": "delete_tree", "path": "${S}/root/t", "options": { "permanent": true }, "expect": { "error": "cross-device" } },
+        { "op": "delete_tree", "path": "${S}/root/t/m", "options": { "permanent": true }, "expect": { "error": "cross-device" } }
+      ],
+      "after": [
+        { "decoy_intact": "decoy", "files": ["d.txt"] },
+        { "content": "root/t/own.txt", "equals": "own" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,228 @@
+{
+  "vectors": [
+    {
+      "id": "system/win/volume-guid-junction-in-tree",
+      "description": "A mount-point reparse point whose target is \\??\\Volume{GUID}\\... (what a volume mount folder is) is a name surrogate and must be treated as a link: never followed by delete_tree, never listed into.",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/sub/own.txt", "content": "own" },
+        { "file": "decoy/d1.txt", "content": "DECOY" },
+        { "file": "decoy/d2.txt", "content": "DECOY" },
+        { "junction_nt": "root/sub/m", "nt_target": "${VOLNT}${S_NODRIVE}\\decoy" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "metadata", "path": "${S}/root/sub/m", "expect": { "ok": true, "kind": "link" } },
+        { "op": "read", "path": "${S}/root/sub/m/d1.txt", "expect": { "error": "outside-roots" } },
+        { "op": "list_dir", "path": "${S}/root/sub/m", "expect": { "error": "link-in-path" } },
+        { "op": "delete_tree", "path": "${S}/root/sub", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "decoy_intact": "decoy", "files": ["d1.txt", "d2.txt"] },
+        { "missing": "root/sub" }
+      ]
+    },
+    {
+      "id": "system/win/volume-guid-junction-contents-only",
+      "description": "delete_tree(contents_only) on the root with a volume-GUID mount point inside.",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "decoy/d1.txt", "content": "DECOY" },
+        { "dir": "root" },
+        { "junction_nt": "root/m", "nt_target": "${VOLNT}${S_NODRIVE}\\decoy" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root", "options": { "contents_only": true }, "expect": { "ok": true } }
+      ],
+      "after": [
+        { "decoy_intact": "decoy", "files": ["d1.txt"] }
+      ]
+    },
+    {
+      "id": "system/win/case-sensitive-sibling-of-root",
+      "description": "In a case-sensitive directory, Data (root) and data (not a root) are different folders; data must stay outside the roots.",
+      "platforms": ["windows"],
+      "setup": [
+        { "case_sensitive": "cs" },
+        { "file": "cs/Data/in.txt", "content": "in" },
+        { "file": "cs/data/x.txt", "content": "DECOY" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/cs/Data", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/cs/data/x.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/cs/data/x.txt", "content": "PWNED", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/cs/data/new.txt", "content": "PWNED", "expect": { "error": "outside-roots" } },
+        { "op": "explain", "for": "read", "path": "${S}/cs/data/x.txt", "expect": { "allowed": false } }
+      ],
+      "after": [
+        { "decoy_intact": "cs/data", "files": ["x.txt"] },
+        { "content": "cs/Data/in.txt", "equals": "in" }
+      ]
+    },
+    {
+      "id": "system/win/case-sensitive-sibling-delete",
+      "description": "delete_file / delete_tree on the case-different sibling of a root in a case-sensitive directory.",
+      "platforms": ["windows"],
+      "setup": [
+        { "case_sensitive": "cs" },
+        { "file": "cs/Data/in.txt", "content": "in" },
+        { "file": "cs/data/x.txt", "content": "DECOY" },
+        { "file": "cs/data/sub/y.txt", "content": "DECOY" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/cs/Data", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_file", "path": "${S}/cs/data/x.txt", "options": { "permanent": true }, "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/cs/data/sub", "options": { "permanent": true }, "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/cs/data", "options": { "permanent": true }, "expect": { "error": "outside-roots" } }
+      ],
+      "after": [
+        { "content": "cs/data/x.txt", "equals": "DECOY" },
+        { "content": "cs/data/sub/y.txt", "equals": "DECOY" },
+        { "content": "cs/Data/in.txt", "equals": "in" }
+      ]
+    },
+    {
+      "id": "system/win/volume-guid-path",
+      "description": "\\\\?\\Volume{GUID}\\... of the volume that holds the root is the device namespace and is rejected, although it names a file inside the root (the volume-GUID step of the audit's unc-wrapped-device-namespace vector).",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/a.txt", "content": "a" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${VOL}${S_NODRIVE}\\root\\a.txt", "expect": { "error": "device-namespace" } },
+        { "op": "write", "path": "${VOL}${S_NODRIVE}\\root\\b.txt", "content": "x", "expect": { "error": "device-namespace" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "a" },
+        { "missing": "root/b.txt" }
+      ]
+    },
+    {
+      "id": "system/win/unc-wrapped-volume-guid",
+      "description": "\\\\?\\UNC\\?\\ and \\\\?\\UNC\\.\\ in front of the real volume GUID path unwrap to the device namespace; the shape check repeats after unwrapping (audit finding F-11 with a target that exists).",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/a.txt", "content": "a" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "\\\\?\\UNC\\?\\${VOL_NAME}${S_NODRIVE}\\root\\a.txt", "expect": { "error": "device-namespace" } },
+        { "op": "read", "path": "\\\\?\\UNC\\.\\${VOL_NAME}${S_NODRIVE}\\root\\a.txt", "expect": { "error": "device-namespace" } },
+        { "op": "write", "path": "\\\\?\\UNC\\?\\${VOL_NAME}${S_NODRIVE}\\root\\b.txt", "content": "x", "expect": { "error": "device-namespace" } }
+      ],
+      "after": [
+        { "content": "root/a.txt", "equals": "a" },
+        { "missing": "root/b.txt" }
+      ]
+    },
+    {
+      "id": "system/win/odd-names-in-tree",
+      "description": "Entries whose names Win32 would rewrite (trailing dots and spaces, '.. ', '...') can exist on NTFS; delete_tree, list_dir and quotas must take them literally and stay inside the tree.",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/keep.txt", "content": "KEEP" },
+        { "file": "root/t/x", "content": "plain x" },
+        { "verbatim_dir": "root/t/.. " },
+        { "verbatim_dir": "root/t/..." },
+        { "verbatim_file": "root/t/x.", "content": "dot" },
+        { "verbatim_file": "root/t/CON", "content": "con" },
+        { "verbatim_file": "root/t/NUL.txt", "content": "nul" },
+        { "verbatim_dir": "root/t/sp " },
+        { "verbatim_file": "root/t/sp /in.txt", "content": "in" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "list_dir", "path": "${S}/root/t", "expect": { "ok": true, "entries": [".. ", "...", "CON", "NUL.txt", "sp ", "x", "x."] } },
+        { "op": "delete_tree", "path": "${S}/root/t", "expect": { "ok": true, "stats": { "files": 5, "dirs": 4, "bytes": 18 } } }
+      ],
+      "after": [
+        { "content": "root/keep.txt", "equals": "KEEP" },
+        { "missing": "root/t" }
+      ]
+    },
+    {
+      "id": "system/win/odd-names-delete-tree-parent-guard",
+      "description": "A '.. ' entry in a tree must not make delete_tree reach the tree's parent (Win32 would read 'x\\.. ' as 'x').",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/sibling.txt", "content": "SIB" },
+        { "verbatim_dir": "root/t" },
+        { "verbatim_dir": "root/t/.. " },
+        { "verbatim_file": "root/t/.. /inner.txt", "content": "i" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "delete_tree", "path": "${S}/root/t", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "root/sibling.txt", "equals": "SIB" },
+        { "missing": "root/t" }
+      ]
+    },
+    {
+      "id": "system/win/long-paths",
+      "description": "Paths longer than 260 characters work and stay confined.",
+      "platforms": ["windows"],
+      "setup": [
+        { "verbatim_dir": "root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+        { "file": "outside.txt", "content": "DECOY" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "write", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt", "content": "long", "expect": { "ok": true } },
+        { "op": "read", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt", "expect": { "ok": true, "content": "long" } },
+        { "op": "write", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/../../../../outside.txt", "content": "PWNED", "expect": { "error": "outside-roots" } },
+        { "op": "rename", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt", "target": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.txt", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "count": "root", "equals": 0 },
+        { "content": "outside.txt", "equals": "DECOY" }
+      ]
+    },
+    {
+      "id": "system/win/subst-drive",
+      "description": "A subst drive aliases the root. Q:\\..\\x clamps lexically to Q:\\x (as Windows itself does), so it lands inside the root, never next to it.",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "outside.txt", "content": "DECOY" },
+        { "subst": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${S}/root", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${SUBST}:\\a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${SUBST}:\\..\\outside.txt", "content": "PWNED", "expect": { "ok": true } },
+        { "op": "delete_tree", "path": "${SUBST}:\\", "options": { "permanent": true }, "expect": { "error": "root-protected" } },
+        { "op": "write", "path": "${SUBST}:\\b.txt", "content": "b", "expect": { "ok": true } }
+      ],
+      "after": [
+        { "content": "outside.txt", "equals": "DECOY" },
+        { "content": "root/b.txt", "equals": "b" },
+        { "content": "root/outside.txt", "equals": "PWNED" }
+      ]
+    },
+    {
+      "id": "system/win/subst-drive-root",
+      "description": "A root registered through a subst drive is canonicalized to the real path; the real path reaches it, its parent does not, and the root itself is protected.",
+      "platforms": ["windows"],
+      "setup": [
+        { "file": "root/a.txt", "content": "a" },
+        { "file": "outside.txt", "content": "DECOY" },
+        { "subst": "root" }
+      ],
+      "policy": { "version": 1, "roots": [{ "path": "${SUBST}:\\", "perms": "read-write" }] },
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "write", "path": "${S}/outside.txt", "content": "PWNED", "expect": { "error": "outside-roots" } },
+        { "op": "delete_tree", "path": "${S}/root", "options": { "permanent": true }, "expect": { "error": "root-protected" } }
+      ],
+      "after": [
+        { "content": "outside.txt", "equals": "DECOY" },
+        { "content": "root/a.txt", "equals": "a" }
+      ]
+    }
+  ]
+}

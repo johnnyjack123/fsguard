@@ -1,0 +1,134 @@
+name: system
+
+# Tier-2 conformance suite (conformance/system/README.md): vectors that need special file
+# systems, sudo, subst drives, reparse points or a concurrent attacker, run against all six
+# implementations on Linux, macOS and Windows.
+on:
+  push:
+    branches: [main]
+    paths: &system-paths
+      - "rust/**"
+      - "python/**"
+      - "node/**"
+      - "cpp/**"
+      - "dart/**"
+      - "csharp/**"
+      - "package.json"
+      - "package-lock.json"
+      - "conformance/system/**"
+      - "spec/**"
+      - ".github/workflows/system.yml"
+  pull_request:
+    paths: *system-paths
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run macOS in a private repository (macOS minutes count 10x)
+        type: boolean
+        default: false
+      race_n:
+        description: Iterations per race vector (0 runs the audit's full count of 300)
+        type: string
+        default: "40"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: system-${{ github.ref }}
+  cancel-in-progress: true
+
+# A missing tool or capability (sudo on Linux, subst and case-sensitive directories on Windows,
+# a driver that did not build) fails the suite instead of skipping its vectors.
+env:
+  FSGUARD_SYSTEM_STRICT: "1"
+  FSGUARD_SYSTEM_RACE_N: ${{ inputs.race_n || '40' }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  system:
+    name: system (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps: &system-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: environment
+        run: |
+          uname -a; umask; id; python -c "import tempfile; print(tempfile.gettempdir())"
+          if [ "$RUNNER_OS" = Linux ]; then cat /proc/sys/fs/protected_hardlinks /proc/sys/fs/protected_symlinks /proc/sys/fs/protected_fifos; fi
+          rustc --version; node --version; python --version; dart --version; dotnet --version; cmake --version | head -1
+      - name: build drivers
+        id: build
+        run: python conformance/system/build.py --jobs 4
+      - name: check generated vectors
+        run: python conformance/system/gen_race_vectors.py --check
+      - name: run vectors
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python conformance/system/run.py 2>&1 | tee "$RUNNER_TEMP/system-main.log"
+      - name: run casefold vectors on ext4 with casefold (Linux)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          set -euo pipefail
+          truncate -s 128M "$RUNNER_TEMP/cf.img"
+          mkfs.ext4 -q -O casefold "$RUNNER_TEMP/cf.img"
+          sudo mkdir -p /mnt/cf
+          sudo mount -o loop "$RUNNER_TEMP/cf.img" /mnt/cf
+          sudo chown "$(id -u):$(id -g)" /mnt/cf
+          mkdir /mnt/cf/t && chattr +F /mnt/cf/t && lsattr -d /mnt/cf/t
+          TMPDIR=/mnt/cf/t python conformance/system/run.py --casefold ext4 conformance/system/vectors/casefold.json 2>&1 | tee "$RUNNER_TEMP/system-ext4.log"
+      - name: run casefold vectors on vfat (Linux)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          set -euo pipefail
+          command -v mkfs.vfat >/dev/null || sudo apt-get install -y -q dosfstools >/dev/null
+          truncate -s 128M "$RUNNER_TEMP/fat.img"
+          mkfs.vfat "$RUNNER_TEMP/fat.img" >/dev/null
+          sudo mkdir -p /mnt/fat
+          sudo mount -o "loop,uid=$(id -u),gid=$(id -g),utf8" "$RUNNER_TEMP/fat.img" /mnt/fat
+          mkdir /mnt/fat/t
+          TMPDIR=/mnt/fat/t python conformance/system/run.py --casefold vfat conformance/system/vectors/casefold.json 2>&1 | tee "$RUNNER_TEMP/system-vfat.log"
+      - name: summary
+        if: ${{ always() }}
+        run: python conformance/system/run.py --summary "$RUNNER_TEMP"/system-*.log | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # macOS minutes are expensive in private repositories.
+  system-macos:
+    if: ${{ !github.event.repository.private || inputs.macos }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps: *system-steps
+
+  # Arm64 Windows runners are only offered for public repositories.
+  system-windows-arm:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-11-arm
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps: *system-steps

@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keeps bin/ and obj/ of the driver in conformance/system/build/ (ignored by git). -->
+  <PropertyGroup>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)..\..\build\csharp\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\csharp\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>
