@@ -1,6 +1,7 @@
 // Validation and variable expansion for policy documents (spec section 10.7).
 
 import 'dart:io' show Directory, Platform;
+import 'dart:math' show max, min;
 
 import 'paths.dart';
 import 'types.dart';
@@ -38,6 +39,43 @@ const Set<String> _rootKeys = {
   'allow_filesystem_root',
 };
 final RegExp _name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+
+/// `; did you mean "x"?` for the first of [unknown] that is close to a key of [valid], else ''.
+///
+/// A misspelled key must never pass silently (spec Appendix A); the hint helps fix it.
+String didYouMean(List<String> unknown, Iterable<String> valid) {
+  for (final key in unknown) {
+    String? best;
+    var bestDist = 1 << 30;
+    for (final v in valid) {
+      final d = _distance(key.toLowerCase(), v.toLowerCase());
+      if (d < bestDist) {
+        bestDist = d;
+        best = v;
+      }
+    }
+    if (best != null && bestDist <= max(2, best.length ~/ 3)) {
+      return '; did you mean "$best"?';
+    }
+  }
+  return '';
+}
+
+/// Levenshtein distance; `_` and `-` count as nothing, so `dryRun` is close to `dry_run`.
+int _distance(String a, String b) {
+  a = a.replaceAll(RegExp('[_-]'), '');
+  b = b.replaceAll(RegExp('[_-]'), '');
+  var prev = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      cur[j] = min(min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
 
 /// The syntax of a marker id (spec 10.2).
 final RegExp markerIdPattern = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
@@ -255,7 +293,8 @@ RootSpec parseRoot(Object? raw, Map<String, String> variables, String? baseDir,
   final unknown = raw.keys.where((k) => !_rootKeys.contains(k)).toList()
     ..sort();
   if (unknown.isNotEmpty) {
-    throw PolicyInvalid('root $index: unknown keys $unknown');
+    throw PolicyInvalid(
+        'root $index: unknown keys $unknown${didYouMean(unknown, _rootKeys)}');
   }
   if (!raw.containsKey('path')) {
     throw PolicyInvalid('root $index: path is missing');
@@ -295,7 +334,10 @@ PolicySpec parsePolicy(
     throw PolicyInvalid('the policy must be a JSON object');
   }
   final unknown = doc.keys.where((k) => !_topKeys.contains(k)).toList()..sort();
-  if (unknown.isNotEmpty) throw PolicyInvalid('unknown keys $unknown');
+  if (unknown.isNotEmpty) {
+    throw PolicyInvalid(
+        'unknown keys $unknown${didYouMean(unknown, _topKeys)}');
+  }
   if (doc.containsKey(r'$schema') && doc[r'$schema'] is! String) {
     throw PolicyInvalid(r'$schema must be a string');
   }

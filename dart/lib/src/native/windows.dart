@@ -254,7 +254,7 @@ String? _finalPath(int h) => scoped((s) {
       return (_at<Uint32>(info, 0).value, _at<Uint32>(info, 4).value);
     });
 
-StatInfo _statHandle(int h, String? path) => scoped((s) {
+StatInfo _statHandle(int h, String? path, {bool withId = false}) => scoped((s) {
       final basic = s.alloc<Uint8>(40);
       final std = s.alloc<Uint8>(24);
       final tag = s.alloc<Uint8>(8);
@@ -279,6 +279,7 @@ StatInfo _statHandle(int h, String? path) => scoped((s) {
         nlink: _at<Uint32>(std, 16).value,
         modified: _fromFiletime(_at<Int64>(basic, 16).value),
         readonly: attrs & _attrReadonly != 0,
+        id: withId ? _identityOrNull(h, path) : null,
       );
     });
 
@@ -303,6 +304,14 @@ Identity _handleIdentity(int h, String? path) => scoped((s) {
         0
       );
     });
+
+Identity? _identityOrNull(int h, String? path) {
+  try {
+    return _handleIdentity(h, path);
+  } on Rejected {
+    return null;
+  }
+}
 
 /// Metadata from the directory entry, for objects that cannot be opened (access denied, in use).
 StatInfo? _findStat(String path) => scoped((s) {
@@ -482,7 +491,8 @@ final class _WindowsBackend implements Backend {
       throw _ntError(status, path);
     }
     try {
-      return _statHandle(h, path);
+      // The decision records the identity, so an in-place write opens the file it checked.
+      return _statHandle(h, path, withId: true);
     } finally {
       _closeHandle(h);
     }
@@ -771,6 +781,11 @@ final class _WinDir implements NativeDir {
       if (flags.checkLinks && !created) {
         final nlink = _statHandle(h, full).nlink;
         if (nlink > 1) throw Rejected('hard-link', '$nlink links', full);
+      }
+      final expect = flags.expect;
+      if (expect != null && !created && _handleIdentity(h, full) != expect) {
+        throw Rejected(
+            'race-detected', 'another file than the one checked', full);
       }
       return _WinFile(h, full);
     } catch (_) {

@@ -84,4 +84,40 @@ void main() {
       expect(() => DenyPattern('/'), throwsArgumentError);
     });
   });
+
+  group('trash names (spec 10.5)', () {
+    test('a name that fits is unchanged', () {
+      expect(trashNamePart('a.txt', 24, windows: true), 'a.txt');
+      final fits = 'x' * 231;
+      expect(trashNamePart(fits, 24, windows: false), fits);
+    });
+
+    test('a long name keeps a short extension', () {
+      final got = trashNamePart('${'t' * 244}.txt', 24, windows: true);
+      expect(got, '${'t' * 227}.txt');
+      expect(24 + got.length, 255);
+    });
+
+    test('an extension over 16 units or a leading dot is not kept', () {
+      expect(trashNamePart('${'t' * 200}.${'x' * 40}', 24, windows: true),
+          '${'t' * 200}.${'x' * 30}');
+      expect(
+          trashNamePart('.${'h' * 240}', 24, windows: false), '.${'h' * 230}');
+    });
+
+    test('the cut never splits a character', () {
+      // POSIX counts UTF-8 bytes: 227 bytes hold 113 two-byte characters.
+      expect(trashNamePart('${'\u00e9' * 120}.txt', 24, windows: false),
+          '${'\u00e9' * 113}.txt');
+      // Windows counts UTF-16 units: 227 units hold 113 surrogate pairs.
+      final face = String.fromCharCode(0x1F600);
+      expect(trashNamePart('${face * 122}.txt', 24, windows: true),
+          '${face * 113}.txt');
+      // An unpaired surrogate counts as one character.
+      final lone = String.fromCharCode(0xD800);
+      final got =
+          trashNamePart('${'a' * 230}$lone${'b' * 10}', 24, windows: true);
+      expect(got, '${'a' * 230}$lone');
+    });
+  });
 }

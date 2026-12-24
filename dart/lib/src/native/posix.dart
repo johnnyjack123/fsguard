@@ -7,7 +7,9 @@
 // differ between Linux and the Apple platforms and between CPU architectures, hence the tables
 // below.
 
+import 'dart:convert' show utf8;
 import 'dart:ffi';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import '../errors.dart';
@@ -188,6 +190,12 @@ final Pointer<Uint8> Function(Pointer<Uint8>, Pointer<Uint8>) _realpath =
   _symbol(['realpath\$DARWIN_EXTSN', 'realpath']) ?? 'realpath',
   isLeaf: true,
 );
+final int Function(Pointer<Uint8>, Pointer<Uint8>, int)? _readlink = _apple
+    ? null
+    : _libc.lookupFunction<
+        IntPtr Function(Pointer<Uint8>, Pointer<Uint8>, IntPtr),
+        int Function(
+            Pointer<Uint8>, Pointer<Uint8>, int)>('readlink', isLeaf: true);
 final int Function(int, int, Pointer<Uint8>)? _fcntlPtr = _apple
     ? _libc.lookupFunction<
         Int32 Function(Int32, Int32, VarArgs<(Pointer<Uint8>,)>),
@@ -269,7 +277,7 @@ EntryKind _kindOf(int mode) {
 /// What one stat call reports: the metadata, the identity and the statx attributes.
 typedef _Raw = ({StatInfo info, Identity id, int attrs, int attrsMask});
 
-StatInfo _info(int mode, int size, int nlink, int sec, int nsec) {
+StatInfo _info(int mode, int size, int nlink, int sec, int nsec, Identity id) {
   final kind = _kindOf(mode);
   return StatInfo(
     kind: kind,
@@ -279,6 +287,7 @@ StatInfo _info(int mode, int size, int nlink, int sec, int nsec) {
         isUtc: true),
     readonly: mode & 0x80 == 0, // S_IWUSR
     mode: mode & 0xFFF,
+    id: id,
   );
 }
 
@@ -291,14 +300,16 @@ int _makedev(int major, int minor) =>
 
 _Raw _parseStat(Pointer<Uint8> b) {
   if (_apple) {
+    final id = (_at<Int32>(b, 0).value, _at<Uint64>(b, 8).value, 0);
     return (
       info: _info(
           _at<Uint16>(b, 4).value,
           _at<Int64>(b, 96).value,
           _at<Uint16>(b, 6).value,
           _at<Int64>(b, 48).value,
-          _at<Int64>(b, 56).value),
-      id: (_at<Int32>(b, 0).value, _at<Uint64>(b, 8).value, 0),
+          _at<Int64>(b, 56).value,
+          id),
+      id: id,
       attrs: 0,
       attrsMask: 0,
     );
@@ -311,7 +322,8 @@ _Raw _parseStat(Pointer<Uint8> b) {
           _at<Int64>(b, 48).value,
           _at<Uint32>(b, 20).value,
           _at<Int64>(b, 88).value,
-          _at<Int64>(b, 96).value),
+          _at<Int64>(b, 96).value,
+          id),
       id: id,
       attrs: 0,
       attrsMask: 0,
@@ -323,7 +335,8 @@ _Raw _parseStat(Pointer<Uint8> b) {
         _at<Int64>(b, 48).value,
         _at<Uint64>(b, 16).value,
         _at<Int64>(b, 88).value,
-        _at<Int64>(b, 96).value),
+        _at<Int64>(b, 96).value,
+        id),
     id: id,
     attrs: 0,
     attrsMask: 0,
@@ -341,19 +354,20 @@ _Raw? _rawStatAt(int dirFd, String name, {bool follow = false}) => scoped((s) {
         if (emptyPath) flags |= _C.atEmptyPath;
         final r = _statx!(dirFd, cname, flags, 0x7ff, buf);
         if (r == 0) {
+          final Identity id = (
+            _makedev(_at<Uint32>(buf, 136).value, _at<Uint32>(buf, 140).value),
+            _at<Uint64>(buf, 32).value,
+            0
+          );
           return (
             info: _info(
                 _at<Uint16>(buf, 28).value,
                 _at<Uint64>(buf, 40).value,
                 _at<Uint32>(buf, 16).value,
                 _at<Int64>(buf, 112).value,
-                _at<Uint32>(buf, 120).value),
-            id: (
-              _makedev(
-                  _at<Uint32>(buf, 136).value, _at<Uint32>(buf, 140).value),
-              _at<Uint64>(buf, 32).value,
-              0
-            ),
+                _at<Uint32>(buf, 120).value,
+                id),
+            id: id,
             attrs: _at<Uint64>(buf, 8).value,
             attrsMask: _at<Uint64>(buf, 56).value,
           );
@@ -409,6 +423,122 @@ String? _getPath(int fd) {
     final value = fromUtf8z(buf, 1024);
     return value.isEmpty ? null : value;
   });
+}
+
+/// What F_GETPATH reports for [fd], as raw bytes; null if it fails.
+Uint8List? _fcntlPath(int fd) {
+  final fcntl = _fcntlPtr;
+  if (fcntl == null) return null;
+  return scoped((s) {
+    const maxPath = 1024; // MAXPATHLEN
+    final buf = s.alloc<Uint8>(maxPath);
+    if (fcntl(fd, _C.fGetpath, buf) != 0) return null;
+    final bytes = buf.asTypedList(maxPath);
+    final n = bytes.indexOf(0);
+    return n <= 0 ? null : Uint8List.fromList(bytes.sublist(0, n));
+  });
+}
+
+/// What `/proc/self/fd/<fd>` reads, as raw bytes; null if it cannot be read (no /proc).
+Uint8List? _procFdPath(int fd) {
+  final readlink = _readlink;
+  if (readlink == null) return null;
+  return scoped((s) {
+    final link = s.utf8z('/proc/self/fd/$fd');
+    for (var size = 4096; size <= 1 << 16; size *= 4) {
+      final buf = s.alloc<Uint8>(size);
+      final n = readlink(link, buf, size);
+      if (n < 0) return null;
+      // readlink truncates silently: a full buffer may hold only part of the path.
+      if (n < size) return Uint8List.fromList(buf.asTypedList(n));
+    }
+    return null;
+  });
+}
+
+final List<int> _deletedSuffix = utf8.encode(' (deleted)');
+
+bool _endsWith(List<int> a, List<int> suffix) =>
+    a.length >= suffix.length &&
+    _bytesEqual(a.sublist(a.length - suffix.length), suffix);
+
+bool _bytesEqual(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+final Random _lockRandom = Random.secure();
+
+Rejected _nameMoved(String full) =>
+    Rejected('race-detected', 'the opened name was removed or renamed', full);
+
+/// Waits for an unlink in progress in the directory [dirFd] to finish dropping its name.
+///
+/// Removing a name that does not exist takes the directory's lock, which an unlink holds until
+/// its name is gone, and no LSM or Landlock hook runs for a missing name. Any other result than
+/// ENOENT fails closed.
+void _lockDir(int dirFd, String full) => scoped((s) {
+      final hex = [
+        for (var i = 0; i < 16; i++)
+          _lockRandom.nextInt(256).toRadixString(16).padLeft(2, '0')
+      ].join();
+      final probe = s.utf8z('.fsguard-lock-$hex');
+      while (true) {
+        final r = _unlinkat(dirFd, probe, 0);
+        final e = r == 0 ? 0 : _errno();
+        if (e == _C.enoent) return;
+        if (e == _C.eintr) continue;
+        throw Rejected(
+            'race-detected',
+            'cannot take the directory lock (errno $e)',
+            full,
+            e == 0 ? null : e);
+      }
+    });
+
+/// Checks that the name [name] in the directory [dirFd], through which [fd] was opened, is
+/// still in place (spec 8, "Hard links on POSIX").
+///
+/// No POSIX interface keeps a name from being removed while the file is open: a hard link to an
+/// outside file, removed between the open and the link count, leaves the count at 1. Linux
+/// without /proc and the other POSIX systems keep the documented residual window.
+void _checkOpenedName(int dirFd, int fd, String name, String full) {
+  if (isLinux) {
+    // Without the lock the check is not enough: the kernel lowers the link count before it
+    // drops the name.
+    _lockDir(dirFd, full);
+    final dir = _procFdPath(dirFd);
+    if (dir == null) return;
+    final prefix = dir.length == 1 && dir[0] == 0x2F ? dir : [...dir, 0x2F];
+    // A removed name reads with the suffix " (deleted)", a renamed one with its new path. The
+    // component itself is not compared: a casefold directory may report another spelling.
+    final got = _procFdPath(fd);
+    if (got == null ||
+        got.length <= prefix.length ||
+        !_bytesEqual(got.sublist(0, prefix.length), prefix)) {
+      throw _nameMoved(full);
+    }
+    final component = got.sublist(prefix.length);
+    if (component.contains(0x2F)) throw _nameMoved(full);
+    if (_endsWith(component, _deletedSuffix) &&
+        !_bytesEqual(component, utf8.encode(name))) {
+      throw _nameMoved(full);
+    }
+  } else if (_apple) {
+    // F_GETPATH fails with ENOENT once the name the file was opened through is removed. Only
+    // the directory part is compared: APFS may report the last component in another case or
+    // normalization.
+    final got = _fcntlPath(fd);
+    final dir = _fcntlPath(dirFd);
+    if (got == null || dir == null) throw _nameMoved(full);
+    final slash = got.lastIndexOf(0x2F);
+    if (slash < 0) throw _nameMoved(full);
+    final parent = slash == 0 ? const [0x2F] : got.sublist(0, slash);
+    if (!_bytesEqual(parent, dir)) throw _nameMoved(full);
+  }
 }
 
 /// Names in the directory [fd] (without `.` and `..`); the descriptor stays open.
@@ -754,6 +884,12 @@ final class _PosixDir implements NativeDir {
       if (flags.checkLinks && st.nlink > 1) {
         throw Rejected('hard-link', '${st.nlink} links', full);
       }
+      final expect = flags.expect;
+      if (expect != null && st.id != expect) {
+        throw Rejected(
+            'race-detected', 'another file than the one checked', full);
+      }
+      if (flags.checkName) _checkOpenedName(_fd, fd, name, full);
       final fl = _fcntlInt(fd, _C.fGetfl, 0);
       if (fl < 0 || _fcntlInt(fd, _C.fSetfl, fl & ~_C.oNonblock) != 0) {
         throw _osError(_errno(), full);

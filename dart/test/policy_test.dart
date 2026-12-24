@@ -186,4 +186,31 @@ void main() {
     expect(() => guard.addRootFromPolicy({'path': 1}),
         throwsCode('invalid-policy'));
   });
+
+  test('a misspelled key is refused with the closest valid key', () {
+    Directory(at('r')).createSync();
+    final guard = Guard();
+    expect(
+        () => guard.addRootFromPolicy({'path': r'${S}/r', 'quota_byte': 5},
+            vars: {'S': sandbox}),
+        throwsA(isA<FsGuardError>()
+            .having((e) => e.code, 'code', 'invalid-policy')
+            .having((e) => e.toString(), 'message',
+                contains('did you mean "quota_bytes"?'))));
+    expect(
+        () => Guard.fromPolicy({
+              'version': 1,
+              'dryRun': true,
+              'roots': [
+                {'path': r'${S}/r'}
+              ],
+            }, vars: {
+              'S': sandbox
+            }),
+        throwsA(isA<FsGuardError>()
+            .having((e) => e.code, 'code', 'invalid-policy')
+            .having((e) => e.toString(), 'message',
+                contains('did you mean "dry_run"?'))));
+    expect(guard.roots, isEmpty);
+  });
 }

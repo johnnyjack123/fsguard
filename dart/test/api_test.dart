@@ -650,5 +650,131 @@ void main() {
       r.close();
       expect(File(path).existsSync(), isFalse);
     }, skip: isWindows ? null : 'delete sharing exists only on Windows');
+
+    // Spec 8: in-place modifications open the entry the decision saw. The audit hook runs after
+    // the decision and before the file system is touched, so whatever it puts at the name is
+    // what the operation finds.
+    group('in-place modifications', () {
+      late Guard guard;
+      var round = 0;
+
+      /// Puts a different file at [path] once the decision has passed; returns its content.
+      String replaceAfterDecision(String path) {
+        final content = 'replacement ${++round}';
+        final other = file(at(sandbox, 'other.txt'), content);
+        File(other).renameSync(path);
+        return content;
+      }
+
+      setUp(() {
+        guard = Guard()..addRoot(root, perms: Perms.readWrite, name: 'data');
+      });
+
+      test('an existing file replaced after the decision is not changed', () {
+        final path = file(at(root, 'f.txt'), 'checked');
+        String? placed;
+        guard.onEvent((e) {
+          if (e.allowed) placed = replaceAfterDecision(path);
+        });
+        final cases = <String, void Function()>{
+          'append': () => guard.append(path, 'evil'),
+          'write atomic false': () => guard.write(path, 'evil', atomic: false),
+          'open r+': () => guard.open(path, 'r+').close(),
+          'open w': () => guard.open(path, 'w').close(),
+          'open a': () => guard.open(path, 'a').close(),
+        };
+        for (final MapEntry(key: name, value: op) in cases.entries) {
+          expect(op, throwsCode('race-detected'), reason: name);
+          expect(readFile(path), placed, reason: name);
+        }
+      });
+
+      test('a file removed after the decision is not created again', () {
+        final path = at(root, 'f.txt');
+        guard.onEvent((e) {
+          if (e.allowed) File(path).deleteSync();
+        });
+        final cases = <String, void Function()>{
+          'append': () => guard.append(path, 'evil'),
+          'write atomic false': () => guard.write(path, 'evil', atomic: false),
+          'open r+': () => guard.open(path, 'r+').close(),
+          'open w': () => guard.open(path, 'w').close(),
+          'open a': () => guard.open(path, 'a').close(),
+        };
+        for (final MapEntry(key: name, value: op) in cases.entries) {
+          file(path, 'checked');
+          expect(op, throwsCode('not-found'), reason: name);
+          expect(File(path).existsSync(), isFalse, reason: name);
+        }
+      });
+
+      test('a file that appeared after the decision is not opened', () {
+        final path = at(root, 'new.txt');
+        String? placed;
+        guard.onEvent((e) {
+          if (!e.allowed) return;
+          placed = 'appeared ${++round}';
+          file(path, placed!);
+        });
+        final cases = <String, void Function()>{
+          'append': () => guard.append(path, 'evil'),
+          'write atomic false': () => guard.write(path, 'evil', atomic: false),
+          'open a': () => guard.open(path, 'a').close(),
+          'open w': () => guard.open(path, 'w').close(),
+          'open x': () => guard.open(path, 'x').close(),
+        };
+        for (final MapEntry(key: name, value: op) in cases.entries) {
+          if (File(path).existsSync()) File(path).deleteSync();
+          expect(op, throwsCode('race-detected'), reason: name);
+          expect(readFile(path), placed, reason: name);
+        }
+      });
+
+      test('file roots, copies and backups check the file they write', () {
+        final picked = file(at(sandbox, 'picked.txt'), 'checked');
+        final src = file(at(root, 'src.txt'), 'evil');
+        final target = file(at(root, 'f.txt'), 'checked');
+        final bak = file(at(root, 'f.txt.bak'), 'old backup');
+        guard
+          ..grant(picked, Perms.readWrite)
+          ..grant(bak, Perms.readWrite);
+        String? placed;
+        String? watched;
+        guard.onEvent((e) {
+          final path = watched;
+          if (e.allowed && path != null) placed = replaceAfterDecision(path);
+        });
+        final cases = <String, (String, void Function())>{
+          'write onto a file root': (
+            picked,
+            () => guard.write(picked, 'evil'),
+          ),
+          'copy onto a file root': (
+            picked,
+            () => guard.copy(src, picked, overwrite: true),
+          ),
+          'backup onto a file root': (
+            bak,
+            () => guard.write(target, 'new', backup: true),
+          ),
+        };
+        for (final MapEntry(key: name, value: (path, op)) in cases.entries) {
+          watched = path;
+          expect(op, throwsCode('race-detected'), reason: name);
+          expect(readFile(path), placed, reason: name);
+        }
+        expect(readFile(target), 'checked');
+      });
+
+      test('the decision-time file is still written in place', () {
+        final path = file(at(root, 'f.txt'), 'one');
+        guard.append(path, '+two');
+        guard.write(path, 'three', atomic: false);
+        final f = guard.open(path, 'a');
+        f.writeString('+four');
+        f.close();
+        expect(readFile(path), 'three+four');
+      });
+    });
   });
 }

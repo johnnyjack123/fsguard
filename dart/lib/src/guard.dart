@@ -1166,9 +1166,14 @@ final class Guard {
       if (src.kind == EntryKind.other && (contentOp || replacesSrc)) {
         throw Rejected('special-file');
       }
+      // A backup copies the current content into a new file, so it needs read (spec 10.3).
+      final useBackup = op == 'write' &&
+          (backup ?? src.root.backup) &&
+          overwrite &&
+          src.kind == EntryKind.file;
       // 8. permission-missing
       var required = _required(op, src, mode, overwrite);
-      if (trash != null) required = required | Perms.read;
+      if (trash != null || useBackup) required = required | Perms.read;
       plan.required = required;
       if (!src.root.perms.contains(required)) {
         throw Rejected('permission-missing');
@@ -1183,14 +1188,10 @@ final class Guard {
       }
       // 10. quota-exceeded
       final deltas = <_Root, int>{};
-      var useBackup = false;
       var quotaExplain = explain;
       if (op == 'write') {
         final replaced = overwrite && src.kind == EntryKind.file ? src.size : 0;
         _addDelta(deltas, _quotaRoots(src), size - replaced);
-        useBackup = (backup ?? src.root.backup) &&
-            overwrite &&
-            src.kind == EntryKind.file;
       } else if (op == 'append') {
         _addDelta(deltas, _quotaRoots(src), size);
       } else if (op == 'open' && mode != 'r') {
@@ -1204,7 +1205,10 @@ final class Guard {
       // The backup target of a write (spec 10.3).
       if (useBackup) {
         side = 'bak';
-        final bak = plan.backup = _resolveNorm('$srcNorm.bak', roots, cache);
+        // The derived name goes through shape validation: a `.bak` over 255 units is
+        // invalid-path before anything changes (spec 10.3, 4.1).
+        final bak =
+            plan.backup = _resolveNorm(normalize('$srcNorm.bak'), roots, cache);
         _denyCheck(bak);
         side = '';
         if (bak.kind == EntryKind.link) {
@@ -1219,6 +1223,17 @@ final class Guard {
           plan.required = need;
           plan.granted = bak.root.perms;
           throw Rejected('permission-missing', 'the backup target');
+        }
+        // A backup onto a file root is written in place (spec 10.3, 4.5 step 9).
+        final bakSt = bak.st;
+        if (bak.root.isFile &&
+            bak.kind == EntryKind.file &&
+            bakSt != null &&
+            bakSt.nlink > 1) {
+          plan.root = bak.root.name;
+          plan.granted = bak.root.perms;
+          throw Rejected(
+              'hard-link', 'the backup target has ${bakSt.nlink} links');
         }
         _addDelta(deltas, _quotaRoots(bak), src.size - bak.size);
         _checkQuota(plan, deltas, quotaExplain);
@@ -1320,7 +1335,7 @@ final class Guard {
     String two(int v) => v.toString().padLeft(2, '0');
     final stamp = '${t.year.toString().padLeft(4, '0')}${two(t.month)}'
         '${two(t.day)}T${two(t.hour)}${two(t.minute)}${two(t.second)}Z';
-    return '$stamp-${_hex(3)}-$name';
+    return '$stamp-${_hex(3)}-${trashNamePart(name, stamp.length + 8)}';
   }
 
   void _checkTrash(
@@ -1579,15 +1594,48 @@ final class Guard {
     return written;
   }
 
-  void _writeInPlace(NativeDir d, String name, Iterable<List<int>> chunks,
-      {required bool exists, required bool fsync}) {
-    // Opened without O_TRUNC; the link count and type are checked on the handle first.
-    final f = exists
-        ? d.open(name, const OpenFlags(write: true, checkLinks: true))
-        : d.open(
-            name, const OpenFlags(write: true, create: true, exclusive: true));
+  /// Opens the entry the decision saw ([seen], null for no entry) for an in-place modification
+  /// (spec 8).
+  ///
+  /// An existing file is opened without creating, and the handle must show its identity, one
+  /// link and, on POSIX, the opened name still in place; a missing one is only created
+  /// exclusively, never opened once something appeared. Otherwise `race-detected` (`not-found`
+  /// for a file that is gone), before a byte changes. Nothing truncates here: callers do that
+  /// once the checks have passed.
+  NativeFile _openInPlace(NativeDir d, String name, StatInfo? seen,
+      {bool read = false, bool write = false, bool append = false}) {
+    if (seen != null) {
+      // A file gone meanwhile fails with not-found; nothing is created in its place.
+      return d.open(
+          name,
+          OpenFlags(
+              read: read,
+              write: write,
+              append: append,
+              checkLinks: true,
+              expect: seen.id,
+              checkName: true));
+    }
     try {
-      if (exists) f.truncate(0);
+      return d.open(
+          name,
+          OpenFlags(
+              read: read,
+              write: write,
+              append: append,
+              create: true,
+              exclusive: true));
+    } on Rejected catch (r) {
+      if (r.code != 'already-exists' && r.code != 'link-in-path') rethrow;
+      throw Rejected('race-detected', 'an entry appeared at the name', r.path);
+    }
+  }
+
+  void _writeInPlace(NativeDir d, String name, Iterable<List<int>> chunks,
+      {required StatInfo? seen, required bool fsync}) {
+    final f = _openInPlace(d, name, seen, write: true);
+    try {
+      if (seen != null) f.truncate(0);
       for (final chunk in chunks) {
         f.write(chunk);
       }
@@ -1596,6 +1644,11 @@ final class Guard {
       f.close();
     }
   }
+
+  /// Whether the marker entry of [d] is stored as exactly `.fsguard-owned`: a case-insensitive
+  /// volume finds `.FSGUARD-OWNED` under the marker's name, which is no valid marker (spec 10.2).
+  bool _markerStoredExactly(NativeDir d) =>
+      d.entries().any((e) => e.$1 == markerName);
 
   /// Whether the open directory holds a valid ownership marker of this guard (spec 10.2).
   bool _validMarker(NativeDir d) {
@@ -1773,10 +1826,9 @@ final class Guard {
           }
           if (current.kind == EntryKind.other) throw Rejected('special-file');
         }
-        if (bak != null && current != null) _writeBackup(d, name, bak);
+        if (bak != null && current != null) _writeBackup(d, name, t.st, bak);
         if (t.root.isFile || !atomic) {
-          _writeInPlace(d, name, [payload],
-              exists: current != null, fsync: fsync);
+          _writeInPlace(d, name, [payload], seen: t.st, fsync: fsync);
         } else {
           // Replacing needs modify: a file that appeared after a create-only decision is not
           // replaced.
@@ -1791,16 +1843,16 @@ final class Guard {
     _applyQuota(plan);
   }
 
-  /// Copies the current file to its backup target: atomically, with the source's mode.
-  void _writeBackup(NativeDir d, String name, _Target bak) {
-    final src = d.open(name, const OpenFlags(read: true));
+  /// Copies the file the decision saw ([seen]) to its backup target: atomically, with the
+  /// source's mode, or in place onto a file root.
+  void _writeBackup(NativeDir d, String name, StatInfo? seen, _Target bak) {
+    final src = d.open(name, OpenFlags(read: true, expect: seen?.id));
     try {
       final mode = src.mode;
       final (bd, bname) = _openParent(bak);
       try {
         if (bak.root.isFile) {
-          _writeInPlace(bd, bname, _chunksOf(src),
-              exists: bd.stat(bname) != null, fsync: true);
+          _writeInPlace(bd, bname, _chunksOf(src), seen: bak.st, fsync: true);
         } else {
           _atomicWrite(bd, bname, _chunksOf(src),
               replace: true, fsync: true, mode: mode);
@@ -1825,10 +1877,7 @@ final class Guard {
       final (d, name) = _openParent(t);
       final NativeFile f;
       try {
-        f = t.exists
-            ? d.open(name, const OpenFlags(append: true, checkLinks: true))
-            : d.open(name,
-                const OpenFlags(append: true, create: true, exclusive: true));
+        f = _openInPlace(d, name, t.st, append: true);
       } finally {
         d.close();
       }
@@ -1916,8 +1965,7 @@ final class Guard {
             }
           }
           if (t.root.isFile) {
-            _writeInPlace(dd, dname, _chunksOf(f),
-                exists: current != null, fsync: true);
+            _writeInPlace(dd, dname, _chunksOf(f), seen: t.st, fsync: true);
           } else {
             final replace = overwrite && t.root.perms.contains(Perms.modify);
             _atomicWrite(dd, dname, _chunksOf(f),
@@ -2179,7 +2227,9 @@ final class Guard {
       DeleteStats stats;
       final top = _openAsDir(t);
       try {
-        if (needMarker && !_validMarker(top)) throw Rejected('marker-missing');
+        if (needMarker && !(_validMarker(top) && _markerStoredExactly(top))) {
+          throw Rejected('marker-missing');
+        }
         final scan = _Counter(dirs: contentsOnly ? 0 : 1);
         walk(top, const [], false, scan);
         stats = DeleteStats(scan.files, scan.dirs, scan.bytes);
@@ -2259,23 +2309,17 @@ final class Guard {
         throw Rejected('not-found');
       }
       if (base == 'x' && exists) throw Rejected('already-exists');
-      final create = base == 'x' || ((base == 'w' || base == 'a') && !exists);
-      final flags = OpenFlags(
-        read: base == 'r' || base == 'r+',
-        write: base != 'r' && base != 'a',
-        append: base == 'a',
-        create: create,
-        exclusive: create,
-        checkLinks: base != 'r' && !create,
-      );
       final (d, name) = _openParent(t);
       final NativeFile f;
       try {
-        f = d.open(name, flags);
+        f = base == 'r'
+            ? d.open(name, const OpenFlags(read: true))
+            : _openInPlace(d, name, t.st,
+                read: base == 'r+', write: base != 'a', append: base == 'a');
       } finally {
         d.close();
       }
-      if (base == 'w' && !create) {
+      if (base == 'w' && exists) {
         try {
           f.truncate(0);
         } catch (_) {

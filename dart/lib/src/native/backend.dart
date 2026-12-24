@@ -21,6 +21,7 @@ final class StatInfo {
     required this.modified,
     required this.readonly,
     this.mode = 0,
+    this.id,
   });
 
   final EntryKind kind;
@@ -33,6 +34,11 @@ final class StatInfo {
 
   /// POSIX permission bits, 0 on Windows.
   final int mode;
+
+  /// The identity, where the same call reports it: every POSIX stat, and Windows'
+  /// [Backend.lstat] unless the entry cannot be opened for its attributes or its file system
+  /// reports no file id.
+  final Identity? id;
 }
 
 /// How a file below a directory is opened.
@@ -47,6 +53,8 @@ final class OpenFlags {
     this.create = false,
     this.exclusive = false,
     this.checkLinks = false,
+    this.expect,
+    this.checkName = false,
     this.mode = 0x1b6, // 0666; the umask narrows it
   });
 
@@ -58,6 +66,15 @@ final class OpenFlags {
 
   /// Fails with `hard-link` when an existing file has more than one link (checked on the handle).
   final bool checkLinks;
+
+  /// The identity the decision saw: a handle on another file fails with `race-detected` before
+  /// the open returns (spec 8). Null skips the comparison.
+  final Identity? expect;
+
+  /// POSIX: after the link count, the opened name must still be in place in this directory, or
+  /// the open fails with `race-detected` (spec 8, "Hard links on POSIX"). Ignored on Windows,
+  /// where in-place writes keep their name by sharing.
+  final bool checkName;
   final int mode;
 }
 

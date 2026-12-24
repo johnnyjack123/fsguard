@@ -87,6 +87,30 @@ String? componentCode(String comp, {bool utf8Limit = false}) {
   return null;
 }
 
+/// The `<name>` part of a trash name whose prefix takes [prefixUnits] units, shortened so the
+/// whole name stays a valid component (spec 10.5): 255 UTF-16 code units on Windows, 255 UTF-8
+/// bytes elsewhere. A name that fits is returned unchanged.
+String trashNamePart(String name, int prefixUnits, {bool? windows}) {
+  final win = windows ?? isWindows;
+  int units(String s) => win ? s.length : utf8Len(s);
+  if (prefixUnits + units(name) <= maxComponent) return name;
+  var ext = '';
+  final dot = name.lastIndexOf('.');
+  if (dot > 0 && units(name.substring(dot)) <= 16) ext = name.substring(dot);
+  final budget = maxComponent - prefixUnits - units(ext);
+  final cut = StringBuffer();
+  var used = 0;
+  // Runes keep surrogate pairs whole; an unpaired surrogate is one rune, like one character.
+  for (final rune in name.substring(0, name.length - ext.length).runes) {
+    final ch = String.fromCharCode(rune);
+    final n = units(ch);
+    if (used + n > budget) break;
+    cut.write(ch);
+    used += n;
+  }
+  return '$cut$ext';
+}
+
 /// Whether [name] is the reserved ownership-marker name under the folding (spec 10.2).
 bool isMarkerName(String name) => fold(name) == _markerFolded;
 

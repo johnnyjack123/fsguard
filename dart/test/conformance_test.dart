@@ -62,6 +62,7 @@ const Map<String, Set<String>> afterKinds = {
   'content': {'content', 'equals'},
   'count': {'count', 'equals'},
   'mode': {'mode', 'equals'},
+  'names': {'names', 'like'},
 };
 
 const Set<String> commonStep = {'op', 'path', 'expect'};
@@ -184,6 +185,7 @@ final Set<String> xfailHere = {
 final Set<String> available = {
   ...capabilities(),
   if (!isWindows && probePosixModes()) 'posix-modes',
+  if (Platform.environment['FSGUARD_CONFORMANCE_EMPTY'] == '') 'env-empty',
 };
 
 List<String> suiteProblems() {
@@ -777,6 +779,22 @@ void checkAfter(String sandbox, List<Object?> checks) {
         throw VectorFailure(
             'after: ${check['count']} has $count entries, expected $check');
       }
+    } else if (check.containsKey('names')) {
+      final names = [
+        for (final e in Directory(at('names')).listSync(followLinks: false))
+          e.path.split(Platform.pathSeparator).last
+      ];
+      final like = check['like'] as String;
+      if (names.isEmpty) {
+        throw VectorFailure(
+            'after: ${check['names']} is empty, expected $check');
+      }
+      for (final name in names) {
+        if (!likeMatch(like.runes.toList(), name.runes.toList())) {
+          throw VectorFailure('after: ${check['names']} holds '
+              '${jsonEncode(name)}, expected names like ${jsonEncode(like)}');
+        }
+      }
     } else {
       final mode = fileMode(at('mode'));
       if (mode != int.parse(check['equals'] as String, radix: 8)) {
@@ -785,6 +803,30 @@ void checkAfter(String sandbox, List<Object?> checks) {
       }
     }
   }
+}
+
+/// Whether [name] matches [pattern]: `?` is one character, `*` any run (README, "names").
+bool likeMatch(List<int> pattern, List<int> name) {
+  var p = 0, n = 0, star = -1, mark = 0;
+  while (n < name.length) {
+    if (p < pattern.length &&
+        (pattern[p] == 0x3F || (pattern[p] != 0x2A && pattern[p] == name[n]))) {
+      p++;
+      n++;
+    } else if (p < pattern.length && pattern[p] == 0x2A) {
+      star = p++;
+      mark = n;
+    } else if (star >= 0) {
+      p = star + 1;
+      n = ++mark;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && pattern[p] == 0x2A) {
+    p++;
+  }
+  return p == pattern.length;
 }
 
 /// Runs a valid vector in a fresh sandbox; returns why it failed, or null.
