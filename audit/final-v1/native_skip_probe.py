@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "conformance", "system"))
 import run as harness  # noqa: E402
 
-CALL = re.compile(r'^(readlinkat|readlink|unlinkat)\((.*)$')
+CALL = re.compile(r'^(readlinkat|readlink|unlinkat|unlink)\((.*)$')
 
 
 def calls(path: str) -> list:
@@ -50,7 +50,7 @@ def sandbox() -> tuple:
 
 def strace(cmd: list, req: str, prefix: str, extra: list) -> str:
     p = subprocess.run(["strace", "-ff", "-qq", "-s", "200", "-o", prefix,
-                        "-e", "trace=readlink,readlinkat,unlinkat", *extra, *cmd, req],
+                        "-e", "trace=readlink,readlinkat,unlinkat,unlink", *extra, *cmd, req],
                        capture_output=True, timeout=120)
     lines = [x for x in p.stdout.decode(errors="replace").splitlines() if x.strip()]
     return lines[-1] if lines else "no output; stderr: " + p.stderr.decode(errors="replace")[-400:]
@@ -86,17 +86,25 @@ def main() -> int:
         if not after:
             print("  no /proc read after the lock")
             continue
+        # Only calls on the parent's literal /proc path are counted (-P), so the runtime's own
+        # readlink calls in other threads (Dart's startup, for example) are never hit.
         sc = cs[after[0]][0]
-        k = sum(1 for s, _ in cs[: after[0] + 1] if s == sc)
+        proc = re.search(r'"(/proc/self/fd/[0-9]+)"', cs[after[0]][1]).group(1)
+        k = sum(1 for s, line in cs[: after[0] + 1] if s == sc and f'"{proc}"' in line)
         with open(target, "w") as f:
             f.write("INSIDE")
         injected = strace(cmd, req, os.path.join(base, "p2"),
-                          ["-e", f"inject={sc}:error=ENAMETOOLONG:when={k}"])
-        print(f"  with call {sc} #{k} failing (ENAMETOOLONG):", injected[:200])
+                          ["-P", proc, "-e", f"inject={sc}:error=ENAMETOOLONG:when={k}"])
+        print(f"  with {sc}({proc}) #{k} failing (ENAMETOOLONG):", injected[:200])
         path2, cs2, at2 = locked_trace(os.path.join(base, "p2"))
         if path2 is not None:
             for _, line in [x for x in cs2[at2:] if "fsguard-lock-" in x[1] or "/proc/self/fd/" in x[1]][:3]:
                 print("   ", line[:160])
+        else:
+            for p2 in sorted(glob.glob(os.path.join(base, "p2") + ".*")):
+                for _, line in calls(p2):
+                    if "INJECTED" in line:
+                        print("   ", line[:160])
         with open(target) as f:
             print("  file content now:", repr(f.read()))
         shutil.rmtree(base, ignore_errors=True)
