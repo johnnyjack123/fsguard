@@ -1145,10 +1145,12 @@ impl Guard {
         Err(Error::new(Code::IoError, op, base))
     }
 
-    fn temp_root(&self, op: Op) -> Result<PathBuf, Error> {
-        self.temp_path().ok_or_else(|| {
-            Error::new(Code::Unsupported, op, "<temp>").with_detail("call enable_temp first")
-        })
+    /// The temp root, enabled on first use (spec 10.6).
+    fn temp_root(&self) -> Result<PathBuf, Error> {
+        match self.temp_path() {
+            Some(p) => Ok(p),
+            None => self.enable_temp(),
+        }
     }
 
     /// Deletes the temp root (if one was created) and unregisters it.

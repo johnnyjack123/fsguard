@@ -54,9 +54,10 @@ A policy can also come from a JSON file (`Guard::from_policy_file`, schema in
 `${env:NAME}`.
 
 Other features: audit hook with veto (`on_event`), dry run, `explain`/`check`, scoped grants that
-are revoked on drop, a private temp root that is removed when the last clone of the guard is
-dropped, quotas, backups before overwrite, a trash directory instead of deleting, an ownership
-marker for recursive deletes, and `apply_kernel_sandbox` (Linux Landlock).
+are revoked on drop, a private temp root (`enable_temp`, or on the first `temp_file`/`temp_dir`)
+that is removed when the last clone of the guard is dropped, quotas, backups before overwrite, a
+trash directory instead of deleting, an ownership marker for recursive deletes, and
+`apply_kernel_sandbox` (Linux Landlock).
 
 `describe()` returns the configuration and `canonical(path)` the resolved spelling of a path. With
 the feature `testing`, `fsguard::testing::assert_confined(&guard)` and `check_confinement` attack a

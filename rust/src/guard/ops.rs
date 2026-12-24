@@ -1094,12 +1094,13 @@ impl Guard {
         path::check_component_portable(s).map_err(|code| Error::new(code, op, s))
     }
 
-    /// Creates an empty file (mode `0600`) in the temp root and returns its path.
+    /// Creates an empty file (mode `0600`) in the temp root and returns its path. Enables the temp
+    /// root first if needed ([`enable_temp`](Guard::enable_temp)), also on a dry-run guard.
     pub fn temp_file(&self, prefix: &str, suffix: &str) -> Result<PathBuf, Error> {
         let op = Op::TempFile;
         Guard::check_affix(op, prefix)?;
         Guard::check_affix(op, suffix)?;
-        let base = self.temp_root(op)?;
+        let base = self.temp_root()?;
         let pol = self.policy();
         for _ in 0..16 {
             let p = base.join(format!("{prefix}{}{suffix}", random_hex(12)));
@@ -1113,11 +1114,12 @@ impl Guard {
         Err(Error::new(Code::AlreadyExists, op, base))
     }
 
-    /// Creates a directory (mode `0700`) in the temp root and returns its path.
+    /// Creates a directory (mode `0700`) in the temp root and returns its path. Enables the temp
+    /// root first if needed ([`enable_temp`](Guard::enable_temp)), also on a dry-run guard.
     pub fn temp_dir(&self, prefix: &str) -> Result<PathBuf, Error> {
         let op = Op::TempDir;
         Guard::check_affix(op, prefix)?;
-        let base = self.temp_root(op)?;
+        let base = self.temp_root()?;
         let pol = self.policy();
         for _ in 0..16 {
             let p = base.join(format!("{prefix}{}", random_hex(12)));

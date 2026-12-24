@@ -187,12 +187,17 @@ fn dry_run_reports_and_changes_nothing() {
 
 #[test]
 fn temp_root_lifecycle() {
+    // temp_file and temp_dir enable the temp root on first use (spec 10.6).
     let g = Guard::new();
-    assert_eq!(
-        g.temp_file("x", ".txt").unwrap_err().code(),
-        Code::Unsupported
+    assert_eq!(g.temp_file("x/", "").unwrap_err().code(), Code::InvalidPath);
+    assert!(
+        !g.roots().iter().any(|(n, _, _)| n == "temp"),
+        "a rejected prefix enables nothing"
     );
+    let first = g.temp_file("x", ".txt").unwrap();
     let t = g.enable_temp().unwrap();
+    assert!(first.starts_with(&t), "{first:?} lies in {t:?}");
+    assert!(first.is_file());
     assert_eq!(g.enable_temp().unwrap(), t, "enable_temp is idempotent");
     assert!(t.is_dir());
     assert!(t
@@ -228,6 +233,19 @@ fn temp_root_lifecycle() {
     assert!(t.exists());
     drop(g2);
     assert!(!t.exists(), "dropping the last clone removes the temp root");
+}
+
+#[test]
+fn temp_dir_enables_the_temp_root_also_in_a_dry_run() {
+    // A dry-run guard creates its temp root for real: it is guard-owned (spec 9.2, 10.6).
+    let g = Guard::new();
+    g.set_dry_run(true);
+    let d = g.temp_dir("work-").unwrap();
+    assert!(d.is_dir());
+    let t = g.enable_temp().unwrap();
+    assert_eq!(d.parent(), Some(t.as_path()));
+    g.close().unwrap();
+    assert!(!t.exists());
 }
 
 #[test]
