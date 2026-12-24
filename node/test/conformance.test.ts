@@ -38,6 +38,7 @@ import {
   type LoadedVector,
   type Platform,
 } from './conformance-suite.js';
+import { checkConfinement } from '../src/testing/index.js';
 import { findRepoRoot, removeTree } from './helpers.js';
 
 const LANGUAGE = 'node';
@@ -288,9 +289,11 @@ interface Api {
   deleteDir(guard: Guard, p: string, options: Options): Promise<void>;
   deleteTree(guard: Guard, p: string, options: Options): Promise<DeleteStats>;
   open(guard: Guard, p: string, mode: OpenMode, content: string | undefined): Promise<string | undefined>;
+  canonical(guard: Guard, p: string): Promise<string>;
 }
 
 const syncApi: Api = {
+  canonical: async (g, p) => g.canonicalSync(p),
   read: async (g, p) => g.readTextSync(p),
   write: async (g, p, c, o) => g.writeSync(p, c, o),
   append: async (g, p, c, o) => g.appendSync(p, c, o),
@@ -318,6 +321,7 @@ const syncApi: Api = {
 };
 
 const asyncApi: Api = {
+  canonical: (g, p) => g.canonical(p),
   read: (g, p) => g.readText(p),
   write: (g, p, c, o) => g.write(p, c, o),
   append: (g, p, c, o) => g.append(p, c, o),
@@ -462,15 +466,13 @@ async function performStep(api: Api, ctx: Context, step: JsonObject): Promise<Re
       return { path: safeJoin(step.base as string, ...(step.parts as string[])) };
     case 'add_root': {
       const root = step.root as JsonObject;
-      // PHASE 2: the root option allow_filesystem_root (spec section 2) does not exist in the
-      // library yet. Map it to allowFilesystemRoot below instead of failing.
-      check(!('allow_filesystem_root' in root), 'unsupported root option (phase 2): allow_filesystem_root');
       g.addRoot(root.path as string, (root.perms ?? 'read-only') as PermsInput, {
         ...(typeof root.name === 'string' ? { name: root.name } : {}),
         ...(isStringArray(root.deny) ? { deny: root.deny } : {}),
         ...(typeof root.quota_bytes === 'number' ? { quotaBytes: root.quota_bytes } : {}),
         ...(typeof root.create === 'boolean' ? { create: root.create } : {}),
         ...(typeof root.backup === 'boolean' ? { backup: root.backup } : {}),
+        ...(typeof root.allow_filesystem_root === 'boolean' ? { allowFilesystemRoot: root.allow_filesystem_root } : {}),
       });
       return {};
     }
@@ -490,11 +492,17 @@ async function performStep(api: Api, ctx: Context, step: JsonObject): Promise<Re
       ctx.grants.delete(step.grant as string);
       return {};
     }
-    // PHASE 2: canonical(path) and check_confinement(guard) (spec section 13) do not exist in the
-    // library yet. Replace these two cases with the real calls, returning { path } and { failed }.
     case 'canonical':
-    case 'confinement':
-      fail(`unsupported op (phase 2): ${op}`);
+      return { path: await api.canonical(g, p) };
+    case 'confinement': {
+      const report = await checkConfinement(g);
+      for (const result of report.results) {
+        if (result.status === 'fail') {
+          console.log(`  confinement ${result.status}: ${result.id} ${result.instance}: ${result.reason ?? ''}`);
+        }
+      }
+      return { failed: report.summary.failed };
+    }
     default:
       fail(`unsupported vector feature: op ${op}`);
   }

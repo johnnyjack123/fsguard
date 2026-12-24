@@ -43,7 +43,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
     private const int FileFullDirectoryInfo = 14;
     private const int FileFullDirectoryRestartInfo = 15;
     private const int FileDispositionInfoEx = 21;
-    private const int FileEndOfFileInfo = 6;
+    private const int FileIdInfo = 18;
     private const int FileRenameInformation = 10;
     private const int FileRenameInformationEx = 65;
 
@@ -203,7 +203,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         return (attributes & AttrDirectory) != 0 ? EntryKind.Dir : EntryKind.File;
     }
 
-    private static EntryStat StatHandle(SafeFileHandle h)
+    private static EntryStat StatOf(SafeFileHandle h)
     {
         ByHandleFileInformation info;
         if (GetFileInformationByHandle(h, &info) == 0)
@@ -214,9 +214,23 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         var kind = KindFrom(attributes, tag);
         var size = kind == EntryKind.File ? ((long)info.FileSizeHigh << 32) | info.FileSizeLow : 0;
         var modified = DateTimeOffset.FromFileTime(info.LastWriteTime).ToUniversalTime();
+        ulong dev = info.VolumeSerialNumber;
         var ino = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
-        return new EntryStat(kind, size, info.NumberOfLinks, modified, (attributes & AttrReadOnly) != 0, 0, info.VolumeSerialNumber, ino);
+        ulong inoHi = 0;
+
+        // FILE_ID_INFO { ULONGLONG VolumeSerialNumber; FILE_ID_128 FileId; }: the 128-bit id that
+        // ReFS needs; nFileIndex where the file system does not support it (FAT).
+        var idInfo = stackalloc ulong[3];
+        if (GetFileInformationByHandleEx(h, FileIdInfo, idInfo, 24) != 0)
+        {
+            dev = idInfo[0];
+            ino = idInfo[1];
+            inoHi = idInfo[2];
+        }
+        return new EntryStat(kind, size, info.NumberOfLinks, modified, (attributes & AttrReadOnly) != 0, 0, dev, ino, inoHi);
     }
+
+    public EntryStat StatHandle(SafeFileHandle handle) => StatOf(handle);
 
     private static bool Missing(NativeIOException e) => e.Kind is OsErrorKind.NotFound or OsErrorKind.NotDirectory || e.Native == 123;
 
@@ -225,7 +239,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         try
         {
             using var h = Open(path, FileReadAttributes, FlagBackupSemantics | FlagOpenReparsePoint);
-            return StatHandle(h);
+            return StatOf(h);
         }
         catch (NativeIOException e) when (Missing(e))
         {
@@ -238,7 +252,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         try
         {
             using var h = Open(path, FileReadAttributes, FlagBackupSemantics);
-            return StatHandle(h);
+            return StatOf(h);
         }
         catch (NativeIOException e) when (Missing(e) || e.Native is 1920 or 1921 or 4390 or 4392 or 4393)
         {
@@ -253,20 +267,37 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         return FinalPath(h) ?? throw NativeIOException.Of(OsErrorKind.Other, $"cannot resolve {path}");
     }
 
-    public string CanonicalEntry(string path)
+    public string? StoredName(string dir, string name)
     {
+        var path = PathRules.Join(dir, name);
+        SafeFileHandle h;
         try
         {
-            using var h = Open(path, FileReadAttributes, FlagBackupSemantics | FlagOpenReparsePoint);
-            return FinalPath(h) ?? path;
+            h = Open(path, FileReadAttributes, FlagBackupSemantics | FlagOpenReparsePoint);
+        }
+        catch (NativeIOException e) when (Missing(e))
+        {
+            return null;
         }
         catch (NativeIOException)
         {
-            return path;
+            return name;
+        }
+        using (h)
+        {
+            // The final path of a handle opened without following carries the stored name of the
+            // entry itself (8.3 aliases expanded, the stored letter case).
+            var final = FinalPath(h);
+            if (final is null)
+            {
+                return name;
+            }
+            var (parent, stored) = PathRules.SplitParent(final);
+            return stored is not null && PathRules.SamePath(parent, dir) ? stored : name;
         }
     }
 
-    public IDirHandle OpenTrustedDir(string path)
+    public IDirHandle OpenTrustedDir(string path, EntryStat? expected = null)
     {
         var h = Open(path, FileListDirectory | FileReadAttributes | Synchronize, FlagBackupSemantics | FlagOpenReparsePoint);
         try
@@ -281,6 +312,10 @@ internal sealed unsafe partial class WindowsBackend : IBackend
                 throw NativeIOException.Of(OsErrorKind.NotDirectory, $"not a directory ({path})");
             }
             Verify(h, path);
+            if (expected is { } want && !StatOf(h).SameObject(want))
+            {
+                throw new RejectedException(ErrorCode.RaceDetected, $"{path} is no longer the registered directory");
+            }
         }
         catch
         {
@@ -447,6 +482,8 @@ internal sealed unsafe partial class WindowsBackend : IBackend
 
         public void Dispose() => Handle.Dispose();
 
+        public EntryStat Self() => StatOf(Handle);
+
         public List<RawEntry> Entries()
         {
             var entries = new List<RawEntry>();
@@ -557,11 +594,11 @@ internal sealed unsafe partial class WindowsBackend : IBackend
             }
             using (h)
             {
-                return StatHandle(h);
+                return StatOf(h);
             }
         }
 
-        public SafeFileHandle OpenFile(string name, FileFlags flags, uint mode)
+        public SafeFileHandle OpenFile(string name, FileFlags flags, uint mode, out EntryStat st)
         {
             var path = PathRules.Join(Path, name);
             uint access = 0;
@@ -591,24 +628,27 @@ internal sealed unsafe partial class WindowsBackend : IBackend
                 {
                     throw NativeIOException.Of(OsErrorKind.IsDirectory, $"is a directory ({path})");
                 }
-                if ((flags & FileFlags.Truncate) != 0 && !created)
-                {
-                    long zero = 0;
-                    if (SetFileInformationByHandle(h, FileEndOfFileInfo, &zero, 8) == 0)
-                    {
-                        throw LastError(path);
-                    }
-                }
+                st = StatOf(h);
             }
             catch
             {
+                if (created)
+                {
+                    try
+                    {
+                        DeleteThrough(h);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                }
                 h.Dispose();
                 throw;
             }
             return h;
         }
 
-        public void Mkdir(string name)
+        public void Mkdir(string name, uint mode)
         {
             using var h = Child(name, FileListDirectory | Delete, FileCreate, FileDirectoryFile, out _, out _, out _);
         }

@@ -150,12 +150,28 @@ public sealed class PathRuleTests : IDisposable
     [InlineData("a/**/z", "a/b/c/z", true)]
     [InlineData("a?c", "abc", true)]
     [InlineData("a?c", "a/c", false)]
-    [InlineData("[ab].txt", "[AB].TXT", true)]
-    [InlineData("[ab].txt", "b.txt", false)]
+    [InlineData("work", "Wor\u212A", true)]
+    [InlineData("caf\u00e9", "cafe\u0301", true)]
+    [InlineData("\u03c3x", "\u03c2X", true)]
+    [InlineData("stra\u00dfe", "STRASSE", false)]
     [InlineData("build/", "build/x", true)]
     [InlineData(@"a\b", "a/b", true)]
     public void Deny_patterns(string pattern, string rel, bool matches)
     {
-        Assert.Equal(matches, new DenyPattern(pattern).Matches(rel.Split('/')));
+        Assert.Equal(matches, new DenyPattern(pattern).Matches(new FoldedPath(rel.Split('/'))));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("a/./b")]
+    [InlineData("../x")]
+    [InlineData("!x")]
+    [InlineData("[ab].txt")]
+    [InlineData("{a,b}")]
+    [InlineData("a\0b")]
+    public void Invalid_deny_patterns(string pattern)
+    {
+        Assert.Throws<ArgumentException>(() => new DenyPattern(pattern));
     }
 }

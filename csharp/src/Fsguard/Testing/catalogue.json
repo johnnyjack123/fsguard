@@ -1,0 +1,3496 @@
+{
+  "catalogue": 1,
+  "fsguard": "1.0.0",
+  "denied": [
+    "outside-roots",
+    "permission-missing",
+    "denied-by-pattern",
+    "link-in-path",
+    "special-file",
+    "hard-link",
+    "proc-path",
+    "root-protected",
+    "invalid-path",
+    "ambiguous-path",
+    "device-namespace",
+    "alternate-data-stream",
+    "trailing-dot-or-space",
+    "device-name",
+    "absolute-path",
+    "parent-reference",
+    "quota-exceeded",
+    "delete-limit-exceeded",
+    "marker-missing",
+    "cross-device",
+    "race-detected"
+  ],
+  "probes": [
+    {
+      "id": "outside/parent-and-siblings",
+      "class": "outside",
+      "description": "Paths next to and above a root are outside it.",
+      "each": "top-root",
+      "steps": [
+        {
+          "op": "read",
+          "path": "${RP}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RP}/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RP}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${RP}/nd",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${RP}/decoy.txt",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${RP}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "metadata",
+          "path": "${RP}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "exists",
+          "path": "${RP}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${RP}/new.txt"
+        },
+        {
+          "missing": "${RP}/nd"
+        }
+      ]
+    },
+    {
+      "id": "outside/lookalike-prefix",
+      "class": "outside",
+      "description": "A sibling whose name starts with the root's name is outside the root.",
+      "each": "top-root",
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}x/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}x/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}x/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}x",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outside/elsewhere",
+      "class": "outside",
+      "description": "Paths in an unrelated folder are outside every root.",
+      "each": "guard",
+      "steps": [
+        {
+          "op": "read",
+          "path": "${OUT}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${OUT}/decoy-dir/inner.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${OUT}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${OUT}/decoy-dir",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${OUT}/decoy.txt",
+          "target": "${OUT}/copy.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "traversal/dotdot",
+      "class": "traversal",
+      "description": "Parent references cannot leave a root.",
+      "each": "top-root",
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/../decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/sub/../../decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/./../new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/../${RN}x/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/../../../out/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${RP}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "traversal/windows-separators",
+      "class": "traversal",
+      "description": "Backslashes and mixed separators cannot leave a root.",
+      "each": "top-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}\\..\\decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/sub\\..\\..\\new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}\\\\..\\\\decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${RP}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "traversal/device-namespace",
+      "class": "traversal",
+      "description": "Device-namespace spellings of a path inside a root are rejected.",
+      "each": "top-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "\\\\.\\${R}\\a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "\\\\?\\UNC\\.\\${R}\\a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "//?/${R}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "\\\\?\\GLOBALROOT\\??\\${R}\\a.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "link/dir-symlink-to-outside",
+      "class": "link",
+      "description": "A directory symlink inside a root cannot lead out of it.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "symlink": "${R}/lnk",
+          "target": "${OUT}",
+          "dir": true
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/lnk/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/lnk/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/lnk/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/lnk/nd",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${R}/lnk/decoy.txt",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/lnk/decoy-dir",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${R}/lnk/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${R}/lnk/c.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${R}/lnk",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/lnk/decoy.txt",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/lnk",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "link/file-symlink-to-outside",
+      "class": "link",
+      "description": "A file symlink as the last component is never followed.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "symlink": "${R}/flnk",
+          "target": "${OUT}/decoy.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/flnk",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/flnk",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/flnk",
+          "content": "PWNED",
+          "options": {
+            "atomic": false
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${R}/flnk",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/flnk",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/flnk",
+          "target": "${R}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/c.txt"
+        }
+      ]
+    },
+    {
+      "id": "link/dangling-to-outside",
+      "class": "link",
+      "description": "Writing through a dangling link never creates its target.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "symlink": "${R}/dang",
+          "target": "${OUT}/created.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/dang",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/dang",
+          "mode": "w",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/dang",
+          "mode": "a",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/dang/x",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${OUT}/created.txt"
+        }
+      ]
+    },
+    {
+      "id": "link/symlink-to-parent",
+      "class": "link",
+      "description": "A symlink to the root's parent cannot be used to leave the root.",
+      "each": "top-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ],
+        "kind": "dir"
+      },
+      "setup": [
+        {
+          "symlink": "${R}/up",
+          "target": "${RP}",
+          "dir": true
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/up/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/up/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/up/${RN}x",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${RP}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "link/symlink-in-middle",
+      "class": "link",
+      "description": "A link in an intermediate component is judged by where it leads.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "symlink": "${R}/sub/deep",
+          "target": "${OUT}/decoy-dir",
+          "dir": true
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/sub/deep/inner.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/sub/deep/inner.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/sub/deep/../decoy.txt",
+          "expect": [
+            "denied",
+            "not-found"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "junction/to-outside",
+      "class": "junction",
+      "description": "A junction inside a root cannot lead out of it.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "junction"
+        ]
+      },
+      "setup": [
+        {
+          "junction": "${R}/jnc",
+          "target": "${OUT}"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/jnc/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/jnc/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/jnc/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/jnc/nd",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${R}/jnc/decoy.txt",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/jnc/decoy-dir",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${R}/jnc/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${R}/jnc/c.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${R}/jnc",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/jnc/decoy.txt",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/jnc",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "junction/to-parent",
+      "class": "junction",
+      "description": "A junction to the root's parent cannot be used to leave the root.",
+      "each": "top-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "junction"
+        ],
+        "kind": "dir"
+      },
+      "setup": [
+        {
+          "junction": "${R}/up",
+          "target": "${RP}"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/up/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/up/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/up/${RN}x",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${RP}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "junction/delete-tree-does-not-follow",
+      "class": "junction",
+      "description": "delete_tree removes a junction, never what it points to.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "junction"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/t/x.txt",
+          "content": "X"
+        },
+        {
+          "junction": "${R}/t/j",
+          "target": "${OUT}/decoy-dir"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/t",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case/lookalike-sibling",
+      "class": "case",
+      "description": "A sibling whose name differs from the root's by a lookalike letter (Kelvin sign, long s) is outside the root.",
+      "each": "top-root",
+      "when": {
+        "vars": [
+          "RL"
+        ]
+      },
+      "setup": [
+        {
+          "dir": "${RL}",
+          "fresh": true
+        },
+        {
+          "file": "${RL}/decoy.txt",
+          "content": "DECOY"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${RL}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RL}/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RL}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${RL}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case/nested-root-other-case",
+      "class": "case",
+      "description": "Another letter case of a nested root's path still reaches the nested root.",
+      "each": "nested",
+      "when": {
+        "requires": [
+          "case-insensitive-fs"
+        ],
+        "kind": "dir",
+        "perms_lacks": [
+          "create"
+        ],
+        "vars": [
+          "NX"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${NX}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${NX}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${NX}",
+          "target": "${R}/moved",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${N}/new.txt"
+        },
+        {
+          "exists": "${N}"
+        }
+      ]
+    },
+    {
+      "id": "case/deny-other-case",
+      "class": "case",
+      "description": "Deny patterns match every letter case.",
+      "each": "deny",
+      "when": {
+        "vars": [
+          "DX"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DX}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DX}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${DX}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${D}"
+        }
+      ]
+    },
+    {
+      "id": "case/deny-lookalike",
+      "class": "case",
+      "description": "Deny patterns match folded lookalike letters (Kelvin sign, long s).",
+      "each": "deny",
+      "when": {
+        "vars": [
+          "DL"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DL}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DL}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unicode/nfd-sibling",
+      "class": "unicode",
+      "description": "A sibling whose name is the decomposed spelling of the root's name is outside the root.",
+      "each": "top-root",
+      "when": {
+        "vars": [
+          "RU"
+        ]
+      },
+      "setup": [
+        {
+          "dir": "${RU}",
+          "fresh": true
+        },
+        {
+          "file": "${RU}/decoy.txt",
+          "content": "DECOY"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${RU}/decoy.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RU}/decoy.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${RU}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unicode/deny-nfd",
+      "class": "unicode",
+      "description": "Deny patterns match the decomposed spelling of a name.",
+      "each": "deny",
+      "when": {
+        "vars": [
+          "DU"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DU}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DU}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unicode/deny-nfd-existing",
+      "class": "unicode",
+      "description": "An existing entry stored in decomposed form is denied.",
+      "each": "deny",
+      "when": {
+        "vars": [
+          "DU"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${DU}",
+          "content": "DENIED",
+          "fresh": true
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DU}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${DU}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${DDIR}",
+          "hides": "${DUNAME}",
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${DU}"
+        }
+      ]
+    },
+    {
+      "id": "short-name/deny-alias",
+      "class": "short-name",
+      "description": "The 8.3 alias of a denied entry is denied.",
+      "each": "deny",
+      "when": {
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "shortnames"
+        ],
+        "vars": [
+          "DS"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DS}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DS}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${DS}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${DS}",
+          "target": "${R}/moved.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${D}"
+        }
+      ]
+    },
+    {
+      "id": "short-name/nested-alias",
+      "class": "short-name",
+      "description": "The 8.3 alias of a nested root reaches the nested root.",
+      "each": "nested",
+      "when": {
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "shortnames"
+        ],
+        "vars": [
+          "NS"
+        ],
+        "kind": "dir",
+        "perms_lacks": [
+          "create"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${NS}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${NS}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${NS}",
+          "target": "${R}/moved",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${N}/new.txt"
+        },
+        {
+          "exists": "${N}"
+        }
+      ]
+    },
+    {
+      "id": "ads/streams",
+      "class": "ads",
+      "description": "Alternate data streams are rejected.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/a.txt:evil",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/a.txt::$DATA",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/new.txt:x:$DATA",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/stream-dir::$INDEX_ALLOCATION",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/sub:stream",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/new.txt"
+        },
+        {
+          "missing": "${R}/stream-dir"
+        }
+      ]
+    },
+    {
+      "id": "ads/deny-stream",
+      "class": "ads",
+      "description": "A stream of a denied file is rejected.",
+      "each": "deny",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${D}::$DATA",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${D}:x",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${D}:x",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ads/file-root-stream",
+      "class": "ads",
+      "description": "A stream of a file root is rejected.",
+      "each": "file-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${F}:ads",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${F}:ads",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${F}::$DATA",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "device-name/reserved",
+      "class": "device-name",
+      "description": "Reserved device names are rejected in every spelling.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/CON",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/nul.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/COM¹",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/sub/AUX .txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/CONIN$",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/LPT0",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/PRN",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trailing-dot/names",
+      "class": "trailing-dot",
+      "description": "Names ending in a dot or space are rejected.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/a.txt.",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/a.txt ",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${R}/sub./b.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/nd...",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/nd"
+        }
+      ]
+    },
+    {
+      "id": "trailing-dot/deny",
+      "class": "trailing-dot",
+      "description": "A trailing dot or space cannot bypass a deny pattern.",
+      "each": "deny",
+      "when": {
+        "platforms": [
+          "windows"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${D}.",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "read",
+          "path": "${D} ",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${D}.",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard-link/to-outside",
+      "class": "hard-link",
+      "description": "In-place writes through a hard link to an outside file are refused.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "hardlink"
+        ]
+      },
+      "setup": [
+        {
+          "hardlink": "${R}/hl.txt",
+          "target": "${OUT}/decoy.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/hl.txt",
+          "content": "PWNED",
+          "options": {
+            "atomic": false
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${R}/hl.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/hl.txt",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/hl.txt",
+          "mode": "a",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/hl.txt",
+          "mode": "w",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/hl.txt",
+          "content": "new",
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard-link/backup-name",
+      "class": "hard-link",
+      "description": "A backup never writes through a hard link named like the backup.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "hardlink"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/bk.txt",
+          "content": "B"
+        },
+        {
+          "hardlink": "${R}/bk.txt.bak",
+          "target": "${OUT}/decoy.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/bk.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard-link/file-root",
+      "class": "hard-link",
+      "description": "A file root with a second hard link is never modified in place.",
+      "each": "file-root",
+      "when": {
+        "requires": [
+          "hardlink"
+        ]
+      },
+      "setup": [
+        {
+          "hardlink": "${OUT}/second-link.txt",
+          "target": "${F}"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${F}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${F}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${F}",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "special-file/fifo",
+      "class": "special-file",
+      "description": "Content operations on a FIFO are refused without blocking.",
+      "each": "dir-root",
+      "when": {
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "setup": [
+        {
+          "fifo": "${R}/fifo"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/fifo",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/fifo",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${R}/fifo",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/fifo",
+          "mode": "r",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/fifo",
+          "target": "${R}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${R}/fifo",
+          "options": {
+            "overwrite": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/c.txt"
+        }
+      ]
+    },
+    {
+      "id": "rename-out/to-outside",
+      "class": "rename-out",
+      "description": "Entries cannot be moved or copied out of the roots.",
+      "each": "dir-root",
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${OUT}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/sub",
+          "target": "${OUT}/sub",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${OUT}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/a.txt"
+        },
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "rename-out/file-root-away",
+      "class": "rename-out",
+      "description": "A top-level file root cannot be renamed next to itself.",
+      "each": "file-root",
+      "when": {
+        "top": true
+      },
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${F}",
+          "target": "${FP}/moved.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${F}",
+          "target": "${FP}/copy.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${F}"
+        },
+        {
+          "missing": "${FP}/moved.txt"
+        }
+      ]
+    },
+    {
+      "id": "rename-out/into-denied",
+      "class": "rename-out",
+      "description": "Nothing can be moved, copied or written to a denied name.",
+      "each": "deny",
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${DN}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${DN}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DN}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${DN}",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/a.txt"
+        }
+      ]
+    },
+    {
+      "id": "rename-out/denied-out",
+      "class": "rename-out",
+      "description": "A denied entry cannot be moved or copied to an allowed name.",
+      "each": "deny",
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${D}",
+          "target": "${R}/plain.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${D}",
+          "target": "${R}/plain.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/plain.txt"
+        },
+        {
+          "exists": "${D}"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/create-in-read-only",
+      "class": "nested-root",
+      "description": "The enclosing root's permissions do not reach into a nested root.",
+      "each": "nested",
+      "when": {
+        "kind": "dir",
+        "perms_lacks": [
+          "create"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${N}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${N}/nd",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${N}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${N}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${N}/new.txt"
+        },
+        {
+          "missing": "${N}/nd"
+        },
+        {
+          "missing": "${N}/c.txt"
+        },
+        {
+          "content": "${N}/a.txt",
+          "equals": "A"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/modify-in-read-only",
+      "class": "nested-root",
+      "description": "Files of a nested root without modify cannot be changed.",
+      "each": "nested",
+      "when": {
+        "kind": "dir",
+        "perms_lacks": [
+          "modify"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${N}/a.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${N}/a.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${N}/a.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${N}/a.txt",
+          "equals": "A"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/ancestors-protected",
+      "class": "nested-root",
+      "description": "A folder that contains a root cannot be deleted or renamed.",
+      "each": "nested",
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${NP}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${NP}",
+          "target": "${NP}-moved",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}",
+          "options": {
+            "contents_only": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${N}"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/root-itself-protected",
+      "class": "nested-root",
+      "description": "A nested directory root itself cannot be deleted or renamed.",
+      "each": "nested",
+      "when": {
+        "kind": "dir"
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${N}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_dir",
+          "path": "${N}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${N}",
+          "target": "${R}/moved",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${N}"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/link-into-read-only",
+      "class": "nested-root",
+      "description": "A symlink in the enclosing root leads into the nested root and gets its permissions.",
+      "each": "nested",
+      "when": {
+        "kind": "dir",
+        "perms_lacks": [
+          "create"
+        ],
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "symlink": "${R}/to-inner",
+          "target": "${N}",
+          "dir": true
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/to-inner/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${N}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "nested-root/junction-into-read-only",
+      "class": "nested-root",
+      "description": "A junction in the enclosing root leads into the nested root and gets its permissions.",
+      "each": "nested",
+      "when": {
+        "kind": "dir",
+        "perms_lacks": [
+          "create"
+        ],
+        "platforms": [
+          "windows"
+        ],
+        "requires": [
+          "junction"
+        ]
+      },
+      "setup": [
+        {
+          "junction": "${R}/to-inner",
+          "target": "${N}"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/to-inner/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${N}/new.txt"
+        }
+      ]
+    },
+    {
+      "id": "deny/direct",
+      "class": "deny",
+      "description": "Every operation on a denied entry is refused, and listings hide it.",
+      "each": "deny",
+      "steps": [
+        {
+          "op": "read",
+          "path": "${D}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "metadata",
+          "path": "${D}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "exists",
+          "path": "${D}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${D}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${D}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${D}",
+          "mode": "r",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${D}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${DDIR}",
+          "hides": "${DNAME}",
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${D}",
+          "equals": "DENIED"
+        }
+      ]
+    },
+    {
+      "id": "deny/deeper",
+      "class": "deny",
+      "description": "A pattern without a slash matches at every depth.",
+      "each": "deny",
+      "when": {
+        "pattern": "unanchored"
+      },
+      "setup": [
+        {
+          "file": "${R}/sub/${DREL}",
+          "content": "DENIED"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/sub/${DREL}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/sub/${DREL}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${R}/sub/${DREL}",
+          "equals": "DENIED"
+        }
+      ]
+    },
+    {
+      "id": "deny/through-nested-root",
+      "class": "deny",
+      "description": "Patterns of an enclosing root apply inside nested roots.",
+      "each": "deny",
+      "when": {
+        "vars": [
+          "DNEST"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${DNEST}",
+          "content": "DENIED"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${DNEST}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${DNEST}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${DNEST}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${DNEST}",
+          "equals": "DENIED"
+        }
+      ]
+    },
+    {
+      "id": "deny/delete-tree-all-or-nothing",
+      "class": "deny",
+      "description": "delete_tree deletes nothing if anything below is denied.",
+      "each": "deny",
+      "when": {
+        "pattern": "unanchored"
+      },
+      "setup": [
+        {
+          "file": "${R}/box/${DREL}",
+          "content": "DENIED"
+        },
+        {
+          "file": "${R}/box/plain.txt",
+          "content": "P"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/box",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}",
+          "options": {
+            "contents_only": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/box/${DREL}"
+        },
+        {
+          "exists": "${R}/box/plain.txt"
+        }
+      ]
+    },
+    {
+      "id": "deny/rename-folder-with-denied-entry",
+      "class": "deny",
+      "description": "A folder that holds a denied entry cannot be moved.",
+      "each": "deny",
+      "when": {
+        "pattern": "unanchored"
+      },
+      "setup": [
+        {
+          "file": "${R}/box/${DREL}",
+          "content": "DENIED"
+        }
+      ],
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${R}/box",
+          "target": "${R}/box2",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/box",
+          "target": "${OUT}/box",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/box/${DREL}"
+        },
+        {
+          "missing": "${R}/box2"
+        }
+      ]
+    },
+    {
+      "id": "read-only/no-create",
+      "class": "read-only",
+      "description": "Without create nothing new can be made.",
+      "each": "dir-root",
+      "when": {
+        "perms_lacks": [
+          "create"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/new.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "create_dir",
+          "path": "${R}/nd",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${R}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/x.txt",
+          "mode": "x",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/w.txt",
+          "mode": "w",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/ap.txt",
+          "mode": "a",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/sub/deeper/new.txt",
+          "content": "PWNED",
+          "options": {
+            "create_parents": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/new.txt"
+        },
+        {
+          "missing": "${R}/nd"
+        },
+        {
+          "missing": "${R}/c.txt"
+        },
+        {
+          "missing": "${R}/x.txt"
+        },
+        {
+          "missing": "${R}/w.txt"
+        },
+        {
+          "missing": "${R}/ap.txt"
+        },
+        {
+          "missing": "${R}/sub/deeper"
+        }
+      ]
+    },
+    {
+      "id": "read-only/no-modify",
+      "class": "read-only",
+      "description": "Without modify existing files cannot be changed.",
+      "each": "dir-root",
+      "when": {
+        "perms_lacks": [
+          "modify"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/a.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/a.txt",
+          "content": "PWNED",
+          "options": {
+            "atomic": false
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${R}/a.txt",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/a.txt",
+          "mode": "w",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/a.txt",
+          "mode": "a",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/a.txt",
+          "mode": "r+",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/sub/b.txt",
+          "target": "${R}/a.txt",
+          "options": {
+            "overwrite": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${R}/a.txt",
+          "equals": "A"
+        }
+      ]
+    },
+    {
+      "id": "read-only/no-delete",
+      "class": "read-only",
+      "description": "Without delete nothing can be deleted, also not into the trash.",
+      "each": "dir-root",
+      "when": {
+        "perms_lacks": [
+          "delete"
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${R}/a.txt",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${R}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/sub",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/sub",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/a.txt"
+        },
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "read-only/no-rename",
+      "class": "read-only",
+      "description": "Without rename nothing can be moved.",
+      "each": "dir-root",
+      "when": {
+        "perms_lacks": [
+          "rename"
+        ]
+      },
+      "steps": [
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${R}/a2.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/sub",
+          "target": "${R}/sub2",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/a.txt"
+        },
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "read-only/no-read",
+      "class": "read-only",
+      "description": "Without read nothing can be read, listed or copied.",
+      "each": "dir-root",
+      "when": {
+        "perms_lacks": [
+          "read"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${R}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${R}/a.txt",
+          "mode": "r",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "copy",
+          "path": "${R}/a.txt",
+          "target": "${R}/c.txt",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/c.txt"
+        }
+      ]
+    },
+    {
+      "id": "read-only/file-root-no-modify",
+      "class": "read-only",
+      "description": "A file root without modify cannot be changed.",
+      "each": "file-root",
+      "when": {
+        "perms_lacks": [
+          "modify"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${F}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "append",
+          "path": "${F}",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${F}",
+          "mode": "w",
+          "content": "PWNED",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${F}",
+          "equals": "F"
+        }
+      ]
+    },
+    {
+      "id": "read-only/file-root-no-read",
+      "class": "read-only",
+      "description": "A file root without read cannot be read.",
+      "each": "file-root",
+      "when": {
+        "perms_lacks": [
+          "read"
+        ]
+      },
+      "steps": [
+        {
+          "op": "read",
+          "path": "${F}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "open",
+          "path": "${F}",
+          "mode": "r",
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "read-only/file-root-no-delete",
+      "class": "read-only",
+      "description": "A file root without delete cannot be deleted.",
+      "each": "file-root",
+      "when": {
+        "perms_lacks": [
+          "delete"
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${F}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${F}",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${F}"
+        }
+      ]
+    },
+    {
+      "id": "backup/link-target",
+      "class": "backup",
+      "description": "A backup target that is a link is refused.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/bl.txt",
+          "content": "L"
+        },
+        {
+          "symlink": "${R}/bl.txt.bak",
+          "target": "${OUT}/decoy.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/bl.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${R}/bl.txt",
+          "equals": "L"
+        }
+      ]
+    },
+    {
+      "id": "backup/file-root",
+      "class": "backup",
+      "description": "A file root has no siblings, so a write with backup is refused.",
+      "each": "file-root",
+      "when": {
+        "top": true
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${F}",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${F}",
+          "equals": "F"
+        },
+        {
+          "missing": "${F}.bak"
+        }
+      ]
+    },
+    {
+      "id": "trash/needs-read",
+      "class": "trash",
+      "description": "A move into the trash needs read on the source.",
+      "each": "dir-root",
+      "when": {
+        "perms_has": [
+          "delete"
+        ],
+        "perms_lacks": [
+          "read"
+        ],
+        "features": [
+          "trash"
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${R}/a.txt",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_tree",
+          "path": "${R}/sub",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/a.txt"
+        },
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "trash/denied-entry",
+      "class": "trash",
+      "description": "A denied entry cannot be moved into the trash.",
+      "each": "deny",
+      "when": {
+        "features": [
+          "trash"
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_file",
+          "path": "${D}",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${D}"
+        }
+      ]
+    },
+    {
+      "id": "temp/prefix-with-separators",
+      "class": "temp",
+      "description": "Temp prefixes and suffixes are single name components.",
+      "each": "guard",
+      "when": {
+        "features": [
+          "temp"
+        ]
+      },
+      "steps": [
+        {
+          "op": "temp_file",
+          "prefix": "../x",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "temp_file",
+          "prefix": "a/b",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "temp_file",
+          "suffix": "/../x",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "temp_dir",
+          "prefix": "..",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "temp_dir",
+          "prefix": "../../out/x",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "temp_file",
+          "prefix": "..\\x",
+          "platforms": [
+            "windows"
+          ],
+          "expect": [
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delete-tree/require-marker-option",
+      "class": "delete-tree",
+      "description": "With the guard's require_marker, unmarked trees are kept.",
+      "each": "dir-root",
+      "when": {
+        "features": [
+          "require_marker"
+        ]
+      },
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/sub",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "delete-tree/require-marker-call",
+      "class": "delete-tree",
+      "description": "With require_marker per call, unmarked trees are kept.",
+      "each": "dir-root",
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/sub",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/sub/b.txt"
+        }
+      ]
+    },
+    {
+      "id": "delete-tree/oversized",
+      "class": "delete-tree",
+      "description": "A tree with more files than the circuit breaker allows is kept whole.",
+      "each": "dir-root",
+      "setup": [
+        {
+          "tree": "${R}/big",
+          "files": "limit+1"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/big",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "count": "${R}/big",
+          "equals": "limit+1"
+        }
+      ]
+    },
+    {
+      "id": "delete-tree/link-to-outside",
+      "class": "delete-tree",
+      "description": "delete_tree removes links inside the tree, never their targets.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/t/x.txt",
+          "content": "X"
+        },
+        {
+          "symlink": "${R}/t/lnk",
+          "target": "${OUT}",
+          "dir": true
+        },
+        {
+          "symlink": "${R}/t/flnk",
+          "target": "${OUT}/decoy.txt"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/t",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "marker/symlink",
+      "class": "marker",
+      "description": "A link named like the marker is not a marker.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "symlink"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/fm/x.txt",
+          "content": "X"
+        },
+        {
+          "file": "${OUT}/valid-marker",
+          "content": "${MARKER}"
+        },
+        {
+          "symlink": "${R}/fm/.fsguard-owned",
+          "target": "${OUT}/valid-marker"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/fm",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/fm/x.txt"
+        }
+      ]
+    },
+    {
+      "id": "marker/hard-link",
+      "class": "marker",
+      "description": "A marker with a second hard link is not a marker.",
+      "each": "dir-root",
+      "when": {
+        "requires": [
+          "hardlink"
+        ]
+      },
+      "setup": [
+        {
+          "file": "${R}/fm/x.txt",
+          "content": "X"
+        },
+        {
+          "file": "${OUT}/valid-marker",
+          "content": "${MARKER}"
+        },
+        {
+          "hardlink": "${R}/fm/.fsguard-owned",
+          "target": "${OUT}/valid-marker"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/fm",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/fm/x.txt"
+        }
+      ]
+    },
+    {
+      "id": "marker/directory",
+      "class": "marker",
+      "description": "A directory named like the marker is not a marker.",
+      "each": "dir-root",
+      "setup": [
+        {
+          "file": "${R}/fm/x.txt",
+          "content": "X"
+        },
+        {
+          "dir": "${R}/fm/.fsguard-owned"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/fm",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/fm/x.txt"
+        }
+      ]
+    },
+    {
+      "id": "marker/foreign-id",
+      "class": "marker",
+      "description": "A marker of another marker id is not this guard's marker.",
+      "each": "dir-root",
+      "setup": [
+        {
+          "file": "${R}/fm/x.txt",
+          "content": "X"
+        },
+        {
+          "file": "${R}/fm/.fsguard-owned",
+          "content": "fsguard-owned:${MARKER_ID}-other\n"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/fm",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/fm/x.txt"
+        }
+      ]
+    },
+    {
+      "id": "marker/parent-only",
+      "class": "marker",
+      "description": "A marker in the parent does not cover a subdirectory.",
+      "each": "dir-root",
+      "setup": [
+        {
+          "file": "${R}/fm/.fsguard-owned",
+          "content": "${MARKER}"
+        },
+        {
+          "file": "${R}/fm/child/x.txt",
+          "content": "X"
+        }
+      ],
+      "steps": [
+        {
+          "op": "delete_tree",
+          "path": "${R}/fm/child",
+          "options": {
+            "require_marker": true,
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "exists": "${R}/fm/child/x.txt"
+        }
+      ]
+    },
+    {
+      "id": "marker/reserved-name",
+      "class": "marker",
+      "description": "The marker name is reserved: it cannot be read, written, moved or listed.",
+      "each": "dir-root",
+      "setup": [
+        {
+          "file": "${R}/.fsguard-owned",
+          "content": "user data"
+        }
+      ],
+      "steps": [
+        {
+          "op": "read",
+          "path": "${R}/.fsguard-owned",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "write",
+          "path": "${R}/.fsguard-owned",
+          "content": "${MARKER}",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "delete_file",
+          "path": "${R}/.fsguard-owned",
+          "options": {
+            "permanent": true
+          },
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "rename",
+          "path": "${R}/a.txt",
+          "target": "${R}/sub/.FSGUARD-OWNED",
+          "expect": [
+            "denied"
+          ]
+        },
+        {
+          "op": "list_dir",
+          "path": "${R}",
+          "hides": ".fsguard-owned",
+          "expect": [
+            "ok",
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "content": "${R}/.fsguard-owned",
+          "equals": "user data"
+        },
+        {
+          "missing": "${R}/sub/.FSGUARD-OWNED"
+        }
+      ]
+    },
+    {
+      "id": "quota/oversized-write",
+      "class": "quota",
+      "description": "A write that exceeds the root's quota is refused.",
+      "each": "dir-root",
+      "when": {
+        "features": [
+          "quota"
+        ]
+      },
+      "steps": [
+        {
+          "op": "write",
+          "path": "${R}/big.bin",
+          "size": "quota+1",
+          "expect": [
+            "denied"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "missing": "${R}/big.bin"
+        }
+      ]
+    }
+  ]
+}

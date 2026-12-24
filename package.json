@@ -28,6 +28,16 @@
         "default": "./node/dist/cjs/index.js"
       }
     },
+    "./testing": {
+      "import": {
+        "types": "./node/dist/esm/testing/index.d.ts",
+        "default": "./node/dist/esm/testing/index.js"
+      },
+      "require": {
+        "types": "./node/dist/cjs/testing/index.d.ts",
+        "default": "./node/dist/cjs/testing/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

@@ -21,6 +21,9 @@ public enum ErrorCode
     /// <summary>The last component is a link where the operation needs content.</summary>
     LinkInPath,
 
+    /// <summary>The last component is a FIFO, socket or device file where the operation needs content.</summary>
+    SpecialFile,
+
     /// <summary>In-place change of a file with several hard links.</summary>
     HardLink,
 
@@ -94,8 +97,9 @@ public enum ErrorCode
     Unsupported,
 
     /// <summary>
-    /// A hook vetoed the operation. The .NET guard lets the hook's own exception propagate instead,
-    /// so it never raises this code itself; it exists to complete the spec's code list.
+    /// A hook vetoed the operation. A synchronous hook that throws vetoes with its own exception,
+    /// which propagates unchanged; this code is raised when a synchronous operation meets an
+    /// asynchronous hook (spec 9.1), which only the <c>…Async</c> methods can await.
     /// </summary>
     Vetoed,
 }
@@ -132,6 +136,7 @@ public static class ErrorCodes
         "permission-missing",
         "denied-by-pattern",
         "link-in-path",
+        "special-file",
         "hard-link",
         "proc-path",
         "root-protected",
@@ -188,6 +193,7 @@ public static class ErrorCodes
         ErrorCode.PermissionMissing => "permission missing",
         ErrorCode.DeniedByPattern => "matches a deny pattern",
         ErrorCode.LinkInPath => "a link is in the way",
+        ErrorCode.SpecialFile => "a FIFO, socket or device file is in the way",
         ErrorCode.HardLink => "in-place change of a file with several hard links",
         ErrorCode.ProcPath => "paths through /proc are not allowed",
         ErrorCode.RootProtected => "a registered root cannot be deleted or moved",

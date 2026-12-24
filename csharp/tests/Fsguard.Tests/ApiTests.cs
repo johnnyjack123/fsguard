@@ -353,9 +353,10 @@ public sealed partial class ApiTests : IDisposable
         using var guard = RootGuard(guardOptions: new GuardOptions { RequireMarker = true });
         guard.CreateDir(R("owned"), new CreateDirOptions { Marker = true });
         guard.WriteText(R("owned/x.txt"), "xx");
-        Assert.True(File.Exists(Path.Join(R("owned"), Guard.MarkerName)));
+        Assert.Equal("fsguard-owned:fsguard\n", File.ReadAllText(Path.Join(R("owned"), Guard.MarkerName)));
         Fails(ErrorCode.MarkerMissing, () => guard.DeleteTree(R("plain")));
-        Assert.Equal(new DeleteStats(2, 1, 2), guard.DeleteTree(R("owned")));
+        // The marker line (22 bytes) counts like any deleted file.
+        Assert.Equal(new DeleteStats(2, 1, 2 + 22), guard.DeleteTree(R("owned")));
         Assert.False(Directory.Exists(R("owned")));
         guard.DeleteTree(R("plain"), new DeleteTreeOptions { RequireMarker = false });
         guard.CreateDir(R("empty"), new CreateDirOptions { Marker = true });
