@@ -119,24 +119,5 @@
       "windows"
     ]
   },
-  "csharp": {
-    "system/race-extra/hardlink-unlink/append": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-a": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-rplus": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-w": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/write-backup-file-root": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/write-nonatomic": [
-      "windows"
-    ]
-  }
+  "csharp": {}
 }
