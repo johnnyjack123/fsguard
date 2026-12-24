@@ -592,7 +592,10 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const std::uint
                 if (!out.created && out.info.nlink > 1) {
                     throw b.fail(Code::hard_link, op);
                 }
-                if (!out.created) {
+                // A created file root gets the source's bits before the first byte (spec 10.3).
+                if (out.created) {
+                    plat::chmod_handle(out.h.get(), src.info.mode);
+                } else {
                     plat::truncate_handle(out.h.get());
                 }
                 copy_handle(src.h.get(), out.h.get());
@@ -774,7 +777,10 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
                 if (!out.created && out.info.nlink > 1) {
                     throw pair_fail(op, a, b, Code::hard_link);
                 }
-                if (!out.created) {
+                // A created file root gets the source's bits before the first byte (spec 6.3).
+                if (out.created) {
+                    plat::chmod_handle(out.h.get(), src.info.mode);
+                } else {
                     plat::truncate_handle(out.h.get());
                 }
                 copy_handle(src.h.get(), out.h.get());

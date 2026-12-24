@@ -15,7 +15,12 @@
 #include <thread>
 
 #ifdef __linux__
+#include <fcntl.h>
 #include <sys/wait.h>
+#include <unistd.h>
+#endif
+#ifdef __APPLE__
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
@@ -353,6 +358,78 @@ TEST(a_throwing_hook_vetoes_the_operation) {
     CHECK(vetoed);
     CHECK(!support::entry_exists(sb / "a.txt"));
 }
+
+#ifdef __linux__
+// Ancestors renamed after the open can push the directory's path past PATH_MAX, so that reading it
+// through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8): the check must fail
+// closed then, not treat the failure like a missing /proc.
+TEST(name_check_fails_closed_when_the_directory_path_is_too_long) {
+    Sandbox sb;
+    const int levels = 17;
+    auto short_path = [&](int i) {
+        fs::path p = sb.dir;
+        for (int j = 0; j <= i; ++j) {
+            p /= "c" + std::to_string(j);
+        }
+        return p;
+    };
+    auto long_name = [](int i) { return std::string(i < 10 ? "0" : "") + std::to_string(i) + std::string(253, 'l'); };
+    fs::create_directories(short_path(levels - 1));
+    support::write_file(short_path(levels - 1) / "f.txt", "x");
+    const int dir = ::open(short_path(levels - 1).c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    const int fd = ::open((short_path(levels - 1) / "f.txt").c_str(), O_WRONLY | O_CLOEXEC);
+    REQUIRE(dir >= 0 && fd >= 0);
+    auto check = [&]() -> std::string {
+        try {
+            fsguard::detail::plat::check_opened_name(dir, fd, "f.txt");
+            return "ok";
+        } catch (const fsguard::detail::SysError& e) {
+            return fsguard::code_name(e.code);
+        }
+    };
+    CHECK(check() == "ok");
+    // Bottom up, so every path renamed is still short; top down back for the same reason.
+    for (int i = levels - 1; i >= 0; --i) {
+        fs::rename(short_path(i), short_path(i).parent_path() / long_name(i));
+    }
+    const std::string got = check();
+    fs::path at = sb.dir;
+    for (int i = 0; i < levels; ++i) {
+        fs::rename(at / long_name(i), at / ("c" + std::to_string(i)));
+        at /= "c" + std::to_string(i);
+    }
+    ::close(fd);
+    ::close(dir);
+    CHECK(got == "race-detected");
+}
+#endif
+
+#ifdef __APPLE__
+// F_GETPATH reports the opened path while the file has another name, so only the link count of
+// the second lookup shows that the opened file also lives outside (spec 8).
+TEST(name_check_refuses_a_file_with_another_name) {
+    Sandbox sb;
+    fs::create_directories(sb / "in");
+    support::write_file(sb / "in" / "f.txt", "x");
+    const int dir = ::open((sb / "in").c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    const int fd = ::open((sb / "in" / "f.txt").c_str(), O_WRONLY | O_CLOEXEC);
+    REQUIRE(dir >= 0 && fd >= 0);
+    auto check = [&]() -> std::string {
+        try {
+            fsguard::detail::plat::check_opened_name(dir, fd, "f.txt");
+            return "ok";
+        } catch (const fsguard::detail::SysError& e) {
+            return fsguard::code_name(e.code);
+        }
+    };
+    CHECK(check() == "ok");
+    fs::create_hard_link(sb / "in" / "f.txt", sb / "outside.txt");
+    const std::string got = check();
+    ::close(fd);
+    ::close(dir);
+    CHECK(got == "race-detected");
+}
+#endif
 
 TEST(in_place_modifications_open_the_checked_file) {
     Sandbox sb;

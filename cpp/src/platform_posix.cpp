@@ -325,6 +325,7 @@ std::optional<std::string> proc_fd_path(int fd) {
             return std::string(buf.data(), static_cast<std::size_t>(n));
         }
         if (buf.size() >= 65536) {
+            errno = ENAMETOOLONG;
             return std::nullopt;
         }
         buf.resize(buf.size() * 2);
@@ -346,7 +347,12 @@ void check_name_in_place(int dir, int fd, const NString& name) {
     }
     std::optional<std::string> parent = proc_fd_path(dir);
     if (!parent) {
-        return; // without /proc the check is skipped (a documented limit)
+        // Only a missing /proc skips the check (a documented limit). Any other failure fails
+        // closed: renaming the directory's ancestors can push its path past PATH_MAX.
+        if (errno == ENOENT) {
+            return;
+        }
+        race("cannot read the path of the opened file's directory");
     }
     // One component below the parent; on a case-insensitive directory the kernel may report
     // another spelling of the name, so only a removed name (" (deleted)") is told apart.
@@ -365,8 +371,9 @@ void check_name_in_place(int dir, int fd, const NString& name) {
 #elif defined(__APPLE__)
     char file[MAXPATHLEN];
     char parent[MAXPATHLEN];
-    // F_GETPATH sees a name moved to another directory but keeps reporting the last path of an
-    // open file after its name was removed, so the name is also looked up again. The last
+    // Which name F_GETPATH reports once the opened name was removed is not documented (APFS:
+    // ENOENT while another name exists, another of the file's names, or the old path once it has
+    // none), so the name is also looked up again and must be the file's only name. The last
     // component of F_GETPATH is not compared: APFS may report another case or normalization.
     if (::fcntl(fd, F_GETPATH, file) == -1 || ::fcntl(dir, F_GETPATH, parent) == -1) {
         race("the opened name was removed");
@@ -379,7 +386,7 @@ void check_name_in_place(int dir, int fd, const NString& name) {
     struct stat named;
     struct stat opened;
     if (::fstatat(dir, name.c_str(), &named, AT_SYMLINK_NOFOLLOW) != 0 || ::fstat(fd, &opened) != 0 ||
-        named.st_dev != opened.st_dev || named.st_ino != opened.st_ino) {
+        named.st_dev != opened.st_dev || named.st_ino != opened.st_ino || named.st_nlink != 1) {
         race("the opened name was removed or replaced");
     }
 #else
@@ -590,6 +597,8 @@ NPath realpath_of(const NPath& p) {
 } // namespace
 
 Handle invalid_handle() noexcept { return -1; }
+
+void check_opened_name(int dir, int fd, const NString& name) { check_name_in_place(dir, fd, name); }
 
 void close_handle(Handle h) noexcept {
     if (h >= 0) {
@@ -888,6 +897,12 @@ void sync_handle(Handle h) {
 
 void truncate_handle(Handle h) {
     if (::ftruncate(h, 0) != 0) {
+        fail_errno(errno);
+    }
+}
+
+void chmod_handle(Handle h, std::uint32_t mode) {
+    if (::fchmod(h, static_cast<mode_t>(mode & 0777)) != 0) {
         fail_errno(errno);
     }
 }

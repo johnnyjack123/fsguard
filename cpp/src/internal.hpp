@@ -380,6 +380,8 @@ std::size_t read_handle(Handle h, void* buf, std::size_t n);
 void write_handle(Handle h, const void* data, std::size_t n);
 void sync_handle(Handle h);
 void truncate_handle(Handle h);
+// Sets the permission bits (mode & 0777) of an open file; nothing on Windows.
+void chmod_handle(Handle h, std::uint32_t mode);
 Handle null_device();
 
 NString current_dir();
@@ -389,6 +391,11 @@ void create_dir_plain(const NPath& p);
 void create_private_dir(const NPath& p);
 void remove_dir_plain(const NPath& p) noexcept;
 std::optional<std::string> get_env(const std::string& name);
+#ifndef _WIN32
+// The check of spec 8 that an in-place modification's file, opened as `name` in `dir`, still has
+// that name (race-detected otherwise); open_file runs it, the unit tests call it directly.
+void check_opened_name(int dir, int fd, const NString& name);
+#endif
 
 } // namespace plat
 

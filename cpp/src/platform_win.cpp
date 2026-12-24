@@ -676,6 +676,8 @@ void truncate_handle(Handle h) {
     }
 }
 
+void chmod_handle(Handle, std::uint32_t) {}
+
 Handle null_device() {
     HANDLE h = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                            OPEN_EXISTING, 0, nullptr);
