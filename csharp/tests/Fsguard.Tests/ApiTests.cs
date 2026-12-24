@@ -286,6 +286,52 @@ public sealed partial class ApiTests : IDisposable
         Assert.Throws<ArgumentException>(() => guard.Open(R("a.txt"), "rw"));
     }
 
+    /// <summary>
+    /// Spec 8: an in-place modification holds its file without delete sharing on Windows, so the
+    /// opened hard link cannot be removed between the open and the link-count check, and a writing
+    /// stream keeps its file from being deleted or renamed until it is disposed.
+    /// </summary>
+    [Fact]
+    public void Writing_streams_keep_their_name_on_windows()
+    {
+        if (!Support.IsWindows)
+        {
+            Assert.Skip("delete sharing exists only on Windows");
+        }
+        var p = box.File("root/a.txt", "inside");
+        var outside = box.At("outside.txt");
+        Support.MakeHardlink(outside, p);
+        using var guard = RootGuard();
+        OpenMode[] writing = [OpenMode.ReadWrite, OpenMode.Write, OpenMode.Append];
+        foreach (var mode in writing)
+        {
+            Fails(ErrorCode.HardLink, () => guard.Open(p, mode).Dispose());
+        }
+        File.Delete(outside);
+        foreach (var mode in writing)
+        {
+            using (guard.Open(p, mode))
+            {
+                var busy = Assert.ThrowsAny<IOException>(() => File.Delete(p));
+                Assert.True((busy.HResult & 0xFFFF) == 32, $"{mode}: expected a sharing violation, got {busy.Message}");
+                Assert.ThrowsAny<IOException>(() => File.Move(p, R("b.txt")));
+                // The guard's own namespace operations wait for the stream too.
+                Fails(ErrorCode.IoError, () => guard.DeleteFile(p));
+                Fails(ErrorCode.IoError, () => guard.Rename(p, R("b.txt")));
+            }
+            Assert.True(File.Exists(p), $"{mode}");
+            Assert.False(File.Exists(R("b.txt")), $"{mode}");
+        }
+        // Reading keeps delete sharing: both names can go while a reader is open.
+        Support.MakeHardlink(outside, p);
+        using (guard.Open(p))
+        {
+            File.Delete(outside);
+            File.Delete(p);
+        }
+        Assert.False(File.Exists(p));
+    }
+
     [Fact]
     public void Append_creates_unless_told_not_to()
     {

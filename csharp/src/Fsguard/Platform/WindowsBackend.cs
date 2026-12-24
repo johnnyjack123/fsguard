@@ -20,6 +20,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
     private const uint FileReadAttributes = 0x80;
     private const uint FileListDirectory = 0x1;
     private const uint ShareAll = 0x1 | 0x2 | 0x4;
+    private const uint ShareReadWrite = 0x1 | 0x2;
     private const uint OpenExisting = 3;
     private const uint FlagBackupSemantics = 0x02000000;
     private const uint FlagOpenReparsePoint = 0x00200000;
@@ -377,7 +378,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
     }
 
     /// <summary>Opens <paramref name="name"/> inside <paramref name="parent"/> without following a reparse point.</summary>
-    private static SafeFileHandle NtOpen(SafeFileHandle parent, string name, uint access, uint disposition, uint options, out bool created)
+    private static SafeFileHandle NtOpen(SafeFileHandle parent, string name, uint access, uint disposition, uint options, out bool created, uint share = ShareAll)
     {
         var added = false;
         parent.DangerousAddRef(ref added);
@@ -407,7 +408,7 @@ internal sealed unsafe partial class WindowsBackend : IBackend
                     &iosb,
                     null,
                     FileAttributeNormal,
-                    ShareAll,
+                    share,
                     disposition,
                     options | FileSynchronousIoNonAlert | FileOpenForBackupIntent | FileOpenReparsePointOption,
                     null,
@@ -530,9 +531,9 @@ internal sealed unsafe partial class WindowsBackend : IBackend
         }
 
         /// <summary>Opens a child relative to this handle and verifies where it landed.</summary>
-        private SafeFileHandle Child(string name, uint access, uint disposition, uint options, out bool created, out uint attributes, out uint tag)
+        private SafeFileHandle Child(string name, uint access, uint disposition, uint options, out bool created, out uint attributes, out uint tag, uint share = ShareAll)
         {
-            var h = NtOpen(Handle, name, access, disposition, options, out created);
+            var h = NtOpen(Handle, name, access, disposition, options, out created, share);
             try
             {
                 (attributes, tag) = Tag(h);
@@ -617,7 +618,13 @@ internal sealed unsafe partial class WindowsBackend : IBackend
                 // Lets a file created here be removed again through its handle if it turns out wrong.
                 access |= Delete;
             }
-            var h = Child(name, access, disposition, 0, out var created, out var attributes, out var tag);
+            // Without delete sharing nobody can remove or rename the opened name while the handle is
+            // open: removing a hard link right after the open would otherwise lower the link count
+            // read below to 1 while the file keeps its name outside the root (spec 8). NTFS checks
+            // delete sharing per name, so the file's other names stay removable; that only leaves
+            // the file with this one.
+            var inPlace = (flags & (FileFlags.Write | FileFlags.Append)) != 0 && (flags & FileFlags.ShareDelete) == 0;
+            var h = Child(name, access, disposition, 0, out var created, out var attributes, out var tag, inPlace ? ShareReadWrite : ShareAll);
             try
             {
                 if (IsSurrogate(attributes, tag))

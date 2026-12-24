@@ -80,6 +80,10 @@ internal enum FileFlags
     // truncated at open; truncation follows the type and link-count checks on the handle.
     Create = 8,
     Exclusive = 16,
+
+    // Windows: a writing open keeps FILE_SHARE_DELETE. Only for temporary files of atomic writes,
+    // which modify nothing in place; every other writing open denies delete sharing (spec 8).
+    ShareDelete = 32,
 }
 
 /// <summary>A directory opened without following links whose location was verified.</summary>
