@@ -20,7 +20,9 @@ export 'src/types.dart'
         DirEntry,
         EntryKind,
         Event,
+        GuardDescription,
         Metadata,
         Perms,
+        RootDescription,
         RootInfo,
         SandboxStatus;

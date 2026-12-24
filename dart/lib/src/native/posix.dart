@@ -1,14 +1,17 @@
 // POSIX backend (Linux, Android, macOS, iOS).
 //
 // Every operation acts relative to directory descriptors opened from the root one component at a
-// time with O_NOFOLLOW, so no link can redirect it (level "race-free"). The calls go to libc
-// through dart:ffi; flag values, errno numbers and struct layouts differ between Linux and the
-// Apple platforms and between CPU architectures, hence the tables below.
+// time with O_NOFOLLOW, so no link can redirect it (level "race-free"). Files are opened with
+// O_NONBLOCK and checked on the descriptor, so a FIFO or device never blocks and is never read or
+// written. The calls go to libc through dart:ffi; flag values, errno numbers and struct layouts
+// differ between Linux and the Apple platforms and between CPU architectures, hence the tables
+// below.
 
 import 'dart:ffi';
 import 'dart:typed_data';
 
 import '../errors.dart';
+import '../fold.dart';
 import '../paths.dart';
 import '../types.dart';
 import 'backend.dart';
@@ -36,7 +39,6 @@ final class _C {
   static final int oNonblock = _apple ? 0x4 : 0x800;
   static final int oAppend = _apple ? 0x8 : 0x400;
   static final int oCreat = _apple ? 0x200 : 0x40;
-  static final int oTrunc = _apple ? 0x400 : 0x200;
   static final int oExcl = _apple ? 0x800 : 0x80;
   static final int oNofollow = _apple ? 0x100 : (_armLinux ? 0x8000 : 0x20000);
   static final int oDirectory =
@@ -48,12 +50,17 @@ final class _C {
   static final int atSymlinkNofollow = _apple ? 0x20 : 0x100;
   static final int atRemovedir = _apple ? 0x80 : 0x200;
   static final int atEmptyPath = 0x1000; // Linux only
+  static final int fGetfl = 3;
+  static final int fSetfl = 4;
+  static final int fGetpath = 50; // Apple only
 
-  static final int enoent = 2;
   static final int eperm = 1;
+  static final int enoent = 2;
   static final int eintr = 4;
+  static final int enxio = 6;
   static final int eexist = 17;
   static final int exdev = 18;
+  static final int enodev = 19;
   static final int enotdir = 20;
   static final int eisdir = 21;
   static final int einval = 22;
@@ -63,6 +70,23 @@ final class _C {
   static final int eloop = _apple ? 62 : 40;
   static final Set<int> enotsup = _apple ? {45, 102} : {95};
 }
+
+final int _dirFlags = _C.oRdonly | _C.oDirectory | _C.oCloexec | _C.oNonblock;
+
+// Linux: FS_IOC_GETFLAGS = _IOR('f', 1, long); FS_CASEFOLD_FL marks a case-insensitive directory.
+const int _fsIocGetflags = (2 << 30) | (8 << 16) | (0x66 << 8) | 1;
+const int _fsCasefoldFl = 0x40000000;
+// statfs magic numbers of file systems that ignore case: vfat/msdos, exfat, cifs, smb2, ntfs3,
+// ntfs (ntfs-3g reports fuseblk and is not covered).
+const Set<int> _caselessFs = {
+  0x4D44,
+  0x2011BAB0,
+  0xFF534D42,
+  0xFE534D42,
+  0x7366746E,
+  0x5346544E
+};
+const int _statxAttrMountRoot = 0x2000;
 
 final DynamicLibrary _libc = DynamicLibrary.process();
 
@@ -160,13 +184,28 @@ final int Function(Pointer<Void>) _closedir = _libc.lookupFunction<
 final Pointer<Uint8> Function(Pointer<Uint8>, Pointer<Uint8>) _realpath =
     _libc.lookupFunction<
         Pointer<Uint8> Function(Pointer<Uint8>, Pointer<Uint8>),
-        Pointer<Uint8> Function(
-            Pointer<Uint8>, Pointer<Uint8>)>('realpath', isLeaf: true);
+        Pointer<Uint8> Function(Pointer<Uint8>, Pointer<Uint8>)>(
+  _symbol(['realpath\$DARWIN_EXTSN', 'realpath']) ?? 'realpath',
+  isLeaf: true,
+);
 final int Function(int, int, Pointer<Uint8>)? _fcntlPtr = _apple
     ? _libc.lookupFunction<
         Int32 Function(Int32, Int32, VarArgs<(Pointer<Uint8>,)>),
         int Function(int, int, Pointer<Uint8>)>('fcntl', isLeaf: true)
     : null;
+final int Function(int, int, int) _fcntlInt = _libc.lookupFunction<
+    Int32 Function(Int32, Int32, VarArgs<(Int32,)>),
+    int Function(int, int, int)>('fcntl', isLeaf: true);
+final int Function(int, int, Pointer<Uint8>)? _ioctl = _apple
+    ? null
+    : _libc.lookupFunction<
+        Int32 Function(Int32, UnsignedLong, VarArgs<(Pointer<Uint8>,)>),
+        int Function(int, int, Pointer<Uint8>)>('ioctl', isLeaf: true);
+final String? _fstatfsName = _apple ? null : _symbol(['fstatfs', 'fstatfs64']);
+final int Function(int, Pointer<Uint8>)? _fstatfs = _fstatfsName == null
+    ? null
+    : _libc.lookupFunction<Int32 Function(Int32, Pointer<Uint8>),
+        int Function(int, Pointer<Uint8>)>(_fstatfsName!, isLeaf: true);
 
 // stat: statx on Linux (one layout for every architecture), fstatat elsewhere.
 final int Function(int, Pointer<Uint8>, int, int, Pointer<Uint8>)? _statx =
@@ -227,6 +266,9 @@ EntryKind _kindOf(int mode) {
   }
 }
 
+/// What one stat call reports: the metadata, the identity and the statx attributes.
+typedef _Raw = ({StatInfo info, Identity id, int attrs, int attrsMask});
+
 StatInfo _info(int mode, int size, int nlink, int sec, int nsec) {
   final kind = _kindOf(mode);
   return StatInfo(
@@ -240,34 +282,57 @@ StatInfo _info(int mode, int size, int nlink, int sec, int nsec) {
   );
 }
 
-StatInfo _parseStat(Pointer<Uint8> b) {
+/// glibc's `makedev`, so statx and fstat report the same device number.
+int _makedev(int major, int minor) =>
+    ((major & 0xfffff000) << 32) |
+    ((major & 0xfff) << 8) |
+    ((minor & 0xffffff00) << 12) |
+    (minor & 0xff);
+
+_Raw _parseStat(Pointer<Uint8> b) {
   if (_apple) {
-    return _info(
-        _at<Uint16>(b, 4).value,
-        _at<Int64>(b, 96).value,
-        _at<Uint16>(b, 6).value,
-        _at<Int64>(b, 48).value,
-        _at<Int64>(b, 56).value);
+    return (
+      info: _info(
+          _at<Uint16>(b, 4).value,
+          _at<Int64>(b, 96).value,
+          _at<Uint16>(b, 6).value,
+          _at<Int64>(b, 48).value,
+          _at<Int64>(b, 56).value),
+      id: (_at<Int32>(b, 0).value, _at<Uint64>(b, 8).value, 0),
+      attrs: 0,
+      attrsMask: 0,
+    );
   }
+  final id = (_at<Uint64>(b, 0).value, _at<Uint64>(b, 8).value, 0);
   if (_armLinux || _abi == Abi.linuxRiscv64) {
-    return _info(
-        _at<Uint32>(b, 16).value,
-        _at<Int64>(b, 48).value,
-        _at<Uint32>(b, 20).value,
-        _at<Int64>(b, 88).value,
-        _at<Int64>(b, 96).value);
+    return (
+      info: _info(
+          _at<Uint32>(b, 16).value,
+          _at<Int64>(b, 48).value,
+          _at<Uint32>(b, 20).value,
+          _at<Int64>(b, 88).value,
+          _at<Int64>(b, 96).value),
+      id: id,
+      attrs: 0,
+      attrsMask: 0,
+    );
   }
-  return _info(
-      _at<Uint32>(b, 24).value,
-      _at<Int64>(b, 48).value,
-      _at<Uint64>(b, 16).value,
-      _at<Int64>(b, 88).value,
-      _at<Int64>(b, 96).value);
+  return (
+    info: _info(
+        _at<Uint32>(b, 24).value,
+        _at<Int64>(b, 48).value,
+        _at<Uint64>(b, 16).value,
+        _at<Int64>(b, 88).value,
+        _at<Int64>(b, 96).value),
+    id: id,
+    attrs: 0,
+    attrsMask: 0,
+  );
 }
 
-/// Stats [name] relative to [dirFd]; an empty name with [fd] semantics stats the descriptor.
-/// Returns null when nothing exists there.
-StatInfo? _statAt(int dirFd, String name, {bool follow = false}) => scoped((s) {
+/// Stats [name] relative to [dirFd]; an empty name stats the descriptor itself.
+/// Returns null when nothing exists there (or, with [follow], a link cannot be resolved).
+_Raw? _rawStatAt(int dirFd, String name, {bool follow = false}) => scoped((s) {
       final buf = s.alloc<Uint8>(256);
       final cname = s.utf8z(name);
       final emptyPath = name.isEmpty;
@@ -276,12 +341,22 @@ StatInfo? _statAt(int dirFd, String name, {bool follow = false}) => scoped((s) {
         if (emptyPath) flags |= _C.atEmptyPath;
         final r = _statx!(dirFd, cname, flags, 0x7ff, buf);
         if (r == 0) {
-          return _info(
-              _at<Uint16>(buf, 28).value,
-              _at<Uint64>(buf, 40).value,
-              _at<Uint32>(buf, 16).value,
-              _at<Int64>(buf, 112).value,
-              _at<Uint32>(buf, 120).value);
+          return (
+            info: _info(
+                _at<Uint16>(buf, 28).value,
+                _at<Uint64>(buf, 40).value,
+                _at<Uint32>(buf, 16).value,
+                _at<Int64>(buf, 112).value,
+                _at<Uint32>(buf, 120).value),
+            id: (
+              _makedev(
+                  _at<Uint32>(buf, 136).value, _at<Uint32>(buf, 140).value),
+              _at<Uint64>(buf, 32).value,
+              0
+            ),
+            attrs: _at<Uint64>(buf, 8).value,
+            attrsMask: _at<Uint64>(buf, 56).value,
+          );
         }
         final e = _errno();
         if (e != _C.enosys && !_C.enotsup.contains(e)) {
@@ -311,6 +386,9 @@ StatInfo? _statAt(int dirFd, String name, {bool follow = false}) => scoped((s) {
       return _parseStat(buf);
     });
 
+StatInfo? _statAt(int dirFd, String name, {bool follow = false}) =>
+    _rawStatAt(dirFd, name, follow: follow)?.info;
+
 int _openRaw(int dirFd, String name, int flags, int mode) => scoped((s) {
       final cname = s.utf8z(name);
       while (true) {
@@ -327,9 +405,160 @@ String? _getPath(int fd) {
   if (fcntl == null) return null;
   return scoped((s) {
     final buf = s.alloc<Uint8>(1024);
-    if (fcntl(fd, 50 /* F_GETPATH */, buf) != 0) return null;
-    return fromUtf8z(buf, 1024);
+    if (fcntl(fd, _C.fGetpath, buf) != 0) return null;
+    final value = fromUtf8z(buf, 1024);
+    return value.isEmpty ? null : value;
   });
+}
+
+/// Names in the directory [fd] (without `.` and `..`); the descriptor stays open.
+List<String> _names(int fd, String path) =>
+    [for (final (name, _) in _entries(fd, path)) name];
+
+/// Names and inode numbers (`d_ino`) in the directory [fd]; the descriptor stays open.
+List<(String, int)> _entries(int fd, String path) {
+  final entries = <(String, int)>[];
+  final dupFd = _dup(fd);
+  if (dupFd < 0) throw _osError(_errno(), path);
+  final dir = _fdopendir(dupFd);
+  if (dir.address == 0) {
+    final e = _errno();
+    _close(dupFd);
+    throw _osError(e, path);
+  }
+  try {
+    // The duplicate shares the file offset, which an earlier listing left at the end.
+    _rewinddir(dir);
+    // d_ino is a 64-bit value at offset 0 in both struct dirent64 (Linux) and the $INODE64
+    // struct dirent (macOS); the name follows the header.
+    final nameOffset = _apple ? 21 : 19;
+    while (true) {
+      final ent = _readdir(dir);
+      if (ent.address == 0) break;
+      final name = fromUtf8z(_at<Uint8>(ent, nameOffset), 1024);
+      if (name != '.' && name != '..') {
+        entries.add((name, _at<Uint64>(ent, 0).value));
+      }
+    }
+  } finally {
+    _closedir(dir);
+  }
+  return entries;
+}
+
+/// Linux: whether the directory [fd] ignores letter case (casefold flag or file system type).
+bool _caseInsensitive(int fd) => scoped((s) {
+      final ioctl = _ioctl;
+      if (ioctl != null) {
+        final flags = s.alloc<Uint8>(8);
+        flags.asTypedList(8).fillRange(0, 8, 0);
+        if (ioctl(fd, _fsIocGetflags, flags) == 0 &&
+            _at<Uint32>(flags, 0).value & _fsCasefoldFl != 0) {
+          return true;
+        }
+      }
+      final fstatfs = _fstatfs;
+      if (fstatfs == null) return false;
+      final buf = s.alloc<Uint8>(512);
+      if (fstatfs(fd, buf) != 0) return false;
+      return _caselessFs.contains(_at<Int64>(buf, 0).value & 0xFFFFFFFF);
+    });
+
+/// The entry name stored in a case-insensitive directory for [name].
+///
+/// The entry must be the same object. Among several (hard links), only one spelled like [name]
+/// under [fold] or full case folding counts, so another hard link of a file is never taken for
+/// its name; a single entry with that identity is the one the lookup reached, however the file
+/// system folds.
+String _storedIn(int dirFd, String name) {
+  final _Raw? st;
+  final List<(String, int)> all;
+  try {
+    st = _rawStatAt(dirFd, name);
+    if (st == null) return name;
+    all = _entries(dirFd, name);
+  } on Rejected {
+    return name;
+  }
+  if (all.any((e) => e.$1 == name)) return name;
+  final want = fold(name);
+  final ino = st.id.$2;
+  final same = <String>[];
+  for (final (cand, candIno) in all) {
+    // d_ino of a mount point names the covered directory, so a folded name is checked too.
+    if (candIno != ino && fold(cand) != want) continue;
+    try {
+      if (_rawStatAt(dirFd, cand)?.id == st.id) same.add(cand);
+    } on Rejected {
+      continue;
+    }
+  }
+  for (final key in [fold, looseFold]) {
+    final wanted = key(name);
+    for (final cand in same) {
+      if (key(cand) == wanted) return cand;
+    }
+  }
+  return same.length == 1 ? same.first : name;
+}
+
+/// Replaces every component of an existing, link-free path by its stored name.
+String _linuxStoredNames(String path) {
+  final (_, comps) = split(path);
+  final out = <String>[];
+  var fd = _openRaw(_C.atFdcwd, '/', _dirFlags, 0);
+  if (fd < 0) return path;
+  try {
+    for (var i = 0; i < comps.length; i++) {
+      var comp = comps[i];
+      if (_caseInsensitive(fd)) comp = _storedIn(fd, comp);
+      out.add(comp);
+      if (i == comps.length - 1) break;
+      final next = _openRaw(fd, comp, _dirFlags | _C.oNofollow, 0);
+      if (next < 0) return '/${[...out, ...comps.sublist(i + 1)].join('/')}';
+      _close(fd);
+      fd = next;
+    }
+  } finally {
+    _close(fd);
+  }
+  return '/${out.join('/')}';
+}
+
+/// macOS: F_GETPATH of a directory (links followed); null for anything else.
+String? _macosDirPath(String path) {
+  final fd =
+      _openRaw(_C.atFdcwd, path, _C.oEvtonly | _C.oNonblock | _C.oCloexec, 0);
+  if (fd < 0) return null;
+  try {
+    // F_GETPATH of a file may name another of its hard links; a directory has one name.
+    final st = _statAt(fd, '');
+    return st?.kind == EntryKind.dir ? _getPath(fd) : null;
+  } on Rejected {
+    return null;
+  } finally {
+    _close(fd);
+  }
+}
+
+String _realpathOf(String path) => scoped((s) {
+      final out = s.alloc<Uint8>(4096);
+      final r = _realpath(s.utf8z(path), out);
+      if (r.address == 0) throw _osError(_errno(), path);
+      return fromUtf8z(out, 4096);
+    });
+
+bool _sameDir(String a, String b) {
+  final ia = _identityOf(a);
+  return ia != null && ia == _identityOf(b);
+}
+
+Identity? _identityOf(String path) {
+  try {
+    return _rawStatAt(_C.atFdcwd, path, follow: true)?.id;
+  } on Rejected {
+    return null;
+  }
 }
 
 final class _PosixBackend implements Backend {
@@ -340,62 +569,82 @@ final class _PosixBackend implements Backend {
   StatInfo? lstat(String path) => _statAt(_C.atFdcwd, path);
 
   @override
-  bool existsFollow(String path) =>
-      _statAt(_C.atFdcwd, path, follow: true) != null;
+  StatInfo? statFollow(String path) => _statAt(_C.atFdcwd, path, follow: true);
+
+  @override
+  Identity? identity(String path) => _identityOf(path);
 
   @override
   String canonical(String path) {
     if (_apple) {
-      final fd = _openRaw(_C.atFdcwd, path, _C.oEvtonly | _C.oCloexec, 0);
-      if (fd >= 0) {
-        try {
-          final got = _getPath(fd);
-          if (got != null && got.isNotEmpty) return got;
-        } finally {
-          _close(fd);
-        }
-      }
+      final got = _macosDirPath(path);
+      if (got != null) return got;
+      final resolved = _realpathOf(path);
+      final (parent, name) = splitParent(resolved);
+      final parentC = _macosDirPath(parent) ?? parent;
+      if (name == null) return parentC;
+      return join(parentC, [storedName(parentC, name) ?? name]);
     }
-    return scoped((s) {
-      final out = s.alloc<Uint8>(4096);
-      final r = _realpath(s.utf8z(path), out);
-      if (r.address == 0) throw _osError(_errno(), path);
-      return fromUtf8z(out, 4096);
-    });
+    return _linuxStoredNames(_realpathOf(path));
   }
 
   @override
-  String storedName(String path) {
-    final (parent, name) = splitParent(path);
-    if (!_apple || name == null) return name ?? '';
-    // Only Apple volumes ignore case by default; Linux file systems have one spelling per entry.
-    final fd =
-        _openRaw(_C.atFdcwd, path, _C.oSymlink | _C.oEvtonly | _C.oCloexec, 0);
+  String? storedName(String parent, String name) {
+    final full = join(parent, [name]);
+    if (_statAt(_C.atFdcwd, full) == null) return null;
+    if (_apple) {
+      final fd = _openRaw(_C.atFdcwd, full,
+          _C.oSymlink | _C.oEvtonly | _C.oNonblock | _C.oCloexec, 0);
+      if (fd < 0) return name;
+      final String? got;
+      try {
+        got = _getPath(fd);
+      } finally {
+        _close(fd);
+      }
+      if (got == null) return name;
+      final (gotParent, gotName) = splitParent(got);
+      // F_GETPATH may report another hard link of a file: trust only a name in the same folder
+      // that folds like the requested one (APFS folds fully, so full folding decides).
+      if (gotName == null || looseFold(gotName) != looseFold(name)) return name;
+      if (gotParent == parent || _sameDir(gotParent, parent)) return gotName;
+      return name;
+    }
+    final fd = _openRaw(_C.atFdcwd, parent, _dirFlags, 0);
     if (fd < 0) return name;
     try {
-      final got = _getPath(fd);
-      if (got == null || got.isEmpty) return name;
-      final (gotParent, gotName) = splitParent(got);
-      // A file with several hard links may report another link's path.
-      if (gotName == null || !samePath(gotParent, parent)) return name;
-      return gotName;
+      if (_caseInsensitive(fd)) return _storedIn(fd, name);
     } finally {
       _close(fd);
     }
+    return name;
   }
 
   @override
   NativeDir openTrustedDir(String path) {
-    final fd =
-        _openRaw(_C.atFdcwd, path, _C.oRdonly | _C.oDirectory | _C.oCloexec, 0);
+    final fd = _openRaw(_C.atFdcwd, path, _dirFlags, 0);
     if (fd < 0) throw _osError(-fd, path);
     return _PosixDir(fd, path);
   }
+
+  @override
+  void mkdirPath(String path) => scoped((s) {
+        if (_mkdirat(_C.atFdcwd, s.utf8z(path), 0x1ff) != 0) {
+          throw _osError(_errno(), path);
+        }
+      });
+
+  @override
+  void rmdirPath(String path) => scoped((s) {
+        if (_unlinkat(_C.atFdcwd, s.utf8z(path), _C.atRemovedir) != 0) {
+          throw _osError(_errno(), path);
+        }
+      });
 }
 
-bool _isLinkAt(int dirFd, String name) {
+bool _kindAt(int dirFd, String name, EntryKind kind) {
   try {
-    return _statAt(dirFd, name)?.kind == EntryKind.link;
+    return _statAt(dirFd, name)?.kind == kind;
   } on Rejected {
     return false;
   }
@@ -419,30 +668,8 @@ final class _PosixDir implements NativeDir {
 
   @override
   List<(String, EntryKind, int)> entries() {
-    final names = <String>[];
-    final dupFd = _dup(_fd);
-    if (dupFd < 0) throw _osError(_errno(), path);
-    final dir = _fdopendir(dupFd);
-    if (dir.address == 0) {
-      final e = _errno();
-      _close(dupFd);
-      throw _osError(e, path);
-    }
-    try {
-      // The duplicate shares the file offset, which an earlier listing left at the end.
-      _rewinddir(dir);
-      final nameOffset = _apple ? 21 : 19;
-      while (true) {
-        final ent = _readdir(dir);
-        if (ent.address == 0) break;
-        final name = fromUtf8z(_at<Uint8>(ent, nameOffset), 1024);
-        if (name != '.' && name != '..') names.add(name);
-      }
-    } finally {
-      _closedir(dir);
-    }
     final out = <(String, EntryKind, int)>[];
-    for (final name in names) {
+    for (final name in _names(_fd, path)) {
       final st = _statAt(_fd, name);
       if (st == null) continue;
       out.add((name, st.kind, st.size));
@@ -453,13 +680,12 @@ final class _PosixDir implements NativeDir {
   @override
   NativeDir openDir(String name) {
     final full = join(path, [name]);
-    final fd = _openRaw(
-        _fd, name, _C.oRdonly | _C.oDirectory | _C.oCloexec | _C.oNofollow, 0);
+    final fd = _openRaw(_fd, name, _dirFlags | _C.oNofollow, 0);
     if (fd < 0) {
       final e = -fd;
       if ((e == _C.eloop || e == _C.enotdir || e == _C.emlink) &&
-          _isLinkAt(_fd, name)) {
-        throw Rejected('race-detected', '"$full" became a link', full);
+          _kindAt(_fd, name, EntryKind.link)) {
+        throw Rejected('link-in-path', '"$name" is a link', full);
       }
       throw _osError(e, full);
     }
@@ -470,6 +696,30 @@ final class _PosixDir implements NativeDir {
   StatInfo? stat(String name) => _statAt(_fd, name);
 
   @override
+  StatInfo fstat() {
+    final st = _statAt(_fd, '');
+    if (st == null) throw Rejected('io-error', 'cannot stat', path);
+    return st;
+  }
+
+  @override
+  Identity identity() {
+    final st = _rawStatAt(_fd, '');
+    if (st == null) throw Rejected('io-error', 'cannot stat', path);
+    return st.id;
+  }
+
+  @override
+  bool isMountPoint(String name) {
+    final st = _rawStatAt(_fd, name);
+    if (st == null) return false;
+    if (st.id.$1 != identity().$1) return true;
+    // A bind mount on the same device: only statx reports it.
+    return st.attrsMask & _statxAttrMountRoot != 0 &&
+        st.attrs & _statxAttrMountRoot != 0;
+  }
+
+  @override
   NativeFile open(String name, OpenFlags flags) {
     final full = join(path, [name]);
     var f = flags.read && (flags.write || flags.append)
@@ -478,14 +728,17 @@ final class _PosixDir implements NativeDir {
     if (flags.append) f |= _C.oAppend;
     if (flags.create) f |= _C.oCreat;
     if (flags.exclusive) f |= _C.oExcl;
-    if (flags.truncate) f |= _C.oTrunc;
     f |= _C.oNofollow | _C.oCloexec | _C.oNonblock;
     final fd = _openRaw(_fd, name, f, flags.mode);
     if (fd < 0) {
       final e = -fd;
       if ((e == _C.eloop || e == _C.emlink || e == _C.eexist) &&
-          _isLinkAt(_fd, name)) {
-        throw Rejected('race-detected', '"$full" became a link', full);
+          _kindAt(_fd, name, EntryKind.link)) {
+        throw Rejected('link-in-path', '"$name" is a link', full);
+      }
+      if ((e == _C.enxio || e == _C.enodev || _C.enotsup.contains(e)) &&
+          _kindAt(_fd, name, EntryKind.other)) {
+        throw Rejected('special-file', null, full);
       }
       throw _osError(e, full);
     }
@@ -496,7 +749,14 @@ final class _PosixDir implements NativeDir {
         throw Rejected('is-a-directory', null, full);
       }
       if (st.kind != EntryKind.file) {
-        throw Rejected('io-error', 'not a regular file', full);
+        throw Rejected('special-file', null, full);
+      }
+      if (flags.checkLinks && st.nlink > 1) {
+        throw Rejected('hard-link', '${st.nlink} links', full);
+      }
+      final fl = _fcntlInt(fd, _C.fGetfl, 0);
+      if (fl < 0 || _fcntlInt(fd, _C.fSetfl, fl & ~_C.oNonblock) != 0) {
+        throw _osError(_errno(), full);
       }
     } catch (_) {
       file.close();
@@ -506,8 +766,8 @@ final class _PosixDir implements NativeDir {
   }
 
   @override
-  void mkdir(String name) => scoped((s) {
-        if (_mkdirat(_fd, s.utf8z(name), 0x1ff) != 0) {
+  void mkdir(String name, [int mode = 0x1ff]) => scoped((s) {
+        if (_mkdirat(_fd, s.utf8z(name), mode) != 0) {
           throw _osError(_errno(), join(path, [name]));
         }
       });
@@ -517,7 +777,7 @@ final class _PosixDir implements NativeDir {
         if (_unlinkat(_fd, s.utf8z(name), 0) != 0) {
           final e = _errno();
           if ((e == _C.eisdir || e == _C.eperm) &&
-              _statAt(_fd, name)?.kind == EntryKind.dir) {
+              _kindAt(_fd, name, EntryKind.dir)) {
             throw Rejected('is-a-directory', null, join(path, [name]));
           }
           throw _osError(e, join(path, [name]));
@@ -643,8 +903,11 @@ final class _PosixFile implements NativeFile {
 
   @override
   void chmod(int mode) {
-    if (_fchmod(_fd, mode & 0xFFF) != 0) throw _osError(_errno(), _path);
+    if (_fchmod(_fd, mode & 0x1FF) != 0) throw _osError(_errno(), _path);
   }
+
+  @override
+  int get mode => stat().mode & 0x1FF;
 
   @override
   StatInfo stat() {

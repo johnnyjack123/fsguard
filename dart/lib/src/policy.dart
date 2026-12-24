@@ -22,6 +22,7 @@ const Set<String> _topKeys = {
   'max_delete_files',
   'max_delete_bytes',
   'require_marker',
+  'marker_id',
   'dry_run',
   'trash_dir',
   'temp',
@@ -33,9 +34,14 @@ const Set<String> _rootKeys = {
   'deny',
   'quota_bytes',
   'create',
-  'backup'
+  'backup',
+  'allow_filesystem_root',
 };
-final RegExp _variable = RegExp(r'\$\{([^}]*)\}');
+final RegExp _name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+
+/// The syntax of a marker id (spec 10.2).
+final RegExp markerIdPattern = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
+const int maxInt = 9007199254740991; // 2^53 - 1
 
 final class RootSpec {
   RootSpec(this.path, this.perms);
@@ -46,6 +52,7 @@ final class RootSpec {
   int? quotaBytes;
   bool create = false;
   bool backup = false;
+  bool allowFilesystemRoot = false;
 }
 
 final class PolicySpec {
@@ -55,78 +62,135 @@ final class PolicySpec {
   int? maxDeleteFiles;
   int? maxDeleteBytes;
   bool? requireMarker;
+  String? markerId;
   bool? dryRun;
   String? trashDir;
   bool temp = false;
 }
 
-Map<String, String> _builtinVars() {
-  final env = Platform.environment;
-  final home =
-      (isWindows ? env['USERPROFILE'] : env['HOME']) ?? env['HOME'] ?? '';
-  final out = <String, String>{
-    'HOME': home,
-    'TEMP': Directory.systemTemp.path,
-    'CWD': Directory.current.path,
-  };
-  if (isWindows) {
-    for (final name in const ['APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA']) {
-      final value = env[name];
-      if (value != null && value.isNotEmpty) out[name] = value;
-    }
-  } else {
-    final defaults = {
-      'XDG_CONFIG_HOME': '$home/.config',
-      'XDG_DATA_HOME': '$home/.local/share',
-      'XDG_CACHE_HOME': '$home/.cache',
-      'XDG_STATE_HOME': '$home/.local/state',
-    };
-    defaults.forEach((name, fallback) {
-      final value = env[name];
-      out[name] = value != null && value.isNotEmpty ? value : fallback;
-    });
-  }
-  return out;
+String _tempDir() {
+  if (isWindows) return Directory.systemTemp.path;
+  final value = Platform.environment['TMPDIR'];
+  return value != null && value.isNotEmpty ? value : '/tmp';
 }
 
-/// Expands `${NAME}` and `${env:NAME}`; unknown or unset variables are errors.
+String? _builtin(String name) {
+  final env = Platform.environment;
+  switch (name) {
+    case 'HOME':
+      return env[isWindows ? 'USERPROFILE' : 'HOME'];
+    case 'TEMP':
+      return _tempDir();
+    case 'CWD':
+      try {
+        return Directory.current.path;
+      } on Object catch (e) {
+        throw PolicyInvalid('no current directory: $e');
+      }
+  }
+  if (isWindows) {
+    return const {'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA'}.contains(name)
+        ? env[name]
+        : null;
+  }
+  const defaults = {
+    'XDG_CONFIG_HOME': ['.config'],
+    'XDG_DATA_HOME': ['.local', 'share'],
+    'XDG_CACHE_HOME': ['.cache'],
+    'XDG_STATE_HOME': ['.local', 'state'],
+  };
+  final parts = defaults[name];
+  if (parts == null) return null;
+  final value = env[name];
+  if (value != null && value.startsWith('/')) return value;
+  final home = env['HOME'];
+  if (home == null || home.isEmpty) return null;
+  var base = home;
+  while (base.length > 1 && base.endsWith('/')) {
+    base = base.substring(0, base.length - 1);
+  }
+  return [base, ...parts].join('/');
+}
+
+String _checkValue(String name, String value) {
+  if (value.isEmpty) throw PolicyInvalid('variable "$name" is empty');
+  if (value.contains('\u0000')) {
+    throw PolicyInvalid('variable "$name" contains NUL');
+  }
+  final comps = value.split(isWindows ? RegExp(r'[\\/]') : RegExp('/'));
+  if (comps.contains('..')) {
+    throw PolicyInvalid('variable "$name" contains a ".." component');
+  }
+  return value;
+}
+
+/// Expands `${NAME}` and `${env:NAME}` once; every problem is a [PolicyInvalid].
 String expandVariables(String value, Map<String, String> variables) {
-  Map<String, String>? builtins;
-  return value.replaceAllMapped(_variable, (m) {
-    final name = m.group(1)!;
+  final out = StringBuffer();
+  var i = 0;
+  while (true) {
+    final j = value.indexOf(r'${', i);
+    if (j < 0) {
+      out.write(value.substring(i));
+      return out.toString();
+    }
+    out.write(value.substring(i, j));
+    final k = value.indexOf('}', j + 2);
+    if (k < 0) throw PolicyInvalid(r"'${' without a closing '}'");
+    final name = value.substring(j + 2, k);
     if (name.startsWith('env:')) {
       final envName = name.substring(4);
+      if (!_name.hasMatch(envName)) {
+        throw PolicyInvalid('invalid variable name "$name"');
+      }
       final envValue = Platform.environment[envName];
       if (envValue == null) {
         throw PolicyInvalid('environment variable "$envName" is not set');
       }
-      return envValue;
+      out.write(_checkValue(name, envValue));
+    } else {
+      if (!_name.hasMatch(name)) {
+        throw PolicyInvalid('invalid variable name "$name"');
+      }
+      final found =
+          variables.containsKey(name) ? variables[name] : _builtin(name);
+      if (found == null) {
+        throw PolicyInvalid('unknown or unset variable "$name"');
+      }
+      out.write(_checkValue(name, found));
     }
-    final own = variables[name];
-    if (own != null) return own;
-    builtins ??= _builtinVars();
-    final builtin = builtins![name];
-    if (builtin != null) return builtin;
-    throw PolicyInvalid('unknown variable "$name"');
-  });
+    i = k + 1;
+  }
 }
 
-List<String> _strList(Object? v, String what) {
-  if (v is! List<Object?> || v.any((x) => x is! String || x.isEmpty)) {
-    throw PolicyInvalid('$what must be a list of non-empty strings');
+List<String> _denyList(Object? v, String what) {
+  if (v is! List<Object?>) {
+    throw PolicyInvalid('$what must be a list of patterns');
+  }
+  for (final item in v) {
+    final problem = denySyntaxProblem(item);
+    if (problem != null) throw PolicyInvalid('$what: $problem');
   }
   return v.cast<String>().toList();
 }
 
 int _nonNegative(Object? v, String what) {
-  if (v is! int || v < 0) {
-    throw PolicyInvalid('$what must be a non-negative integer');
+  if (v is! int || v < 0 || v > maxInt) {
+    throw PolicyInvalid('$what must be an integer from 0 to 2^53 - 1');
   }
   return v;
 }
 
 bool _bool(Object? v, String what) {
   if (v is! bool) throw PolicyInvalid('$what must be true or false');
+  return v;
+}
+
+String _string(Object? v, String what) {
+  if (v is! String || v.isEmpty) {
+    throw PolicyInvalid('$what must be a non-empty string');
+  }
+  if (v.contains('\u0000')) throw PolicyInvalid('$what contains NUL');
   return v;
 }
 
@@ -142,6 +206,9 @@ Perms _perms(Object? v) {
     if (v.any((x) => x is! String) || v.toSet().length != v.length) {
       throw PolicyInvalid('perms must be a list of unique permission names');
     }
+    if (v.any((x) => x == 'read-only' || x == 'read-write')) {
+      throw PolicyInvalid('perms lists permission names, not presets');
+    }
     try {
       return Perms.parse(v);
     } on ArgumentError catch (e) {
@@ -153,12 +220,26 @@ Perms _perms(Object? v) {
 }
 
 final RegExp _driveLike = RegExp(r'^[A-Za-z]:');
+final RegExp _driveAbsolute = RegExp(r'^[A-Za-z]:[\\/]');
 
-String _resolve(String path, String baseDir) {
-  // Rooted and drive-relative forms are left for the guard to reject or accept.
-  if (path.startsWith('/') ||
-      (isWindows && (path.startsWith(r'\') || _driveLike.hasMatch(path)))) {
+bool _isAbsolute(String path) {
+  if (isWindows) {
+    return _driveAbsolute.hasMatch(path) ||
+        path.startsWith(r'\') ||
+        path.startsWith('/');
+  }
+  return path.startsWith('/');
+}
+
+String _resolve(String path, String? baseDir, String what) {
+  if (path.isEmpty) throw PolicyInvalid('$what is empty after expansion');
+  // Rooted and drive-relative Windows forms stay as they are: the guard reports them.
+  if (_isAbsolute(path) || (isWindows && _driveLike.hasMatch(path))) {
     return path;
+  }
+  if (baseDir == null) {
+    throw PolicyInvalid('$what "$path" is relative; without a policy file only '
+        'absolute paths are allowed');
   }
   final sepChar = isWindows ? r'\' : '/';
   return baseDir.endsWith(sepChar) || baseDir.endsWith('/')
@@ -166,7 +247,7 @@ String _resolve(String path, String baseDir) {
       : '$baseDir$sepChar$path';
 }
 
-RootSpec parseRoot(Object? raw, Map<String, String> variables, String baseDir,
+RootSpec parseRoot(Object? raw, Map<String, String> variables, String? baseDir,
     [Object index = '']) {
   if (raw is! Map<String, Object?>) {
     throw PolicyInvalid('root $index must be an object');
@@ -176,22 +257,19 @@ RootSpec parseRoot(Object? raw, Map<String, String> variables, String baseDir,
   if (unknown.isNotEmpty) {
     throw PolicyInvalid('root $index: unknown keys $unknown');
   }
-  final path = raw['path'];
-  if (path is! String || path.isEmpty) {
-    throw PolicyInvalid('root $index: path must be a non-empty string');
+  if (!raw.containsKey('path')) {
+    throw PolicyInvalid('root $index: path is missing');
   }
+  final path = _string(raw['path'], 'root $index: path');
   final spec = RootSpec(
-      _resolve(expandVariables(path, variables), baseDir), Perms.readOnly);
+      _resolve(expandVariables(path, variables), baseDir, 'root $index: path'),
+      Perms.readOnly);
   if (raw.containsKey('perms')) spec.perms = _perms(raw['perms']);
   if (raw.containsKey('name')) {
-    final name = raw['name'];
-    if (name is! String || name.isEmpty) {
-      throw PolicyInvalid('root $index: name must be a non-empty string');
-    }
-    spec.name = name;
+    spec.name = _string(raw['name'], 'root $index: name');
   }
   if (raw.containsKey('deny')) {
-    spec.deny = _strList(raw['deny'], 'root $index: deny');
+    spec.deny = _denyList(raw['deny'], 'root $index: deny');
   }
   if (raw.containsKey('quota_bytes')) {
     spec.quotaBytes =
@@ -203,12 +281,16 @@ RootSpec parseRoot(Object? raw, Map<String, String> variables, String baseDir,
   if (raw.containsKey('backup')) {
     spec.backup = _bool(raw['backup'], 'root $index: backup');
   }
+  if (raw.containsKey('allow_filesystem_root')) {
+    spec.allowFilesystemRoot = _bool(
+        raw['allow_filesystem_root'], 'root $index: allow_filesystem_root');
+  }
   return spec;
 }
 
 /// Validates [doc] against the policy schema and expands variables.
 PolicySpec parsePolicy(
-    Object? doc, Map<String, String> variables, String baseDir) {
+    Object? doc, Map<String, String> variables, String? baseDir) {
   if (doc is! Map<String, Object?>) {
     throw PolicyInvalid('the policy must be a JSON object');
   }
@@ -219,13 +301,21 @@ PolicySpec parsePolicy(
   }
   final version = doc['version'];
   if (version is! int || version != 1) throw PolicyInvalid('version must be 1');
+  if (!doc.containsKey('roots')) throw PolicyInvalid('roots is missing');
   final roots = doc['roots'];
   if (roots is! List<Object?>) throw PolicyInvalid('roots must be a list');
   final spec = PolicySpec([
     for (var i = 0; i < roots.length; i++)
       parseRoot(roots[i], variables, baseDir, i)
   ]);
-  if (doc.containsKey('deny')) spec.deny = _strList(doc['deny'], 'deny');
+  final names = [
+    for (final r in spec.roots)
+      if (r.name != null) r.name!
+  ];
+  if (names.toSet().length != names.length) {
+    throw PolicyInvalid('root names must be unique');
+  }
+  if (doc.containsKey('deny')) spec.deny = _denyList(doc['deny'], 'deny');
   if (doc.containsKey('max_delete_files')) {
     spec.maxDeleteFiles =
         _nonNegative(doc['max_delete_files'], 'max_delete_files');
@@ -237,15 +327,21 @@ PolicySpec parsePolicy(
   if (doc.containsKey('require_marker')) {
     spec.requireMarker = _bool(doc['require_marker'], 'require_marker');
   }
+  if (doc.containsKey('marker_id')) {
+    final markerId = doc['marker_id'];
+    if (markerId is! String || !markerIdPattern.hasMatch(markerId)) {
+      throw PolicyInvalid(
+          'marker_id must be 1 to 64 characters from A-Z a-z 0-9 . _ -');
+    }
+    spec.markerId = markerId;
+  }
   if (doc.containsKey('dry_run')) {
     spec.dryRun = _bool(doc['dry_run'], 'dry_run');
   }
   if (doc.containsKey('trash_dir')) {
-    final trash = doc['trash_dir'];
-    if (trash is! String || trash.isEmpty) {
-      throw PolicyInvalid('trash_dir must be a non-empty string');
-    }
-    spec.trashDir = _resolve(expandVariables(trash, variables), baseDir);
+    final trash = _string(doc['trash_dir'], 'trash_dir');
+    spec.trashDir =
+        _resolve(expandVariables(trash, variables), baseDir, 'trash_dir');
   }
   if (doc.containsKey('temp')) spec.temp = _bool(doc['temp'], 'temp');
   return spec;

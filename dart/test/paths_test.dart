@@ -1,6 +1,7 @@
 // Path shape rules (spec 4.1) and deny patterns (spec 5) on the internal helpers.
 
 import 'package:fsguard/src/errors.dart';
+import 'package:fsguard/src/fold.dart';
 import 'package:fsguard/src/paths.dart';
 import 'package:test/test.dart';
 
@@ -35,10 +36,10 @@ void main() {
       expect(() => normalize('C:\\a\u0000b'), rejects('invalid-path'));
     });
 
-    test('compare case-insensitively', () {
-      expect(samePath(r'C:\Data\X.txt', r'c:\data\x.TXT'), isTrue);
-      expect(within(r'C:\Data\Sub\f', r'c:\data'), ['Sub', 'f']);
-      expect(within(r'C:\Database', r'C:\Data'), isNull);
+    test('compare leniently under the folding', () {
+      expect(lenientWithin(r'C:\Data\X.txt', r'c:\data\x.TXT'), isEmpty);
+      expect(lenientWithin(r'C:\Data\Sub\f', r'c:\data'), ['Sub', 'f']);
+      expect(lenientWithin(r'C:\Database', r'C:\Data'), isNull);
     });
   }, skip: isWindows ? null : 'Windows path rules apply only on Windows');
 
@@ -48,14 +49,16 @@ void main() {
       expect(normalize('/../..'), '/');
       expect(normalize('/a/name. '), '/a/name. ');
       expect(normalize(r'/a/b\c:d'), r'/a/b\c:d');
-      expect(within('/data/x', '/data'), ['x']);
-      expect(within('/Data/x', '/data'), isNull);
+      expect(lenientWithin('/data/x', '/data'), ['x']);
+      expect(lenientWithin('/database', '/data'), isNull);
+      // Candidates are compared leniently; the identity check decides (spec 3).
+      expect(lenientWithin('/Data/x', '/data'), ['x']);
     });
   }, skip: isWindows ? 'POSIX path rules do not apply on Windows' : null);
 
   group('deny patterns', () {
     bool m(String pattern, String rel) =>
-        DenyPattern(pattern).matches(rel.split('/'));
+        DenyPattern(pattern).matches([for (final c in rel.split('/')) fold(c)]);
 
     test('unanchored names match at any depth, case-insensitively', () {
       expect(m('.git', '.git'), isTrue);

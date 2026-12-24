@@ -21,6 +21,7 @@ const Map<String, ErrorCategory> _categories = {
   'permission-missing': ErrorCategory.deniedByPolicy,
   'denied-by-pattern': ErrorCategory.deniedByPolicy,
   'link-in-path': ErrorCategory.deniedByPolicy,
+  'special-file': ErrorCategory.deniedByPolicy,
   'hard-link': ErrorCategory.deniedByPolicy,
   'proc-path': ErrorCategory.deniedByPolicy,
   'root-protected': ErrorCategory.deniedByPolicy,
@@ -54,6 +55,7 @@ const Map<String, String> _reasons = {
   'permission-missing': 'permission missing',
   'denied-by-pattern': 'matches a deny pattern',
   'link-in-path': 'a link is in the way',
+  'special-file': 'a FIFO, socket or device file is in the way',
   'hard-link': 'in-place change of a file with several hard links',
   'proc-path': 'paths through /proc are not allowed',
   'root-protected': 'a registered root cannot be deleted or moved',
@@ -131,3 +133,6 @@ class Rejected implements Exception {
 
 /// The reason text used in decisions for [code].
 String reasonFor(String code) => _reasons[code] ?? code;
+
+/// Every error code of the specification (section 7).
+Set<String> get allCodes => _categories.keys.toSet();
