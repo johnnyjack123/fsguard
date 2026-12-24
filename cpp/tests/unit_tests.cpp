@@ -558,6 +558,44 @@ TEST(policy_file_relative_paths_vars_and_env) {
 
 // ---- assorted operations
 
+#ifdef _WIN32
+// Spec 8: an in-place modification holds its file without delete sharing, so the opened hard link
+// cannot be removed between the open and the link-count check. Delete sharing is checked per name:
+// the outside name stays removable, which only leaves the file inside the root.
+TEST(writing_streams_keep_their_name) {
+    Sandbox sb;
+    fs::create_directory(sb / "root");
+    support::write_file(sb / "root/a.txt", "inside");
+    Guard g;
+    g.add_root(sb / "root", Perms::read_write());
+    const fs::path p = sb / "root/a.txt";
+    const fs::path outside = sb / "outside.txt";
+    REQUIRE(CreateHardLinkW(outside.c_str(), p.c_str(), nullptr));
+    for (const char* mode : {"r+", "w", "a"}) {
+        CHECK_CODE(g.open(p, mode), "hard-link");
+    }
+    REQUIRE(DeleteFileW(outside.c_str()));
+    for (const char* mode : {"r+", "w", "a"}) {
+        fsguard::File f = g.open(p, mode);
+        const BOOL deleted = DeleteFileW(p.c_str());
+        const DWORD err = GetLastError();
+        CHECK(!deleted);
+        CHECK_EQ(err, static_cast<DWORD>(ERROR_SHARING_VIOLATION));
+        CHECK(!MoveFileExW(p.c_str(), (sb / "root/b.txt").c_str(), 0));
+        // The guard's own delete waits for the stream too.
+        CHECK_CODE(g.delete_file(p), "io-error");
+        f.close();
+        CHECK(support::entry_exists(p));
+    }
+    REQUIRE(CreateHardLinkW(outside.c_str(), p.c_str(), nullptr));
+    fsguard::File r = g.open(p, "r");
+    CHECK(DeleteFileW(outside.c_str()));
+    CHECK(DeleteFileW(p.c_str()));
+    r.close();
+    CHECK(!support::entry_exists(p));
+}
+#endif
+
 TEST(quota_and_refresh) {
     Sandbox sb;
     fs::create_directory(sb / "q");

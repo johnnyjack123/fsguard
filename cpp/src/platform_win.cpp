@@ -452,14 +452,23 @@ Opened open_file(const Loc& loc, const OpenSpec& spec) {
     if (spec.create != Create::no) {
         pin = pin_parent(full);
     }
+    // Without delete sharing nobody can remove or rename the opened name while it is held: removing
+    // a hard link right after the open would otherwise lower the link count read below to 1 while
+    // the file keeps its name outside the root (spec 8). NTFS checks delete sharing per name, so
+    // other names of the file stay removable; that only leaves the file with this name.
+    DWORD share = spec.write || spec.append ? static_cast<DWORD>(FILE_SHARE_READ | FILE_SHARE_WRITE) : kShareAll;
     auto open = [&](DWORD disp) {
         DWORD extra = disp == CREATE_NEW ? static_cast<DWORD>(DELETE) : 0;
-        return open_raw(full, access | extra, disp);
+        return open_raw(full, access | extra, disp, kNoFollow, share);
     };
     Owned h;
     bool created = false;
     if (spec.create == Create::no) {
-        h = create(full, access, OPEN_EXISTING);
+        HANDLE raw = open(OPEN_EXISTING);
+        if (raw == INVALID_HANDLE_VALUE) {
+            fail_last();
+        }
+        h = Owned(raw);
     } else if (spec.create == Create::create_new) {
         HANDLE raw = open(CREATE_NEW);
         if (raw == INVALID_HANDLE_VALUE) {

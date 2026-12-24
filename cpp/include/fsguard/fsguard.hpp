@@ -407,7 +407,8 @@ public:
     void delete_dir(const std::filesystem::path& path, const DeleteOptions& options = {});
     DeleteStats delete_tree(const std::filesystem::path& path, const TreeOptions& options = {});
 
-    // Streams.
+    // Streams. On Windows a file opened in a writing mode cannot be deleted or renamed, by this
+    // guard or any other program, until the returned File is closed (spec 8).
     File open(const std::filesystem::path& path, OpenMode mode) const;
     File open(const std::filesystem::path& path, std::string_view mode) const { return open(path, parse_open_mode(mode)); }
 

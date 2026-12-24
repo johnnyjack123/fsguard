@@ -60,6 +60,14 @@ when it goes out of scope, and the temp root is deleted by `close()` or the dest
 | macOS | race-free: the same walk with `openat(O_NOFOLLOW)` per component, `renameatx_np(RENAME_EXCL)` |
 | Windows | verified, parent pinned: no-follow handles on `\\?\` paths checked with `GetFinalPathNameByHandleW`; deletes and renames act through the handle (POSIX semantics); new files and directories are verified and removed again on a mismatch. Creations and renames hold the verified parent directory open without delete sharing until they are done, so NTFS refuses to rename or delete it or any directory above it meanwhile |
 
+In-place writes on Windows (`append`, `open` in a writing mode, `write` with `atomic = false` or
+on a file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so
+nobody can remove the opened hard link before its link count is read; an `fsguard::File` from
+`open` in a writing mode keeps its file from being deleted or renamed until it is closed. Linux and
+macOS cannot keep the name in place: a process that hard-links a file into a root and unlinks it
+right after the open can still redirect an in-place write (specification section 8, "Hard links on
+POSIX").
+
 `exists` answers from the resolution itself and has nothing to act on. `apply_kernel_sandbox()`
 uses Landlock on Linux and returns `applied: false` elsewhere.
 
