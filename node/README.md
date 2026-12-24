@@ -91,7 +91,7 @@ the platform (spec 8):
 | macOS 11 and later | race-free (`O_NOFOLLOW_ANY`) | checked (narrowed by `/.vol`) |
 | macOS 10.15 | verified | checked (narrowed by `/.vol`) |
 | Linux without `/proc` | verified | checked |
-| Windows | verified (new files: pinned) | pinned |
+| Windows | verified (new files: pinned; in-place writes: unshared) | pinned |
 
 - **race-free**: on Linux every directory is opened component by component from the root, never
   following a link, and checked against the root's identity; operations act on names inside that
@@ -121,7 +121,20 @@ the platform (spec 8):
   runs at this level, use the Rust or C++ version there.
 
 Every platform checks type and link count on the opened handle (`special-file`, `hard-link`) and
-opens without blocking, so a FIFO cannot hang the program. Volume mount points and every other
+opens without blocking, so a FIFO cannot hang the program.
+
+**In-place writes on Windows are unshared.** `append`, `write` with `atomic: false` or on a file
+root, and `open`/`openSync` in a writing mode (`w`, `a`, `r+`, `x`) open the file with share mode 0
+(libuv's `UV_FS_O_EXLOCK`). Nobody can then remove the opened hard link before its link count is
+read, which would otherwise let a write go into a file outside the roots (spec 8). libuv cannot
+deny only deletion, so the lock is complete: while such a write runs, or while a writing handle
+from `open` is open, other programs cannot even read the file (they get `EBUSY`), and this guard's
+own operations that open, delete or rename it fail with `io-error`. A log appended through a
+handle that stays open is therefore locked for log viewers until it is closed; append with
+`append`/`appendSync` per entry, or write atomically, if others need to read the file meanwhile.
+Reads, atomic writes (`write` by default, copies and backups) and namespace operations are not
+locked. The other implementations deny only deletion and renaming. On Linux and macOS the window
+stays a documented limit (spec 8, "Hard links on POSIX"). Volume mount points and every other
 name-surrogate reparse point count as links. `deleteTree` never follows links.
 
 ## Testing your configuration
