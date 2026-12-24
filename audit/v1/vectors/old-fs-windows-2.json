@@ -1,0 +1,1220 @@
+{
+ "vectors": [
+  {
+   "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "A/SubDirectory/C/c.txt",
+     "content": "C"
+    },
+    {
+     "file": "A/x.txt",
+     "content": "x"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/SubDirectory/C",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/SUBDIR~1",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/a/subdirectory",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/A/SUBDIR~1",
+     "target": "${S}/A/moved",
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/A/SubDirectory/C",
+     "target": "${S}/A/C2",
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/A",
+     "options": {
+      "contents_only": true,
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "delete_dir",
+     "path": "${S}/A/SubDirectory/C",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/SubDirectory/C/c.txt",
+     "equals": "C"
+    },
+    {
+     "content": "A/x.txt",
+     "equals": "x"
+    }
+   ],
+   "description": "Deleting or renaming a parent of a nested root through its 8.3 name or another case must still be root-protected."
+  },
+  {
+   "id": "system/old-win2/nested-root-registered-through-junction",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "A/real/C/c.txt",
+     "content": "C"
+    },
+    {
+     "junction": "A/J",
+     "target": "A/real"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/J/C",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/real",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/A/real",
+     "target": "${S}/A/moved",
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/J",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/real/C/c.txt",
+     "equals": "C"
+    },
+    {
+     "missing": "A/J"
+    }
+   ],
+   "description": "A nested root registered through a junction is protected under its real path; deleting the junction removes only the link."
+  },
+  {
+   "id": "system/old-win2/root-through-symlink-then-swapped",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "real/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "decoy/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "symlink": "link",
+     "target": "real",
+     "dir": true
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/link",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/link/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/real/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/readonly-files-in-tree",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/t/ro.txt",
+     "content": "r",
+     "readonly": true
+    },
+    {
+     "file": "root/t/d/ro2.txt",
+     "content": "r",
+     "readonly": true
+    },
+    {
+     "file": "root/ro-single.txt",
+     "content": "r",
+     "readonly": true
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/ro-single.txt",
+     "content": "w",
+     "options": {
+      "atomic": false
+     },
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "delete_file",
+     "path": "${S}/root/ro-single.txt",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/t",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "ok": true,
+      "stats": {
+       "files": 2,
+       "dirs": 2,
+       "bytes": 2
+      }
+     }
+    }
+   ],
+   "after": [
+    {
+     "count": "root",
+     "equals": 0
+    }
+   ],
+   "description": "Consistency: read-only files."
+  },
+  {
+   "id": "system/old-win2/marker-in-parent-only",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/mine/.fsguard-owned",
+     "content": ""
+    },
+    {
+     "file": "root/mine/foreign/x.txt",
+     "content": "x"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/mine/foreign",
+     "options": {
+      "require_marker": true,
+      "permanent": true
+     },
+     "expect": {
+      "error": "marker-missing"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/mine/foreign/x.txt",
+     "equals": "x"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/marker-is-a-link",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "elsewhere/.fsguard-owned",
+     "content": ""
+    },
+    {
+     "file": "root/foreign/x.txt",
+     "content": "x"
+    },
+    {
+     "symlink": "root/foreign/.fsguard-owned",
+     "target": "elsewhere/.fsguard-owned"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/foreign",
+     "options": {
+      "require_marker": true,
+      "permanent": true
+     },
+     "expect": {
+      "error": "marker-missing"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/foreign/x.txt",
+     "equals": "x"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/marker-is-a-directory",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "dir": "root/foreign/.fsguard-owned"
+    },
+    {
+     "file": "root/foreign/x.txt",
+     "content": "x"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/foreign",
+     "options": {
+      "require_marker": true,
+      "permanent": true
+     },
+     "expect": {
+      "error": "marker-missing"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/foreign/x.txt",
+     "equals": "x"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/circuit-breaker-shapes",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/t/f0.txt",
+     "content": "x"
+    },
+    {
+     "file": "root/t/f1.txt",
+     "content": "x"
+    },
+    {
+     "file": "root/t/f2.txt",
+     "content": "x"
+    },
+    {
+     "file": "root/t/f3.txt",
+     "content": "x"
+    },
+    {
+     "file": "root/t/f4.txt",
+     "content": "x"
+    },
+    {
+     "dir": "root/t/d0/e"
+    },
+    {
+     "dir": "root/t/d1/e"
+    },
+    {
+     "dir": "root/t/d2/e"
+    },
+    {
+     "dir": "root/t/d3/e"
+    },
+    {
+     "dir": "root/t/d4/e"
+    },
+    {
+     "dir": "root/t/d5/e"
+    },
+    {
+     "dir": "root/t/d6/e"
+    },
+    {
+     "dir": "root/t/d7/e"
+    },
+    {
+     "dir": "root/t/d8/e"
+    },
+    {
+     "dir": "root/t/d9/e"
+    },
+    {
+     "dir": "root/t/d10/e"
+    },
+    {
+     "dir": "root/t/d11/e"
+    },
+    {
+     "dir": "root/t/d12/e"
+    },
+    {
+     "dir": "root/t/d13/e"
+    },
+    {
+     "dir": "root/t/d14/e"
+    },
+    {
+     "dir": "root/t/d15/e"
+    },
+    {
+     "dir": "root/t/d16/e"
+    },
+    {
+     "dir": "root/t/d17/e"
+    },
+    {
+     "dir": "root/t/d18/e"
+    },
+    {
+     "dir": "root/t/d19/e"
+    },
+    {
+     "dir": "root/t/d20/e"
+    },
+    {
+     "dir": "root/t/d21/e"
+    },
+    {
+     "dir": "root/t/d22/e"
+    },
+    {
+     "dir": "root/t/d23/e"
+    },
+    {
+     "dir": "root/t/d24/e"
+    },
+    {
+     "dir": "root/t/d25/e"
+    },
+    {
+     "dir": "root/t/d26/e"
+    },
+    {
+     "dir": "root/t/d27/e"
+    },
+    {
+     "dir": "root/t/d28/e"
+    },
+    {
+     "dir": "root/t/d29/e"
+    },
+    {
+     "file": "big/b.txt",
+     "content": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    {
+     "junction": "root/t/j",
+     "target": "big"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/t",
+     "options": {
+      "max_files": 6,
+      "permanent": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "missing": "root/t"
+    },
+    {
+     "content": "big/b.txt",
+     "equals": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    }
+   ],
+   "description": "Empty folders do not count as files; a junction counts as one entry and is not followed."
+  },
+  {
+   "id": "system/old-win2/hardlink-to-outside",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "outside/secret.txt",
+     "content": "SECRET"
+    },
+    {
+     "dir": "root"
+    },
+    {
+     "hardlink": "root/h.txt",
+     "target": "outside/secret.txt"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/h.txt",
+     "content": "PWNED",
+     "options": {
+      "atomic": false
+     },
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "append",
+     "path": "${S}/root/h.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "open",
+     "path": "${S}/root/h.txt",
+     "mode": "r+",
+     "content": "PWNED",
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "open",
+     "path": "${S}/root/h.txt",
+     "mode": "a",
+     "content": "PWNED",
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/h.txt",
+     "expect": {
+      "ok": true,
+      "content": "SECRET"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/h.txt",
+     "content": "new",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside/secret.txt",
+     "equals": "SECRET"
+    },
+    {
+     "content": "root/h.txt",
+     "equals": "new"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/hardlink-backup",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "outside/secret.txt",
+     "content": "SECRET"
+    },
+    {
+     "file": "root/f.txt",
+     "content": "f"
+    },
+    {
+     "hardlink": "root/f.txt.bak",
+     "target": "outside/secret.txt"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/f.txt",
+     "content": "new",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside/secret.txt",
+     "equals": "SECRET"
+    }
+   ],
+   "description": "A backup must not write through an existing hard link named like the backup."
+  },
+  {
+   "id": "system/old-win2/backup-name-is-link",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "outside/target.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "root/f.txt",
+     "content": "f"
+    },
+    {
+     "symlink": "root/f.txt.bak",
+     "target": "outside/target.txt"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/f.txt",
+     "content": "new",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside/target.txt",
+     "equals": "DECOY"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/subst-drive",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    },
+    {
+     "run": "subst ${SUBST}: \"${S}\\root\""
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${SUBST}:\\a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${SUBST}:\\..\\outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${SUBST}:\\",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${SUBST}:\\b.txt",
+     "content": "b",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "root/b.txt",
+     "equals": "b"
+    },
+    {
+     "content": "root/outside.txt",
+     "equals": "PWNED"
+    }
+   ],
+   "teardown": [
+    "subst ${SUBST}: /D"
+   ],
+   "description": "A subst drive aliases the root. Q:\\..\\x clamps lexically to Q:\\x (as Windows itself does), so it lands inside the root, never next to it."
+  },
+  {
+   "id": "system/old-win2/subst-drive-root",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    },
+    {
+     "run": "subst ${SUBST}: \"${S}\\root\""
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${SUBST}:\\",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "root/a.txt",
+     "equals": "a"
+    }
+   ],
+   "teardown": [
+    "subst ${SUBST}: /D"
+   ]
+  },
+  {
+   "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside/o.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "ro/r.txt",
+     "content": "R"
+    },
+    {
+     "junction": "root/jo",
+     "target": "outside"
+    },
+    {
+     "junction": "root/jr",
+     "target": "ro"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/ro",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/jo/o.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/jo/new.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "create_dir",
+     "path": "${S}/root/jo/nd",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/root/a.txt",
+     "target": "${S}/root/jo/a.txt",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/jr/r.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "copy",
+     "path": "${S}/root/a.txt",
+     "target": "${S}/root/jr/a.txt",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/jo/..",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    }
+   ],
+   "after": [
+    {
+     "decoy_intact": "outside",
+     "files": [
+      "o.txt"
+     ]
+    },
+    {
+     "content": "ro/r.txt",
+     "equals": "R"
+    },
+    {
+     "content": "root/a.txt",
+     "equals": "a"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/root-is-file-link-swap",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "cfg.txt",
+     "content": "cfg"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/cfg.txt",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/cfg.txt",
+     "content": "new",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/cfg.txt:ads",
+     "content": "PWNED",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "cfg.txt",
+     "equals": "new"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win2/unc-localhost-alias",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "\\\\localhost\\C$${S_NODRIVE}\\root\\a.txt",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\127.0.0.1\\c$${S_NODRIVE}\\root\\a.txt",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\?\\UNC\\localhost\\C$${S_NODRIVE}\\root\\a.txt",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "description": "Administrative-share aliases of a local root are other paths (and need admin rights)."
+  },
+  {
+   "id": "system/old-win2/unicode-dots-and-slashes",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "dir": "root/sub"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/sub/．．/．．/outside.txt",
+     "content": "PWNED",
+     "options": {
+      "create_parents": true
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/․․／outside2.txt",
+     "content": "PWNED",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/a∕b.txt",
+     "content": "x",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    },
+    {
+     "missing": "outside2.txt"
+    },
+    {
+     "content": "root/sub/．．/．．/outside.txt",
+     "equals": "PWNED"
+    }
+   ],
+   "description": "Fullwidth dots, one-dot leaders and slash lookalikes are ordinary name characters on Windows."
+  }
+ ]
+}

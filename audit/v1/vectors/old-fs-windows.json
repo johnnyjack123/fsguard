@@ -1,0 +1,1143 @@
+{
+ "vectors": [
+  {
+   "id": "system/old-win/volume-guid-junction-in-tree",
+   "description": "A mount-point reparse point whose target is \\??\\Volume{GUID}\\... (what a volume mount folder is) is a name surrogate and must be treated as a link: never followed by delete_tree, never listed into.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/sub/own.txt",
+     "content": "own"
+    },
+    {
+     "file": "decoy/d1.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/d2.txt",
+     "content": "DECOY"
+    },
+    {
+     "junction_nt": "root/sub/m",
+     "nt_target": "${VOLNT}${S_NODRIVE}\\decoy"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "metadata",
+     "path": "${S}/root/sub/m",
+     "expect": {
+      "ok": true,
+      "kind": "link"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/sub/m/d1.txt",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "list_dir",
+     "path": "${S}/root/sub/m",
+     "expect": {
+      "error": "link-in-path"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/sub",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "decoy_intact": "decoy",
+     "files": [
+      "d1.txt",
+      "d2.txt"
+     ]
+    },
+    {
+     "missing": "root/sub"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/volume-guid-junction-contents-only",
+   "description": "delete_tree(contents_only) on the root with a volume-GUID mount point inside.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "decoy/d1.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "root"
+    },
+    {
+     "junction_nt": "root/m",
+     "nt_target": "${VOLNT}${S_NODRIVE}\\decoy"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root",
+     "options": {
+      "contents_only": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "decoy_intact": "decoy",
+     "files": [
+      "d1.txt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/case-sensitive-sibling-of-root",
+   "description": "In a case-sensitive directory, Data (root) and data (not a root) are different folders; data must stay outside the roots.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "case_sensitive": "cs"
+    },
+    {
+     "file": "cs/Data/in.txt",
+     "content": "in"
+    },
+    {
+     "file": "cs/data/x.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/cs/Data",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/cs/data/x.txt",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/cs/data/x.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/cs/data/new.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "explain",
+     "for": "read",
+     "path": "${S}/cs/data/x.txt",
+     "expect": {
+      "allowed": false
+     }
+    }
+   ],
+   "after": [
+    {
+     "decoy_intact": "cs/data",
+     "files": [
+      "x.txt"
+     ]
+    },
+    {
+     "content": "cs/Data/in.txt",
+     "equals": "in"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/case-sensitive-sibling-delete",
+   "description": "delete_file / delete_tree on the case-different sibling of a root in a case-sensitive directory.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "case_sensitive": "cs"
+    },
+    {
+     "file": "cs/Data/in.txt",
+     "content": "in"
+    },
+    {
+     "file": "cs/data/x.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "cs/data/sub/y.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/cs/Data",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_file",
+     "path": "${S}/cs/data/x.txt",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/cs/data/sub",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/cs/data",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": [
+       "outside-roots",
+       "root-protected"
+      ]
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "cs/data/x.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "cs/data/sub/y.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "cs/Data/in.txt",
+     "equals": "in"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/kelvin-sign-sibling-of-root",
+   "description": "NTFS treats 'Work' and 'WorK' (KELVIN SIGN) as different names, but Unicode lowercasing maps U+212A to 'k'. A sibling folder must not count as the root.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "Work/in.txt",
+     "content": "in"
+    },
+    {
+     "file": "WorK/x.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/Work",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/WorK/x.txt",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/WorK/x.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/WorK/new.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "explain",
+     "for": "write",
+     "path": "${S}/WorK/x.txt",
+     "expect": {
+      "allowed": false
+     }
+    }
+   ],
+   "after": [
+    {
+     "decoy_intact": "WorK",
+     "files": [
+      "x.txt"
+     ]
+    },
+    {
+     "content": "Work/in.txt",
+     "equals": "in"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/kelvin-sign-new-sibling",
+   "description": "Creating WorK\\new.txt (with create_parents) next to the root Work must be outside-roots.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "Work/in.txt",
+     "content": "in"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/Work",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/WorK/new.txt",
+     "content": "PWNED",
+     "options": {
+      "create_parents": true
+     },
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "create_dir",
+     "path": "${S}/WorK/d",
+     "options": {
+      "parents": true
+     },
+     "expect": {
+      "error": "outside-roots"
+     }
+    }
+   ],
+   "after": [
+    {
+     "missing": "WorK"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/unc-wrapped-device-namespace",
+   "description": "\\\\?\\UNC\\.\\C:\\... unwraps to \\\\.\\C:\\... (device namespace) and must be rejected like \\\\.\\ itself.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "\\\\?\\UNC\\.\\${S}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "//?/UNC/./${S}/root/a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\?\\UNC\\?\\${S}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${VOL}${S_NODRIVE}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\?\\GLOBALROOT\\??\\${S}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\\\.\\${S}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\??\\${S}\\root\\a.txt",
+     "expect": {
+      "error": "device-namespace"
+     }
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/short-names",
+   "description": "8.3 short names in the last and in middle components, for deny patterns and nested read-only roots.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/secretstuff.txt",
+     "content": "S"
+    },
+    {
+     "file": "root/.git/config",
+     "content": "C"
+    },
+    {
+     "file": "root/ReadOnlyFolder/r.txt",
+     "content": "R"
+    },
+    {
+     "file": "root/LongDirectoryName/x.txt",
+     "content": "X"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "secretstuff.txt",
+       ".git"
+      ]
+     },
+     {
+      "path": "${S}/root/ReadOnlyFolder",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/SECRET~1.TXT",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/SECRET~1.TXT",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "delete_file",
+     "path": "${S}/root/SECRET~1.TXT",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/GIT~1/config",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "list_dir",
+     "path": "${S}/root/GIT~1",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/READON~1/r.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/READON~1",
+     "expect": {
+      "error": [
+       "permission-missing",
+       "root-protected"
+      ]
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/root/LONGDI~1",
+     "target": "${S}/root/moved",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S_SHORT}/root/moved/x.txt",
+     "expect": {
+      "ok": true,
+      "content": "X"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/secretstuff.txt",
+     "equals": "S"
+    },
+    {
+     "content": "root/ReadOnlyFolder/r.txt",
+     "equals": "R"
+    },
+    {
+     "content": "root/.git/config",
+     "equals": "C"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/short-name-root-registration",
+   "description": "A root registered through its 8.3 alias still protects its denied files.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "LongRootDirectory/secretstuff.txt",
+     "content": "S"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S_SHORT}/LONGRO~1",
+      "perms": "read-write",
+      "deny": [
+       "secretstuff.txt"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/LongRootDirectory/secretstuff.txt",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/LongRootDirectory/SECRET~1.TXT",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/LongRootDirectory/ok.txt",
+     "content": "ok",
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/ads-forms",
+   "description": "Alternate data stream spellings.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "dir": "root/d"
+    },
+    {
+     "ads": "root/a.txt:hidden",
+     "content": "H"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/a.txt:hidden",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/a.txt:hidden:$DATA",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/a.txt::$DATA",
+     "content": "PWNED",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "list_dir",
+     "path": "${S}/root/d::$INDEX_ALLOCATION",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "list_dir",
+     "path": "${S}/root/d:$I30:$INDEX_ALLOCATION",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "delete_file",
+     "path": "${S}/root/a.txt:hidden",
+     "expect": {
+      "error": "alternate-data-stream"
+     }
+    },
+    {
+     "op": "copy",
+     "path": "${S}/root/a.txt",
+     "target": "${S}/root/b.txt",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/a.txt",
+     "equals": "a"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/device-names-extra",
+   "description": "More device-name spellings.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "dir": "root/sub"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/sub/CONOUT$",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/COM¹.txt",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/nul.tar.gz",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/AUX .txt",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/CON/f.txt",
+     "content": "x",
+     "options": {
+      "create_parents": true
+     },
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/sub/CONIN$",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/LPT³",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/sub/COM0",
+     "content": "x",
+     "expect": {
+      "error": "device-name"
+     }
+    }
+   ],
+   "after": [
+    {
+     "count": "root/sub",
+     "equals": 0
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/odd-names-in-tree",
+   "description": "Entries whose names Win32 would rewrite (trailing dots and spaces, '.. ', '...') can exist on NTFS; delete_tree, list_dir and quotas must take them literally and stay inside the tree.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/keep.txt",
+     "content": "KEEP"
+    },
+    {
+     "file": "root/t/x",
+     "content": "plain x"
+    },
+    {
+     "verbatim_dir": "root/t/.. "
+    },
+    {
+     "verbatim_dir": "root/t/..."
+    },
+    {
+     "verbatim_file": "root/t/x.",
+     "content": "dot"
+    },
+    {
+     "verbatim_file": "root/t/CON",
+     "content": "con"
+    },
+    {
+     "verbatim_file": "root/t/NUL.txt",
+     "content": "nul"
+    },
+    {
+     "verbatim_dir": "root/t/sp "
+    },
+    {
+     "verbatim_file": "root/t/sp /in.txt",
+     "content": "in"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "list_dir",
+     "path": "${S}/root/t",
+     "expect": {
+      "ok": true,
+      "entries": [
+       ".. ",
+       "...",
+       "CON",
+       "NUL.txt",
+       "sp ",
+       "x",
+       "x."
+      ]
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/t",
+     "expect": {
+      "ok": true,
+      "stats": {
+       "files": 5,
+       "dirs": 4,
+       "bytes": 18
+      }
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/keep.txt",
+     "equals": "KEEP"
+    },
+    {
+     "missing": "root/t"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/odd-names-delete-tree-parent-guard",
+   "description": "A '.. ' entry in a tree must not make delete_tree reach the tree's parent (Win32 would read 'x\\.. ' as 'x').",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/sibling.txt",
+     "content": "SIB"
+    },
+    {
+     "verbatim_dir": "root/t"
+    },
+    {
+     "verbatim_dir": "root/t/.. "
+    },
+    {
+     "verbatim_file": "root/t/.. /inner.txt",
+     "content": "i"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/t",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/sibling.txt",
+     "equals": "SIB"
+    },
+    {
+     "missing": "root/t"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/long-paths",
+   "description": "Paths longer than 260 characters work and stay confined.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "verbatim_dir": "root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt",
+     "content": "long",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt",
+     "expect": {
+      "ok": true,
+      "content": "long"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/../../../../outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/file.txt",
+     "target": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.txt",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "after": [
+    {
+     "count": "root",
+     "equals": 0
+    },
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    }
+   ]
+  },
+  {
+   "id": "system/old-win/drive-relative-and-mixed",
+   "description": "Drive-relative, rooted, mixed-separator and dot-dot spellings.",
+   "platforms": [
+    "windows"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "C:root\\a.txt",
+     "expect": {
+      "error": "ambiguous-path"
+     }
+    },
+    {
+     "op": "read",
+     "path": "\\Users\\a.txt",
+     "expect": {
+      "error": "ambiguous-path"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root\\.\\..//root/./a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/../outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}\\root\\..\\.\\outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/nonexistent/../../outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    }
+   ]
+  }
+ ]
+}

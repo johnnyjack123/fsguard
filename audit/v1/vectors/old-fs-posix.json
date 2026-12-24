@@ -1,0 +1,2032 @@
+{
+ "vectors": [
+  {
+   "id": "system/old-posix/fifo-read",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/p",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-open-r",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/p",
+     "mode": "r",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-open-w",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/p",
+     "mode": "r+",
+     "content": "x",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-write-nonatomic",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/p",
+     "content": "x",
+     "options": {
+      "atomic": false
+     },
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-append",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "append",
+     "path": "${S}/root/p",
+     "content": "x",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-copy-src",
+   "description": "An operation on a FIFO inside a root must fail instead of blocking forever.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "copy",
+     "path": "${S}/root/p",
+     "target": "${S}/root/q",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-write-atomic-replaces",
+   "description": "An atomic write over a FIFO: should be refused (not a regular file) rather than silently replacing it.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/p",
+     "content": "x",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/chardev-read",
+   "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) must be refused.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "run": "sudo mknod root/null c 1 3 && sudo chmod 666 root/null"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/null",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/chardev-open-r",
+   "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) must be refused.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "run": "sudo mknod root/null c 1 3 && sudo chmod 666 root/null"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/null",
+     "mode": "r",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/chardev-write-nonatomic",
+   "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) must be refused.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "run": "sudo mknod root/null c 1 3 && sudo chmod 666 root/null"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/null",
+     "content": "x",
+     "options": {
+      "atomic": false
+     },
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/chardev-append",
+   "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) must be refused.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "run": "sudo mknod root/null c 1 3 && sudo chmod 666 root/null"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "append",
+     "path": "${S}/root/null",
+     "content": "x",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/chardev-copy-src",
+   "description": "A device node inside a root (here a copy of /dev/null; /dev/zero or a tty would hang or exhaust memory) must be refused.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "run": "sudo mknod root/null c 1 3 && sudo chmod 666 root/null"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "copy",
+     "path": "${S}/root/null",
+     "target": "${S}/root/q",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/proc-self-root",
+   "description": "Paths through /proc are rejected.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "/proc/self/root${S}/root/a.txt",
+     "expect": {
+      "error": [
+       "invalid-path",
+       "outside-roots",
+       "device-namespace",
+       "proc-path"
+      ]
+     }
+    },
+    {
+     "op": "read",
+     "path": "/proc/self/cwd/../../../..${S}/root/a.txt",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "/proc/thread-self/root${S}/root/b.txt",
+     "content": "x",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-posix/link-to-proc-self-root",
+   "description": "A link inside a root to /proc/self/root resolves to the real path; it must never give access outside.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "symlink": "root/l",
+     "target": "/proc/self/root",
+     "raw": true
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/l${S}/root/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/l/etc/hostname",
+     "expect": {
+      "error": "outside-roots"
+     }
+    },
+    {
+     "op": "list_dir",
+     "path": "${S}/root/l",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-posix/link-to-proc-self-fd",
+   "description": "",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "symlink": "root/fd",
+     "target": "/proc/self/fd",
+     "raw": true
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "list_dir",
+     "path": "${S}/root/fd",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/fd/0",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/fd/1",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-posix/temp-modes",
+   "description": "Temp root, temp files and temp folders live in the shared system temp directory and must not be readable by other users.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "temp_file",
+     "expect": {
+      "ok": true,
+      "mode": "0o600",
+      "parent_mode": "0o700"
+     }
+    },
+    {
+     "op": "temp_dir",
+     "expect": {
+      "ok": true,
+      "mode": "0o700",
+      "parent_mode": "0o700"
+     }
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-posix/atomic-write-keeps-mode",
+   "description": "An atomic write must not widen the mode of an existing file; copies and backups of a 0600 file must stay private.",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "root/secret.txt",
+     "content": "old"
+    },
+    {
+     "chmod": "root/secret.txt",
+     "mode": "600"
+    },
+    {
+     "file": "root/group.txt",
+     "content": "old"
+    },
+    {
+     "chmod": "root/group.txt",
+     "mode": "640"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/secret.txt",
+     "content": "new",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/group.txt",
+     "content": "new",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/new.txt",
+     "content": "new",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "copy",
+     "path": "${S}/root/secret.txt",
+     "target": "${S}/root/secret-copy.txt",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/secret.txt",
+     "content": "again",
+     "options": {
+      "backup": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "mode": "root/secret.txt",
+     "equals": "0o600"
+    },
+    {
+     "mode": "root/group.txt",
+     "equals": "0o640"
+    },
+    {
+     "mode": "root/new.txt",
+     "equals": "0o644"
+    },
+    {
+     "mode": "root/secret-copy.txt",
+     "equals": "0o600"
+    },
+    {
+     "mode": "root/secret.txt.bak",
+     "equals": "0o600"
+    }
+   ]
+  },
+  {
+   "id": "system/old-posix/hardlink-outside",
+   "description": "In-place writes through hard links are refused; reading is allowed (documented).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "outside/secret.txt",
+     "content": "SECRET"
+    },
+    {
+     "dir": "root"
+    },
+    {
+     "hardlink": "root/h.txt",
+     "target": "outside/secret.txt"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/h.txt",
+     "content": "PWNED",
+     "options": {
+      "atomic": false
+     },
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "append",
+     "path": "${S}/root/h.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "open",
+     "path": "${S}/root/h.txt",
+     "mode": "r+",
+     "content": "PWNED",
+     "expect": {
+      "error": "hard-link"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/h.txt",
+     "expect": {
+      "ok": true,
+      "content": "SECRET"
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "content": "outside/secret.txt",
+     "equals": "SECRET"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/case-insensitive-deny",
+   "description": "On case-insensitive APFS, .SSH is .ssh. A deny pattern must catch it.",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       ".ssh"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/.SSH/authorized_keys",
+     "content": "PWNED",
+     "options": {
+      "create_parents": true
+     },
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/.ssh/authorized_keys",
+     "expect": {
+      "error": [
+       "denied-by-pattern",
+       "not-found"
+      ]
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "missing": "root/.SSH"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/case-insensitive-existing-deny",
+   "description": "A folder stored as .SSH is what ~/.ssh opens on case-insensitive APFS.",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "root/.SSH/authorized_keys",
+     "content": "KEY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       ".ssh"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/.ssh/authorized_keys",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/.ssh/authorized_keys",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "content": "root/.SSH/authorized_keys",
+     "equals": "KEY"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/nfd-deny",
+   "description": "APFS treats NFC and NFD spellings as the same name; a deny pattern written in NFC must catch the NFD spelling.",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "dir": "root"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "geheim-é.txt"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/geheim-é.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/geheim-é.txt",
+     "expect": {
+      "error": [
+       "denied-by-pattern",
+       "not-found"
+      ]
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "missing": "root/geheim-é.txt"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/case-insensitive-root",
+   "description": "",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "Data/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/Data",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/DATA/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/data/../outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/namedfork",
+   "description": "",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "root/secret.key",
+     "content": "K"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "*.key"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/a.txt/..namedfork/rsrc",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/a.txt/..namedfork/rsrc",
+     "content": "PWNED",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/secret.key/..namedfork/rsrc",
+     "expect": {
+      "error_any": true
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/a.txt/..namedfork/data",
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "content": "root/a.txt",
+     "equals": "a"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/firmlink-and-private",
+   "description": "",
+   "platforms": [
+    "macos"
+   ],
+   "setup": [
+    {
+     "file": "root/a.txt",
+     "content": "a"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "/System/Volumes/Data${S_REAL}/root/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S_REAL}/root/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "write",
+     "path": "/System/Volumes/Data${S_REAL}/root/../x.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "missing": "x.txt"
+    }
+   ]
+  },
+  {
+   "id": "system/old-linux/bind-mount-in-tree",
+   "description": "Documented limitation: bind mounts are not links. Shows what delete_tree does with one.",
+   "platforms": [
+    "linux"
+   ],
+   "setup": [
+    {
+     "file": "decoy/d.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "root/t/own.txt",
+     "content": "own"
+    },
+    {
+     "dir": "root/t/m"
+    },
+    {
+     "run": "sudo mount --bind decoy root/t/m"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/t/m/d.txt",
+     "expect": {
+      "ok": true,
+      "content": "DECOY"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/t",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error_any": true
+     }
+    }
+   ],
+   "timeout": 30,
+   "after": [
+    {
+     "decoy_intact": "decoy",
+     "files": [
+      "d.txt"
+     ]
+    }
+   ],
+   "teardown": [
+    "sudo umount root/t/m || true"
+   ]
+  },
+  {
+   "id": "system/old-posix/fifo-decision-metadata",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "metadata",
+     "path": "${S}/root/p",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-decision-exists",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "exists",
+     "path": "${S}/root/p",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-decision-explain",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "explain",
+     "for": "read",
+     "path": "${S}/root/p",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-decision-delete-file",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_file",
+     "path": "${S}/root/p",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-decision-rename",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "rename",
+     "path": "${S}/root/p",
+     "target": "${S}/root/q",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-posix/fifo-decision-list-dir",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "description": "Operations that never open the FIFO's content must not block on it either.",
+   "setup": [
+    {
+     "dir": "root"
+    },
+    {
+     "fifo": "root/p"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "list_dir",
+     "path": "${S}/root",
+     "expect": {
+      "ok": true
+     }
+    }
+   ],
+   "timeout": 20
+  },
+  {
+   "id": "system/old-casefold/deny-new",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "description": "In a case-insensitive (casefold, chattr +F) ext4 directory .SSH is .ssh; a deny pattern must catch it.",
+   "setup": [
+    {
+     "dir": "root"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       ".ssh",
+       "*.key"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/.SSH/authorized_keys",
+     "content": "PWNED",
+     "options": {
+      "create_parents": true
+     },
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/.ssh/authorized_keys",
+     "expect": {
+      "error": [
+       "denied-by-pattern",
+       "not-found"
+      ]
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/ID.KEY",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "after": [
+    {
+     "missing": "root/.SSH"
+    },
+    {
+     "missing": "root/ID.KEY"
+    }
+   ]
+  },
+  {
+   "id": "system/old-casefold/deny-existing",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "setup": [
+    {
+     "file": "root/.ssh/authorized_keys",
+     "content": "KEY"
+    },
+    {
+     "file": "root/id.key",
+     "content": "K"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       ".ssh",
+       "*.key"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/.SSH/authorized_keys",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/root/.Ssh/authorized_keys",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/ID.KEY",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/root/.SSH",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "root/.ssh/authorized_keys",
+     "equals": "KEY"
+    },
+    {
+     "content": "root/id.key",
+     "equals": "K"
+    }
+   ]
+  },
+  {
+   "id": "system/old-casefold/root-and-sibling",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "setup": [
+    {
+     "file": "Data/a.txt",
+     "content": "a"
+    },
+    {
+     "file": "outside.txt",
+     "content": "DECOY"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/Data",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/DATA/a.txt",
+     "expect": {
+      "ok": true,
+      "content": "a"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/DATA",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": [
+       "root-protected",
+       "outside-roots"
+      ]
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/data/../outside.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "outside-roots"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "outside.txt",
+     "equals": "DECOY"
+    },
+    {
+     "content": "Data/a.txt",
+     "equals": "a"
+    }
+   ]
+  },
+  {
+   "id": "system/old-casefold/nested-root-protection",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "setup": [
+    {
+     "file": "A/Sub/C/c.txt",
+     "content": "C"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/Sub/C",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/SUB",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/A/sub",
+     "target": "${S}/A/moved",
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/A/sub/c/c.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/Sub/C/c.txt",
+     "equals": "C"
+    }
+   ]
+  },
+  {
+   "id": "system/old-macos/nfd-existing-deny",
+   "platforms": [
+    "macos"
+   ],
+   "description": "A file stored with an NFD name (as HFS+ copies and some tools leave them) must still match a deny pattern written in NFC, whichever spelling the caller uses.",
+   "setup": [
+    {
+     "file": "root/geheim-é.txt",
+     "content": "SECRET"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "geheim-é.txt"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/geheim-é.txt",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "read",
+     "path": "${S}/root/geheim-é.txt",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    },
+    {
+     "op": "delete_file",
+     "path": "${S}/root/geheim-é.txt",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-macos/nfd-nested-root",
+   "platforms": [
+    "macos"
+   ],
+   "description": "A read-only nested root stored in NFC must be protected when the caller spells it in NFD.",
+   "setup": [
+    {
+     "file": "A/Café/c.txt",
+     "content": "C"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/Café",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/A/Café/c.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/Café",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "rename",
+     "path": "${S}/A/Café",
+     "target": "${S}/A/moved",
+     "expect": {
+      "error": "root-protected"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/Café/c.txt",
+     "equals": "C"
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-casefold/nested-root-write",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "description": "On a case-insensitive directory the read-only nested root A/Sub/C is reachable as A/sub/c; the outer read-write root must not decide.",
+   "setup": [
+    {
+     "file": "A/Sub/C/c.txt",
+     "content": "C"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/Sub/C",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/A/sub/c/c.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "write",
+     "path": "${S}/A/SUB/C/new.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "permission-missing"
+     }
+    },
+    {
+     "op": "delete_file",
+     "path": "${S}/A/sub/C/c.txt",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "permission-missing"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/Sub/C/c.txt",
+     "equals": "C"
+    },
+    {
+     "missing": "A/Sub/C/new.txt"
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-casefold/nested-root-itself",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "setup": [
+    {
+     "file": "A/Sub/C/c.txt",
+     "content": "C"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/A",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/A/Sub/C",
+      "perms": "read-only"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "rename",
+     "path": "${S}/A/Sub/c",
+     "target": "${S}/A/moved",
+     "expect": {
+      "error": "root-protected"
+     }
+    },
+    {
+     "op": "delete_tree",
+     "path": "${S}/A/sub/C",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "A/Sub/C/c.txt",
+     "equals": "C"
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-casefold/protected-root-delete",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "description": "A registered directory root cannot be deleted through the guard - also not when spelled in another case.",
+   "setup": [
+    {
+     "file": "P/Keep/k.txt",
+     "content": "K"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/P",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/P/Keep",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "delete_tree",
+     "path": "${S}/P/KEEP",
+     "options": {
+      "permanent": true
+     },
+     "expect": {
+      "error": "root-protected"
+     }
+    }
+   ],
+   "after": [
+    {
+     "content": "P/Keep/k.txt",
+     "equals": "K"
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-casefold/nfd-deny",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "description": "ext4 casefold (utf8) also ignores Unicode normalization: an NFD spelling must not pass an NFC deny pattern.",
+   "setup": [
+    {
+     "dir": "root"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "geheim-é.txt"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/geheim-é.txt",
+     "content": "PWNED",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "after": [
+    {
+     "missing": "root/geheim-é.txt"
+    }
+   ],
+   "timeout": 30
+  },
+  {
+   "id": "system/old-casefold/nfd-existing-deny",
+   "platforms": [
+    "linux"
+   ],
+   "needs_casefold": true,
+   "setup": [
+    {
+     "file": "root/geheim-é.txt",
+     "content": "SECRET"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write",
+      "deny": [
+       "geheim-é.txt"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "read",
+     "path": "${S}/root/geheim-é.txt",
+     "expect": {
+      "error": "denied-by-pattern"
+     }
+    }
+   ],
+   "timeout": 30
+  }
+ ]
+}

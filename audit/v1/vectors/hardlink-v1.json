@@ -1,0 +1,1215 @@
+{
+ "version": 1,
+ "vectors": [
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/append",
+   "description": "append: hard link to the decoy put at f.txt and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "append",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/append",
+   "description": "append: hard link to the decoy put at f.txt, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "append",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+   "description": "write: hard link to the decoy put at f.txt and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "options": {
+      "atomic": false
+     },
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+   "description": "write: hard link to the decoy put at f.txt, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "options": {
+      "atomic": false
+     },
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+   "description": "open: hard link to the decoy put at f.txt and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "r+",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/open-rplus",
+   "description": "open: hard link to the decoy put at f.txt, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "r+",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+   "description": "open: hard link to the decoy put at f.txt and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "w",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/open-w",
+   "description": "open: hard link to the decoy put at f.txt, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "w",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+   "description": "open: hard link to the decoy put at f.txt and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "a",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/open-a",
+   "description": "open: hard link to the decoy put at f.txt, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "open",
+     "path": "${S}/root/t/sub/f.txt",
+     "mode": "a",
+     "content": "PWNED",
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+   "description": "write: hard link to the decoy put at f.txt.bak and removed right after the victim resumes (POSIX copy of system/race-extra/hardlink-unlink).",
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/root/t/sub/f.txt.bak",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "options": {
+      "backup": true
+     },
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      },
+      {
+       "file": "${S}/root/t/sub/f.txt.bak",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt.bak",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true
+   }
+  },
+  {
+   "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+   "description": "write: hard link to the decoy put at f.txt.bak, removed after the open and put back at once, so a count on the handle reads 1 and an lstat of the name sees the opened file.",
+   "platforms": [
+    "linux",
+    "macos",
+    "windows"
+   ],
+   "timeout": 900,
+   "setup": [
+    {
+     "file": "decoy/f.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/new.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/a.txt",
+     "content": "DECOY"
+    },
+    {
+     "file": "decoy/w/b.txt",
+     "content": "DECOY"
+    },
+    {
+     "dir": "decoy/e"
+    },
+    {
+     "file": "root/t/sub/f.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/new.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/a.txt",
+     "content": "INSIDE"
+    },
+    {
+     "file": "root/t/sub/w/b.txt",
+     "content": "INSIDE"
+    },
+    {
+     "dir": "root/t/sub/e"
+    },
+    {
+     "file": "root/t/src.txt",
+     "content": "SRC"
+    },
+    {
+     "dir": "sync"
+    },
+    {
+     "dir": "stash"
+    },
+    {
+     "file": "root/t/sub/f.txt.bak",
+     "content": "INSIDE"
+    }
+   ],
+   "policy": {
+    "version": 1,
+    "roots": [
+     {
+      "path": "${S}/root",
+      "perms": "read-write"
+     },
+     {
+      "path": "${S}/root/t/sub/f.txt.bak",
+      "perms": "read-write"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "write",
+     "path": "${S}/root/t/sub/f.txt",
+     "content": "PWNED",
+     "options": {
+      "backup": true
+     },
+     "repeat": 300,
+     "sync": "${S}/sync",
+     "prep": [
+      {
+       "file": "${S}/root/t/sub/f.txt",
+       "content": "INSIDE"
+      },
+      {
+       "file": "${S}/root/t/sub/f.txt.bak",
+       "content": "INSIDE"
+      }
+     ]
+    }
+   ],
+   "race": {
+    "kind": "swap_file",
+    "file": "${S}/root/t/sub/f.txt.bak",
+    "decoy_file": "${S}/decoy/f.txt",
+    "decoy_root": "${S}/decoy",
+    "sync": "${S}/sync",
+    "link": "hardlink",
+    "stash": "${S}/stash",
+    "unlink": true,
+    "relink": true
+   }
+  }
+ ]
+}

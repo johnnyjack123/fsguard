@@ -1,0 +1,20 @@
+safe   delete_file (unlink after the last check): guard returned io-error: fsguard: delete_file %TEMP%\fsguard-audit-mCHOgJ\root\t\sub\f.txt: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-mCHOgJ\root\t\sub' -> '%TEMP%\fsguard-audit-mCHOgJ\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (unlink of a file inside sub): guard returned io-error: fsguard: delete_tree %TEMP%\fsguard-audit-4ra4HA\root\t: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-4ra4HA\root\t\sub' -> '%TEMP%\fsguard-audit-4ra4HA\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (rmdir of an emptied subfolder): guard returned io-error: fsguard: delete_tree %TEMP%\fsguard-audit-b8JUev\root\t: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-b8JUev\root\t\sub' -> '%TEMP%\fsguard-audit-b8JUev\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_dir (rmdir after the last check): guard returned io-error: fsguard: delete_dir %TEMP%\fsguard-audit-ajTMPn\root\t\sub\e: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-ajTMPn\root\t\sub' -> '%TEMP%\fsguard-audit-ajTMPn\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, destination parent swapped (overwrite): guard returned io-error: fsguard: rename %TEMP%\fsguard-audit-ln9yog\root\t\src.txt: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-ln9yog\root\t\sub' -> '%TEMP%\fsguard-audit-ln9yog\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, source parent swapped: guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   create_dir: guard returned io-error: fsguard: create_dir %TEMP%\fsguard-audit-EAFUFV\root\t\sub\nd: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-EAFUFV\root\t\sub' -> '%TEMP%\fsguard-audit-EAFUFV\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (create, non-atomic): guard returned io-error: fsguard: write %TEMP%\fsguard-audit-BCY0EI\root\t\sub\new.txt: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-BCY0EI\root\t\sub' -> '%TEMP%\fsguard-audit-BCY0EI\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (atomic, commit rename): guard returned io-error: fsguard: write %TEMP%\fsguard-audit-S7ZhI4\root\t\sub\f.txt: I/O error: EPERM: operation not permitted, rename '%TEMP%\fsguard-audit-S7ZhI4\root\t\sub' -> '%TEMP%\fsguard-audit-S7ZhI4\stash\sub.real'
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   copy (destination commit rename): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
