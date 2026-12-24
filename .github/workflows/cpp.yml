@@ -38,6 +38,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps: &cpp-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The test helper ships a copy of the confinement catalogue (spec 13.2); it must not drift.
+      - run: cmp conformance/confinement/catalogue.json cpp/src/testing/catalogue.json
+        shell: bash
       - name: configure
         shell: bash
         run: |

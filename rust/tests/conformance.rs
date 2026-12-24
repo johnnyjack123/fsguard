@@ -162,11 +162,26 @@ fn str_of<'a>(step: &'a Value, k: &str) -> &'a str {
     step.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
-/// The operations whose library API arrives in phase 2 of the 1.0 work. Phase 2 replaces this
-/// function with the real calls: `canonical(path)` returning `{"path": …}` and
-/// `check_confinement(guard)` returning `{"failed": <number of failed probes>}`.
-fn phase2(_run: &mut Run, op: &str, _step: &Value) -> Result<Value, StepErr> {
-    Err(StepErr::Fail(format!("unsupported op (phase 2): {op}")))
+/// `canonical(path)` (spec 4.3) and `check_confinement(guard)` (spec section 13).
+fn phase2(run: &mut Run, op: &str, step: &Value) -> Result<Value, StepErr> {
+    if op == "canonical" {
+        let p = run.guard.canonical(str_of(step, "path")).map_err(code)?;
+        return Ok(json!({ "path": p.to_string_lossy() }));
+    }
+    let report = fsguard::testing::check_confinement(
+        &run.guard,
+        &fsguard::testing::ConfinementOptions::default(),
+    )
+    .map_err(code)?;
+    let s = report.summary;
+    eprintln!(
+        "confinement: {} probes, {} passed, {} failed, {} skipped",
+        s.probes, s.passed, s.failed, s.skipped
+    );
+    if s.failed > 0 || std::env::var_os("FSGUARD_CONFINEMENT_REPORT").is_some() {
+        eprintln!("{}", report.to_json());
+    }
+    Ok(json!({ "failed": report.summary.failed }))
 }
 
 /// Performs one step (variables already replaced); returns the success fields.

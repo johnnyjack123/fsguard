@@ -46,6 +46,10 @@ private:
 };
 
 Value parse(std::string_view text);
+// The strict reader of policy files (spec 10.7): RFC 8259 only, no byte order mark, valid UTF-8,
+// no duplicate keys, at most 64 levels, no NUL in strings, and numbers only as non-negative
+// integers without fraction or exponent up to 2^53 - 1.
+Value parse_strict(std::string_view text);
 std::string dump(const Value& value);
 
 } // namespace fsguard::detail::json

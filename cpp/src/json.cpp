@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #include "json.hpp"
 
+#include "internal.hpp"
+
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -22,10 +24,13 @@ namespace {
 
 // Deeply nested documents would otherwise exhaust the stack.
 constexpr int kMaxDepth = 256;
+// Policies (spec 10.7): at most 64 levels and integers up to 2^53 - 1.
+constexpr int kStrictDepth = 64;
+constexpr std::int64_t kMaxInt = (std::int64_t(1) << 53) - 1;
 
 class Parser {
 public:
-    explicit Parser(std::string_view text) : text_(text) {}
+    Parser(std::string_view text, bool strict) : text_(text), strict_(strict) {}
 
     Value document() {
         Value v = value(0);
@@ -38,6 +43,7 @@ public:
 
 private:
     std::string_view text_;
+    bool strict_ = false;
     std::size_t pos_ = 0;
 
     [[noreturn]] void error(const std::string& message) const { throw ParseError(message, pos_); }
@@ -71,6 +77,9 @@ private:
         }
         char c = text_[pos_];
         Value v;
+        if (strict_ && (c == '{' || c == '[') && depth + 1 > kStrictDepth) {
+            error("nesting deeper than 64 levels");
+        }
         if (c == '{') {
             v.type = Type::object;
             ++pos_;
@@ -84,7 +93,12 @@ private:
                 if (pos_ >= text_.size() || text_[pos_] != '"') {
                     error("expected a string key");
                 }
+                std::size_t at = pos_;
                 std::string key = string_literal();
+                if (strict_ && v.find(key) != nullptr) {
+                    pos_ = at;
+                    error("duplicate key \"" + key + "\"");
+                }
                 skip_ws();
                 if (pos_ >= text_.size() || text_[pos_] != ':') {
                     error("expected ':'");
@@ -190,6 +204,16 @@ private:
             }
         }
         std::string literal(text_.substr(start, pos_ - start));
+        if (strict_) {
+            if (!integral || literal[0] == '-') {
+                pos_ = start;
+                error("number " + literal + " is not a non-negative integer without fraction or exponent");
+            }
+            if (literal.size() > 16 || std::strtoll(literal.c_str(), nullptr, 10) > kMaxInt) {
+                pos_ = start;
+                error("number " + literal + " is larger than 2^53 - 1");
+            }
+        }
         Value v;
         v.type = Type::number;
         v.number = std::strtod(literal.c_str(), nullptr);
@@ -252,6 +276,9 @@ private:
             }
             unsigned char c = static_cast<unsigned char>(text_[pos_++]);
             if (c == '"') {
+                if (strict_ && out.find('\0') != std::string::npos) {
+                    error("NUL character in a string");
+                }
                 return out;
             }
             if (c < 0x20) {
@@ -369,7 +396,18 @@ Value parse(std::string_view text) {
         static_cast<unsigned char>(text[1]) == 0xBB && static_cast<unsigned char>(text[2]) == 0xBF) {
         text.remove_prefix(3);
     }
-    return Parser(text).document();
+    return Parser(text, false).document();
+}
+
+Value parse_strict(std::string_view text) {
+    if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF &&
+        static_cast<unsigned char>(text[1]) == 0xBB && static_cast<unsigned char>(text[2]) == 0xBF) {
+        throw ParseError("policy JSON must not start with a byte order mark", 0);
+    }
+    if (!valid_utf8(text)) {
+        throw ParseError("policy JSON is not valid UTF-8", 0);
+    }
+    return Parser(text, true).document();
 }
 
 std::string dump(const Value& value) {

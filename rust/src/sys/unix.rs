@@ -10,7 +10,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use super::{race, temp_name, Create, Info, Kind, Loc, OpenSpec};
+use super::{race, special, temp_name, Create, Id, Info, Kind, Loc, Mode, OpenSpec};
 
 fn cstr(s: &OsStr) -> io::Result<CString> {
     CString::new(s.as_bytes()).map_err(|_| io::ErrorKind::InvalidInput.into())
@@ -32,10 +32,17 @@ fn own(fd: libc::c_int) -> io::Result<OwnedFd> {
 
 const DIR_FLAGS: libc::c_int = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC;
 
-fn open_base(base: &Path) -> io::Result<OwnedFd> {
+fn open_base(base: &Path, id: Option<Id>) -> io::Result<OwnedFd> {
     let c = cstr(base.as_os_str())?;
     // SAFETY: valid C string.
-    own(unsafe { libc::open(c.as_ptr(), DIR_FLAGS) })
+    let fd = own(unsafe { libc::open(c.as_ptr(), DIR_FLAGS) })?;
+    if let Some(id) = id {
+        let i = fstat(fd.as_raw_fd())?;
+        if (i.dev, u128::from(i.ino)) != id {
+            return Err(race("a root was replaced after registration"));
+        }
+    }
+    Ok(fd)
 }
 
 /// Links and escapes during the walk mean the file system changed after the check.
@@ -111,8 +118,8 @@ fn openat2_beneath(dir: &OwnedFd, comps: &[OsString]) -> io::Result<OwnedFd> {
 }
 
 /// Opens the directory `base/comps` without following any link below `base`.
-fn walk(base: &Path, comps: &[OsString]) -> io::Result<OwnedFd> {
-    let fd = open_base(base)?;
+fn walk(base: &Path, id: Option<Id>, comps: &[OsString]) -> io::Result<OwnedFd> {
+    let fd = open_base(base, id)?;
     if comps.is_empty() {
         return Ok(fd);
     }
@@ -141,38 +148,110 @@ fn walk(base: &Path, comps: &[OsString]) -> io::Result<OwnedFd> {
 
 fn open_parent(loc: &Loc) -> io::Result<OwnedFd> {
     let n = loc.rel.len();
-    walk(&loc.base, &loc.rel[..n.saturating_sub(1)])
+    walk(&loc.base, loc.base_id, &loc.rel[..n.saturating_sub(1)])
 }
 
-fn info_from(st: &libc::stat) -> Info {
-    let kind = match st.st_mode & libc::S_IFMT {
-        libc::S_IFREG => Kind::File,
-        libc::S_IFDIR => Kind::Dir,
-        libc::S_IFLNK => Kind::Link,
+/// A stat result with the inode kept separately (Info has no room for it).
+struct Stat {
+    info: Info,
+    ino: u64,
+}
+
+impl std::ops::Deref for Stat {
+    type Target = Info;
+    fn deref(&self) -> &Info {
+        &self.info
+    }
+}
+
+// `mode_t` is `u16` on macOS and `u32` on Linux.
+#[allow(clippy::unnecessary_cast)]
+fn kind_of_mode(mode: u32) -> Kind {
+    match mode & libc::S_IFMT as u32 {
+        m if m == libc::S_IFREG as u32 => Kind::File,
+        m if m == libc::S_IFDIR as u32 => Kind::Dir,
+        m if m == libc::S_IFLNK as u32 => Kind::Link,
         _ => Kind::Other,
-    };
-    #[allow(clippy::unnecessary_cast)]
+    }
+}
+
+#[allow(clippy::unnecessary_cast)]
+fn stat_from(st: &libc::stat) -> Stat {
+    let kind = kind_of_mode(st.st_mode as u32);
     let modified = if st.st_mtime >= 0 {
         Some(UNIX_EPOCH + Duration::new(st.st_mtime as u64, st.st_mtime_nsec as u32))
     } else {
         None
     };
-    #[allow(clippy::unnecessary_cast)]
-    Info {
-        kind,
-        size: if kind == Kind::File {
-            st.st_size as u64
-        } else {
-            0
+    Stat {
+        info: Info {
+            kind,
+            size: if kind == Kind::File {
+                st.st_size as u64
+            } else {
+                0
+            },
+            nlink: st.st_nlink as u64,
+            modified,
+            readonly: st.st_mode & 0o222 == 0,
+            mode: (st.st_mode & 0o7777) as u32,
+            dev: st.st_dev as u64,
+            mount_root: false,
         },
-        nlink: st.st_nlink as u64,
-        modified,
-        readonly: st.st_mode & 0o222 == 0,
+        ino: st.st_ino as u64,
     }
 }
 
-fn fstatat(dir: &OwnedFd, name: &OsStr) -> io::Result<Info> {
+/// `fstatat` without following a link; on Linux through `statx`, which also reports mount roots
+/// (a bind mount of the same file system has the same `st_dev`).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn fstatat_full(dir: &OwnedFd, name: &OsStr) -> io::Result<Stat> {
     let c = cstr(name)?;
+    // SAFETY: zeroed POD out parameter.
+    let mut sx: libc::statx = unsafe { std::mem::zeroed() };
+    let r = unsafe {
+        libc::statx(
+            dir.as_raw_fd(),
+            c.as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW,
+            libc::STATX_BASIC_STATS,
+            &mut sx,
+        )
+    };
+    if r != 0 {
+        let e = io::Error::last_os_error();
+        if e.raw_os_error() == Some(libc::ENOSYS) {
+            return fstatat_plain(dir, &c);
+        }
+        return Err(e);
+    }
+    let mode = u32::from(sx.stx_mode);
+    let kind = kind_of_mode(mode);
+    let modified = (sx.stx_mtime.tv_sec >= 0)
+        .then(|| UNIX_EPOCH + Duration::new(sx.stx_mtime.tv_sec as u64, sx.stx_mtime.tv_nsec));
+    let mount_attr = libc::STATX_ATTR_MOUNT_ROOT as u64;
+    Ok(Stat {
+        info: Info {
+            kind,
+            size: if kind == Kind::File { sx.stx_size } else { 0 },
+            nlink: u64::from(sx.stx_nlink),
+            modified,
+            readonly: mode & 0o222 == 0,
+            mode: mode & 0o7777,
+            dev: libc::makedev(sx.stx_dev_major, sx.stx_dev_minor) as u64,
+            mount_root: sx.stx_attributes_mask & mount_attr != 0
+                && sx.stx_attributes & mount_attr != 0,
+        },
+        ino: sx.stx_ino,
+    })
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn fstatat_full(dir: &OwnedFd, name: &OsStr) -> io::Result<Stat> {
+    fstatat_plain(dir, &cstr(name)?)
+}
+
+fn fstatat_plain(dir: &OwnedFd, c: &CStr) -> io::Result<Stat> {
     // SAFETY: zeroed POD out parameter.
     let mut st: libc::stat = unsafe { std::mem::zeroed() };
     check(unsafe {
@@ -183,23 +262,193 @@ fn fstatat(dir: &OwnedFd, name: &OsStr) -> io::Result<Info> {
             libc::AT_SYMLINK_NOFOLLOW,
         )
     })?;
-    Ok(info_from(&st))
+    Ok(stat_from(&st))
 }
 
-fn fstat(fd: RawFd) -> io::Result<Info> {
+fn fstatat(dir: &OwnedFd, name: &OsStr) -> io::Result<Info> {
+    fstatat_full(dir, name).map(|s| s.info)
+}
+
+fn fstat_full(fd: RawFd) -> io::Result<Stat> {
     // SAFETY: zeroed POD out parameter.
     let mut st: libc::stat = unsafe { std::mem::zeroed() };
     check(unsafe { libc::fstat(fd, &mut st) })?;
-    Ok(info_from(&st))
+    Ok(stat_from(&st))
 }
 
+struct FdInfo {
+    dev: u64,
+    ino: u64,
+}
+
+fn fstat(fd: RawFd) -> io::Result<FdInfo> {
+    let s = fstat_full(fd)?;
+    Ok(FdInfo {
+        dev: s.info.dev,
+        ino: s.ino,
+    })
+}
+
+/// The identity of the entry at `p`, not following a final link; `None` if it does not exist.
+pub(crate) fn identity(p: &Path) -> io::Result<Option<Id>> {
+    match std::fs::symlink_metadata(p) {
+        Ok(m) => {
+            use std::os::unix::fs::MetadataExt;
+            Ok(Some((m.dev(), u128::from(m.ino()))))
+        }
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT) | Some(libc::ENOTDIR)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// The platform canonicalization of spec 4.3 step 3 with stored names (step 5).
+#[cfg(target_os = "macos")]
+pub(crate) fn canonicalize(p: &Path) -> io::Result<PathBuf> {
+    let c = cstr(p.as_os_str())?;
+    // O_NONBLOCK: the path may name a FIFO, which must not block. O_EVTONLY needs no read
+    // permission.
+    let mut fd = None;
+    for flags in [libc::O_RDONLY, libc::O_EVTONLY] {
+        // SAFETY: valid C string.
+        let r = unsafe { libc::open(c.as_ptr(), flags | libc::O_NONBLOCK | libc::O_CLOEXEC) };
+        if r >= 0 {
+            // SAFETY: a fresh descriptor.
+            fd = Some(unsafe { OwnedFd::from_raw_fd(r) });
+            break;
+        }
+    }
+    let Some(fd) = fd else {
+        return std::fs::canonicalize(p);
+    };
+    let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
+    // SAFETY: F_GETPATH writes at most PATH_MAX bytes and a NUL into the buffer.
+    if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETPATH, buf.as_mut_ptr()) } < 0 {
+        return std::fs::canonicalize(p);
+    }
+    let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+    buf.truncate(len);
+    Ok(PathBuf::from(OsString::from_vec(buf)))
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn canonicalize(p: &Path) -> io::Result<PathBuf> {
+    let c = std::fs::canonicalize(p)?;
+    let (prefix, mut comps) = crate::path::split_abs(&c);
+    for i in 0..comps.len() {
+        let dir = crate::path::join_abs(&prefix, &comps[..i]);
+        if case_insensitive_dir(&dir) {
+            if let Some(s) = lookup_stored(&dir, &comps[i]) {
+                comps[i] = s;
+            }
+        }
+    }
+    Ok(crate::path::join_abs(&prefix, &comps))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub(crate) fn canonicalize(p: &Path) -> io::Result<PathBuf> {
     std::fs::canonicalize(p)
 }
 
-/// The stored spelling of an entry's name on case-insensitive volumes (macOS), not following it.
+/// Whether a directory can reach an entry through another spelling: the casefold attribute of
+/// ext4 and f2fs, or a case-insensitive file system (spec 4.3 step 5).
+#[cfg(target_os = "linux")]
+fn case_insensitive_dir(dir: &Path) -> bool {
+    const FS_CASEFOLD_FL: libc::c_int = 0x4000_0000;
+    const INSENSITIVE: &[i64] = &[
+        0x4d44,                // vfat, msdos
+        0x2011_bab0,           // exfat
+        0xff53_4d42u32 as i64, // cifs
+        0xfe53_4d42u32 as i64, // smb3
+        0x517b,                // smbfs
+        0x7366_746e,           // ntfs3
+        0x5346_544e,           // ntfs
+        0x9660,                // iso9660
+        0x4244,                // hfs
+        0x482b,                // hfsplus
+    ];
+    let Ok(c) = cstr(dir.as_os_str()) else {
+        return false;
+    };
+    // SAFETY: valid C string.
+    let Ok(fd) = own(unsafe { libc::open(c.as_ptr(), DIR_FLAGS | libc::O_NONBLOCK) }) else {
+        return false;
+    };
+    // SAFETY: zeroed POD out parameter.
+    let mut sf: libc::statfs = unsafe { std::mem::zeroed() };
+    #[allow(clippy::unnecessary_cast)]
+    if unsafe { libc::fstatfs(fd.as_raw_fd(), &mut sf) } == 0
+        && INSENSITIVE.contains(&(sf.f_type as i64 & 0xffff_ffff))
+    {
+        return true;
+    }
+    let mut flags: libc::c_int = 0;
+    // SAFETY: FS_IOC_GETFLAGS writes an int-sized flag word into `flags` (despite its name).
+    let r = unsafe { libc::ioctl(fd.as_raw_fd(), libc::FS_IOC_GETFLAGS, &mut flags) };
+    r == 0 && flags & FS_CASEFOLD_FL != 0
+}
+
+/// The stored name of `name` in `dir`: the name itself if an entry has exactly that name, else
+/// the entry with the same inode (and a name equal under the folding).
+#[cfg(target_os = "linux")]
+fn lookup_stored(dir: &Path, name: &OsStr) -> Option<OsString> {
+    let fd = open_base(dir, None).ok()?;
+    let target = fstatat_full(&fd, name).ok()?.ino;
+    let want = crate::fold::fold_os(name);
+    let mut by_inode = None;
+    for (n, ino) in read_names(&fd).ok()? {
+        if n == name {
+            return Some(n);
+        }
+        if ino == target && by_inode.is_none() && crate::fold::fold_os(&n) == want {
+            by_inode = Some(n);
+        }
+    }
+    // Short-name aliases (vfat) fold differently from the long name; fall back to the inode.
+    by_inode.or_else(|| {
+        read_names(&fd)
+            .ok()?
+            .into_iter()
+            .find(|(_, ino)| *ino == target)
+            .map(|(n, _)| n)
+    })
+}
+
+/// Names and inode numbers of a directory's entries without `.` and `..`.
+fn read_names(fd: &OwnedFd) -> io::Result<Vec<(OsString, u64)>> {
+    // SAFETY: fdopendir takes ownership of the duplicated descriptor; closedir releases it.
+    let dup = check(unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) })?;
+    let dirp = unsafe { libc::fdopendir(dup) };
+    if dirp.is_null() {
+        let e = io::Error::last_os_error();
+        unsafe { libc::close(dup) };
+        return Err(e);
+    }
+    // The duplicate shares its read position with `fd`: an earlier listing left it at the end.
+    unsafe { libc::rewinddir(dirp) };
+    let mut names = Vec::new();
+    loop {
+        let ent = unsafe { libc::readdir(dirp) };
+        if ent.is_null() {
+            break;
+        }
+        // SAFETY: readdir returned a valid entry that lives until the next call.
+        let (name, ino) = unsafe { (CStr::from_ptr((*ent).d_name.as_ptr()), (*ent).d_ino) };
+        let b = name.to_bytes();
+        if b == b"." || b == b".." {
+            continue;
+        }
+        #[allow(clippy::unnecessary_cast)]
+        names.push((OsString::from_vec(b.to_vec()), ino as u64));
+    }
+    unsafe { libc::closedir(dirp) };
+    Ok(names)
+}
+
+/// The stored spelling of an existing entry's name, not following it (spec 4.3 step 5).
 #[cfg(target_os = "macos")]
-pub(crate) fn on_disk_name(full: &Path) -> Option<OsString> {
+pub(crate) fn stored_name(dir: &Path, name: &OsStr) -> Option<OsString> {
+    let full = dir.join(name);
     let c = cstr(full.as_os_str()).ok()?;
     // SAFETY: attrlist is POD.
     let mut al: libc::attrlist = unsafe { std::mem::zeroed() };
@@ -228,15 +477,24 @@ pub(crate) fn on_disk_name(full: &Path) -> Option<OsString> {
     Some(OsString::from_vec(bytes.to_vec()))
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn on_disk_name(_full: &Path) -> Option<OsString> {
+#[cfg(target_os = "linux")]
+pub(crate) fn stored_name(dir: &Path, name: &OsStr) -> Option<OsString> {
+    if case_insensitive_dir(dir) {
+        lookup_stored(dir, name)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub(crate) fn stored_name(_dir: &Path, _name: &OsStr) -> Option<OsString> {
     None
 }
 
 pub(crate) fn lstat(loc: &Loc) -> io::Result<Option<Info>> {
     if loc.rel.is_empty() {
-        let fd = open_base(&loc.base)?;
-        return fstat(fd.as_raw_fd()).map(Some);
+        let fd = open_base(&loc.base, loc.base_id)?;
+        return fstat_full(fd.as_raw_fd()).map(|s| Some(s.info));
     }
     let dir = match open_parent(loc) {
         Ok(d) => d,
@@ -254,8 +512,14 @@ pub(crate) fn lstat(loc: &Loc) -> io::Result<Option<Info>> {
 
 pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, bool)> {
     let dir = open_parent(loc)?;
-    let name = cstr(loc.name())?;
-    let mut flags = libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NOCTTY;
+    open_in(&dir, loc.name(), spec)
+}
+
+/// Opens `name` in `dir` without following a link and without blocking (a FIFO must never hang
+/// the program), then checks the type on the descriptor (spec 8).
+fn open_in(dir: &OwnedFd, name_os: &OsStr, spec: &OpenSpec) -> io::Result<(File, Info, bool)> {
+    let name = cstr(name_os)?;
+    let mut flags = libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NOCTTY | libc::O_NONBLOCK;
     flags |= match (spec.read, spec.write || spec.append) {
         (true, true) => libc::O_RDWR,
         (false, true) => libc::O_WRONLY,
@@ -266,14 +530,25 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
     }
     let open = |extra: libc::c_int| -> io::Result<OwnedFd> {
         // SAFETY: valid descriptor and C string.
-        own(unsafe {
+        let r = own(unsafe {
             libc::openat(
                 dir.as_raw_fd(),
                 name.as_ptr(),
                 flags | extra,
-                0o666 as libc::c_uint,
+                spec.mode as libc::c_uint,
             )
-        })
+        });
+        match r {
+            // A FIFO without a reader (ENXIO) or a socket cannot be opened.
+            Err(e)
+                if extra & libc::O_EXCL == 0
+                    && e.raw_os_error() != Some(libc::ENOENT)
+                    && fstatat(dir, name_os).is_ok_and(|i| i.kind == Kind::Other) =>
+            {
+                Err(special())
+            }
+            r => r,
+        }
     };
     let (fd, created) = match spec.create {
         Create::No => (open(0)?, false),
@@ -292,15 +567,25 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
             }
         },
     };
-    let inf = fstat(fd.as_raw_fd())?;
+    let inf = fstat_full(fd.as_raw_fd())?.info;
+    if inf.kind == Kind::Other {
+        return Err(special());
+    }
+    // SAFETY: valid descriptor; clears O_NONBLOCK again for normal I/O.
+    unsafe {
+        let fl = libc::fcntl(fd.as_raw_fd(), libc::F_GETFL);
+        if fl >= 0 {
+            libc::fcntl(fd.as_raw_fd(), libc::F_SETFL, fl & !libc::O_NONBLOCK);
+        }
+    }
     Ok((File::from(fd), inf, created))
 }
 
-pub(crate) fn mkdir(loc: &Loc) -> io::Result<()> {
+pub(crate) fn mkdir(loc: &Loc, mode: u32) -> io::Result<()> {
     let dir = open_parent(loc)?;
     let c = cstr(loc.name())?;
     // SAFETY: valid descriptor and C string.
-    check(unsafe { libc::mkdirat(dir.as_raw_fd(), c.as_ptr(), 0o777) }).map(|_| ())
+    check(unsafe { libc::mkdirat(dir.as_raw_fd(), c.as_ptr(), mode as libc::mode_t) }).map(|_| ())
 }
 
 fn unlinkat(dir: &OwnedFd, name: &OsStr, is_dir: bool) -> io::Result<()> {
@@ -396,36 +681,15 @@ pub(crate) struct Dir {
 
 pub(crate) fn open_dir(loc: &Loc) -> io::Result<Dir> {
     Ok(Dir {
-        fd: walk(&loc.base, &loc.rel)?,
+        fd: walk(&loc.base, loc.base_id, &loc.rel)?,
     })
 }
 
 impl Dir {
     pub fn entries(&self) -> io::Result<Vec<(OsString, Info)>> {
-        // SAFETY: fdopendir takes ownership of the duplicated descriptor; closedir releases it.
-        let dup = check(unsafe { libc::fcntl(self.fd.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) })?;
-        let dirp = unsafe { libc::fdopendir(dup) };
-        if dirp.is_null() {
-            let e = io::Error::last_os_error();
-            unsafe { libc::close(dup) };
-            return Err(e);
-        }
-        let mut names = Vec::new();
-        loop {
-            let ent = unsafe { libc::readdir(dirp) };
-            if ent.is_null() {
-                break;
-            }
-            let name = unsafe { CStr::from_ptr((*ent).d_name.as_ptr()) };
-            let b = name.to_bytes();
-            if b == b"." || b == b".." {
-                continue;
-            }
-            names.push(OsString::from_vec(b.to_vec()));
-        }
-        unsafe { libc::closedir(dirp) };
+        let names = read_names(&self.fd)?;
         let mut out = Vec::with_capacity(names.len());
-        for n in names {
+        for (n, _) in names {
             match fstatat(&self.fd, &n) {
                 Ok(i) => out.push((n, i)),
                 Err(e) if e.raw_os_error() == Some(libc::ENOENT) => {}
@@ -444,6 +708,23 @@ impl Dir {
     pub fn remove(&self, name: &OsStr, dir: bool) -> io::Result<()> {
         unlinkat(&self.fd, name, dir)
     }
+
+    /// Opens a regular file in this directory for reading (no link, no FIFO).
+    pub fn open_read(&self, name: &OsStr) -> io::Result<(File, Info)> {
+        let spec = OpenSpec {
+            read: true,
+            write: false,
+            append: false,
+            create: Create::No,
+            mode: 0o666,
+        };
+        open_in(&self.fd, name, &spec).map(|(f, i, _)| (f, i))
+    }
+
+    /// The device of this directory.
+    pub fn dev(&self) -> io::Result<u64> {
+        fstat(self.fd.as_raw_fd()).map(|i| i.dev)
+    }
 }
 
 pub(crate) fn list(loc: &Loc) -> io::Result<Vec<(OsString, Info)>> {
@@ -455,36 +736,54 @@ pub(crate) fn write_atomic(
     src: &mut dyn Read,
     replace: bool,
     fsync: bool,
+    mode: Mode,
 ) -> io::Result<u64> {
     let dir = open_parent(loc)?;
-    let existing_mode = fstatat_mode(&dir, loc.name());
+    let existing = fstatat(&dir, loc.name()).ok();
+    if existing.as_ref().is_some_and(|i| i.kind == Kind::Other) {
+        return Err(special());
+    }
+    // A private file never becomes readable by others, not even for a moment: the temporary file
+    // starts as 0600 and gets its final bits with fchmod before the rename (spec 6.2).
+    let bits = match mode {
+        Mode::Exact(b) => Some(b & 0o777),
+        Mode::Keep => existing
+            .as_ref()
+            .filter(|i| i.kind == Kind::File)
+            .map(|i| i.mode & 0o777),
+    };
     for _ in 0..16 {
         let tmp = temp_name(loc.name(), "tmp");
         let c = cstr(&tmp)?;
+        let create_mode = if bits.is_some() { 0o600 } else { 0o666 };
         // SAFETY: valid descriptor and C string.
         let fd = match own(unsafe {
             libc::openat(
                 dir.as_raw_fd(),
                 c.as_ptr(),
                 libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-                0o666 as libc::c_uint,
+                create_mode as libc::c_uint,
             )
         }) {
             Ok(fd) => fd,
             Err(e) if e.raw_os_error() == Some(libc::EEXIST) => continue,
             Err(e) => return Err(e),
         };
-        if let Some(mode) = existing_mode {
-            // SAFETY: valid descriptor.
-            unsafe { libc::fchmod(fd.as_raw_fd(), mode) };
-        }
         let mut f = File::from(fd);
         let res = (|| {
+            if let Some(b) = bits {
+                // SAFETY: valid descriptor.
+                check(unsafe { libc::fchmod(f.as_raw_fd(), b as libc::mode_t) })?;
+            }
             let n = io::copy(src, &mut f)?;
             if fsync {
                 f.sync_all()?;
             }
             drop(f);
+            // A FIFO that appeared at the target meanwhile is never replaced.
+            if fstatat(&dir, loc.name()).is_ok_and(|i| i.kind == Kind::Other) {
+                return Err(special());
+            }
             rename_at(&dir, &tmp, &dir, loc.name(), replace)?;
             if fsync {
                 // SAFETY: valid descriptor.
@@ -498,21 +797,6 @@ pub(crate) fn write_atomic(
         return res;
     }
     Err(io::ErrorKind::AlreadyExists.into())
-}
-
-fn fstatat_mode(dir: &OwnedFd, name: &OsStr) -> Option<libc::mode_t> {
-    let c = cstr(name).ok()?;
-    // SAFETY: zeroed POD out parameter.
-    let mut st: libc::stat = unsafe { std::mem::zeroed() };
-    let r = unsafe {
-        libc::fstatat(
-            dir.as_raw_fd(),
-            c.as_ptr(),
-            &mut st,
-            libc::AT_SYMLINK_NOFOLLOW,
-        )
-    };
-    (r == 0 && st.st_mode & libc::S_IFMT == libc::S_IFREG).then_some(st.st_mode & 0o7777)
 }
 
 /// Linux Landlock (spec section 11). `rules` are (path, is_file, perm bits).

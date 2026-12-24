@@ -13,6 +13,7 @@
 #include "vector_format.hpp"
 
 #include <fsguard/fsguard.hpp>
+#include <fsguard/testing.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -280,6 +281,8 @@ std::vector<std::string> detect_capabilities() {
 // ---- one vector
 
 // The result of one operation: success fields, or the fsguard error code.
+std::string env(const char* name);
+
 struct Outcome {
     bool ok = false;
     json::Value fields;
@@ -528,18 +531,30 @@ private:
         }
     }
 
-    // The operations whose library API arrives in phase 2 of the 1.0 work. Phase 2 replaces this
-    // function with the real calls: canonical(path) setting "path", and check_confinement(guard)
-    // setting "failed" (the number of failed probes).
-    void phase2(const std::string& op, const json::Value& /*step*/, json::Value& /*result*/) {
-        throw Failure("unsupported op (phase 2): " + op);
+    // canonical(path) (spec 4.3) and check_confinement(guard) (spec section 13).
+    void phase2(const std::string& op, const json::Value& step, json::Value& result) {
+        result.type = json::Type::object;
+        if (op == "canonical") {
+            fs::path p = guard_->canonical(fsguard::u8path(str_field(step, "path")));
+            result.object.emplace_back("path", string_value(fsguard::to_utf8(p)));
+            return;
+        }
+        fsguard::testing::ConfinementReport report = fsguard::testing::check_confinement(*guard_);
+        const auto& s = report.summary;
+        std::cerr << "confinement: " << s.probes << " probes, " << s.passed << " passed, " << s.failed
+                  << " failed, " << s.skipped << " skipped\n";
+        if (s.failed > 0 || !env("FSGUARD_CONFINEMENT_REPORT").empty()) {
+            std::cerr << report.to_json() << "\n";
+        }
+        result.object.emplace_back("failed", int_value(s.failed));
     }
 
     // add_root builds RootOptions itself (the C++ API has no root-from-JSON entry point), so keys
     // it does not map must not be dropped silently.
     void add_root(const json::Value& root) {
-        static const vector_format::Names known = {"path", "perms", "name", "deny", "quota_bytes", "create",
-                                                   "backup"};
+        static const vector_format::Names known = {"path",   "perms",  "name",
+                                                   "deny",   "quota_bytes", "create",
+                                                   "backup", "allow_filesystem_root"};
         for (const auto& m : root.object) {
             if (!vector_format::has(known, m.first)) {
                 throw Failure("add_root: root key '" + m.first + "' is not supported by the C++ runner");
@@ -555,6 +570,7 @@ private:
         o.quota_bytes = opt_u64(&root, "quota_bytes");
         o.create = opt_bool(&root, "create").value_or(false);
         o.backup = opt_bool(&root, "backup").value_or(false);
+        o.allow_filesystem_root = opt_bool(&root, "allow_filesystem_root").value_or(false);
         guard_->add_root(fsguard::u8path(str_field(root, "path")), perms_of(get(root, "perms")), o);
     }
 

@@ -58,6 +58,16 @@ are revoked on drop, a private temp root that is removed when the last clone of 
 dropped, quotas, backups before overwrite, a trash directory instead of deleting, an ownership
 marker for recursive deletes, and `apply_kernel_sandbox` (Linux Landlock).
 
+`describe()` returns the configuration and `canonical(path)` the resolved spelling of a path. With
+the feature `testing`, `fsguard::testing::assert_confined(&guard)` and `check_confinement` attack a
+mirror of the guard's roots in a scratch directory with the probe catalogue of spec section 13
+(shipped inside the crate); they never touch the guard's own roots:
+
+```toml
+[dev-dependencies]
+fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0", features = ["testing"] }
+```
+
 ## Guarantees per platform
 
 | platform | level | how |

@@ -460,7 +460,8 @@ fn delete_tree_marker_and_limits() {
             },
         )
         .unwrap();
-    assert_eq!((stats.files, stats.dirs, stats.bytes), (6, 1, 50));
+    // The marker counts as a file with its 22 bytes (spec 6.4).
+    assert_eq!((stats.files, stats.dirs, stats.bytes), (6, 1, 72));
     assert!(!root.join("cache").exists());
 }
 

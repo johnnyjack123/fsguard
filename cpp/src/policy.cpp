@@ -1,372 +1,363 @@
 // Policy documents (spec section 10.7).
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#include "internal.hpp"
-#include "json.hpp"
+#include "guard_impl.hpp"
 
-#include <cstdlib>
-#include <fstream>
-#include <iterator>
-#include <limits>
-#include <set>
+#include <stdexcept>
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
-
-namespace fsguard {
+namespace fsguard::detail {
 
 namespace {
 
-namespace json = detail::json;
+constexpr std::int64_t kMaxInt = (std::int64_t(1) << 53) - 1;
 
-[[noreturn]] void invalid(const std::string& reason, const std::filesystem::path& path = {}) {
-    throw Error(Code::invalid_policy, "load_policy", path, std::nullopt, reason);
+[[noreturn]] void bad(const std::string& why) { throw std::invalid_argument(why); }
+
+bool has_key(std::initializer_list<const char*> keys, const std::string& k) {
+    for (const char* key : keys) {
+        if (k == key) {
+            return true;
+        }
+    }
+    return false;
 }
 
-std::optional<std::string> get_env(const std::string& name) {
-#ifdef _WIN32
-    std::wstring wname = detail::from_utf8(name);
-    DWORD n = GetEnvironmentVariableW(wname.c_str(), nullptr, 0);
-    if (n == 0) {
-        return std::nullopt;
+std::vector<std::string> string_list(const json::Value* v, const char* key) {
+    std::vector<std::string> out;
+    if (v == nullptr) {
+        return out;
     }
-    std::wstring buf(n, L'\0');
-    DWORD m = GetEnvironmentVariableW(wname.c_str(), buf.data(), n);
-    buf.resize(m);
-    return detail::to_utf8(buf);
-#else
-    const char* v = std::getenv(name.c_str());
+    if (!v->is_array()) {
+        bad(std::string("'") + key + "' must be a list of strings");
+    }
+    for (const auto& x : v->array) {
+        if (!x.is_string()) {
+            bad(std::string("'") + key + "' entries must be strings");
+        }
+        out.push_back(x.string);
+    }
+    return out;
+}
+
+std::optional<std::uint64_t> opt_u64(const json::Value* v, const char* key) {
     if (v == nullptr) {
         return std::nullopt;
     }
-    return std::string(v);
-#endif
+    if (!v->is_number() || !v->is_integer || v->integer < 0 || v->integer > kMaxInt) {
+        bad(std::string("'") + key + "' must be an integer from 0 to 2^53 - 1");
+    }
+    return static_cast<std::uint64_t>(v->integer);
 }
 
-std::optional<std::string> non_empty_env(const std::string& name) {
-    auto v = get_env(name);
-    if (v && v->empty()) {
+std::optional<bool> opt_bool(const json::Value* v, const char* key) {
+    if (v == nullptr) {
         return std::nullopt;
     }
-    return v;
+    if (!v->is_bool()) {
+        bad(std::string("'") + key + "' must be true or false");
+    }
+    return v->boolean;
 }
 
-std::optional<std::string> home_dir() {
+bool valid_name(const std::string& n) {
+    if (n.empty()) {
+        return false;
+    }
+    auto alpha = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+    auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    if (!alpha(n[0]) && n[0] != '_') {
+        return false;
+    }
+    for (char c : n) {
+        if (!alpha(c) && !digit(c) && c != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A variable's value is inserted literally; it must not be empty, contain NUL or a `..`
+// component (an empty ${BASE} would turn ${BASE}/data into /data).
+void check_value(const std::string& name, const std::string& v) {
+    if (v.empty()) {
+        bad("variable '" + name + "' is empty");
+    }
+    if (v.find('\0') != std::string::npos) {
+        bad("variable '" + name + "' contains NUL");
+    }
+    std::string cur;
+    auto dotdot = false;
+    for (std::size_t i = 0; i <= v.size(); ++i) {
+        bool sep = i == v.size() || v[i] == '/';
 #ifdef _WIN32
-    return non_empty_env("USERPROFILE");
+        sep = sep || v[i] == '\\';
+#endif
+        if (sep) {
+            dotdot = dotdot || cur == "..";
+            cur.clear();
+        } else {
+            cur.push_back(v[i]);
+        }
+    }
+    if (dotdot) {
+        bad("variable '" + name + "' contains a '..' component");
+    }
+}
+
+std::optional<std::string> home() {
+#ifdef _WIN32
+    return plat::get_env("USERPROFILE");
 #else
-    return non_empty_env("HOME");
+    return plat::get_env("HOME");
 #endif
 }
 
 std::optional<std::string> builtin(const std::string& name) {
     if (name == "HOME") {
-        return home_dir();
+        return home();
     }
     if (name == "TEMP") {
-        return detail::to_utf8(detail::plat::temp_dir());
+        return to_utf8(plat::temp_dir());
     }
     if (name == "CWD") {
-        return detail::to_utf8(detail::plat::current_dir());
+        return to_utf8(plat::current_dir());
     }
 #ifdef _WIN32
     if (name == "APPDATA" || name == "LOCALAPPDATA" || name == "PROGRAMDATA") {
-        return non_empty_env(name);
+        return plat::get_env(name);
     }
 #else
     struct Xdg {
         const char* name;
-        const char* fallback;
+        const char* sub;
     };
     static const Xdg xdg[] = {
-        {"XDG_CONFIG_HOME", "/.config"},
-        {"XDG_DATA_HOME", "/.local/share"},
-        {"XDG_CACHE_HOME", "/.cache"},
-        {"XDG_STATE_HOME", "/.local/state"},
+        {"XDG_CONFIG_HOME", ".config"},
+        {"XDG_DATA_HOME", ".local/share"},
+        {"XDG_CACHE_HOME", ".cache"},
+        {"XDG_STATE_HOME", ".local/state"},
     };
     for (const auto& x : xdg) {
         if (name == x.name) {
-            auto v = non_empty_env(name);
-            // The XDG spec ignores relative values.
-            if (v && (*v)[0] == '/') {
+            auto v = plat::get_env(name);
+            // The XDG specification ignores relative values.
+            if (v && !v->empty() && (*v)[0] == '/') {
                 return v;
             }
-            auto home = home_dir();
-            if (!home) {
+            auto h = home();
+            if (!h || h->empty()) {
                 return std::nullopt;
             }
-            return *home + x.fallback;
+            return *h + "/" + x.sub;
         }
     }
 #endif
     return std::nullopt;
 }
 
-std::string expand(const std::string& text, const std::map<std::string, std::string>& vars) {
+// Expands ${NAME} and ${env:NAME} (10.7); values are not expanded again.
+std::string expand(const std::string& s, const std::map<std::string, std::string>& vars) {
     std::string out;
-    std::size_t i = 0;
-    while (i < text.size()) {
-        if (text[i] == '$' && i + 1 < text.size() && text[i + 1] == '{') {
-            std::size_t end = text.find('}', i + 2);
-            if (end == std::string::npos) {
-                invalid("unterminated variable in '" + text + "'");
+    std::size_t pos = 0;
+    for (;;) {
+        std::size_t i = s.find("${", pos);
+        if (i == std::string::npos) {
+            out += s.substr(pos);
+            return out;
+        }
+        out += s.substr(pos, i - pos);
+        std::size_t end = s.find('}', i + 2);
+        if (end == std::string::npos) {
+            bad("unterminated variable in '" + s + "'");
+        }
+        std::string name = s.substr(i + 2, end - i - 2);
+        bool env = name.rfind("env:", 0) == 0;
+        std::string bare = env ? name.substr(4) : name;
+        if (!valid_name(bare)) {
+            bad("invalid variable name '" + name + "' in '" + s + "'");
+        }
+        std::string value;
+        if (env) {
+            auto v = plat::get_env(bare);
+            if (!v) {
+                bad("environment variable '" + bare + "' is not set");
             }
-            std::string name = text.substr(i + 2, end - i - 2);
-            std::optional<std::string> value;
-            if (name.rfind("env:", 0) == 0) {
-                value = get_env(name.substr(4));
-            } else if (auto it = vars.find(name); it != vars.end()) {
-                value = it->second;
-            } else {
-                value = builtin(name);
-            }
-            if (!value) {
-                invalid("unknown or unset variable '${" + name + "}'");
-            }
-            out += *value;
-            i = end + 1;
+            value = *v;
+        } else if (auto it = vars.find(bare); it != vars.end()) {
+            value = it->second;
+        } else if (auto b = builtin(bare)) {
+            value = *b;
         } else {
-            out.push_back(text[i++]);
+            bad("unknown or unset variable '" + bare + "'");
         }
+        check_value(name, value);
+        out += value;
+        pos = end + 1;
     }
-    return out;
 }
 
-const json::Value& expect_type(const json::Value& v, json::Type type, const std::string& what) {
-    if (v.type != type) {
-        invalid("'" + what + "' has the wrong type");
+std::filesystem::path resolve_path(const std::string& s, const std::optional<std::filesystem::path>& base) {
+    if (s.empty()) {
+        bad("the path is empty after expansion");
     }
-    return v;
-}
-
-std::uint64_t non_negative(const json::Value& v, const std::string& what) {
-    if (!v.is_number() || !v.is_integer || v.integer < 0) {
-        invalid("'" + what + "' must be a non-negative integer");
-    }
-    return static_cast<std::uint64_t>(v.integer);
-}
-
-std::vector<std::string> string_list(const json::Value& v, const std::string& what) {
-    expect_type(v, json::Type::array, what);
-    std::vector<std::string> out;
-    for (const auto& item : v.array) {
-        if (!item.is_string() || item.string.empty()) {
-            invalid("'" + what + "' must contain non-empty strings");
-        }
-        out.push_back(item.string);
-    }
-    return out;
-}
-
-Perms parse_perms(const json::Value& v) {
-    if (v.is_string()) {
-        if (v.string == "read-only") {
-            return Perms::read_only();
-        }
-        if (v.string == "read-write") {
-            return Perms::read_write();
-        }
-        invalid("unknown permission preset '" + v.string + "'");
-    }
-    if (!v.is_array()) {
-        invalid("'perms' must be a preset name or a list of permissions");
-    }
-    Perms perms;
-    std::set<std::string> seen;
-    for (const auto& item : v.array) {
-        if (!item.is_string()) {
-            invalid("'perms' must contain permission names");
-        }
-        if (item.string == "read-only" || item.string == "read-write") {
-            invalid("presets cannot appear inside a permission list");
-        }
-        if (!seen.insert(item.string).second) {
-            invalid("permission '" + item.string + "' is listed twice");
-        }
-        perms |= Perms::parse(item.string);
-    }
-    return perms;
-}
-
-// Joins a relative policy path to base; absolute paths stay as they are.
-std::filesystem::path resolve_against(const std::string& utf8, const std::filesystem::path& base) {
-    std::filesystem::path p = u8path(utf8);
-    if (p.is_absolute()) {
+    std::filesystem::path p = u8path(s);
+    if (p.is_absolute() || looks_absolute(s)) {
         return p;
     }
-#ifdef _WIN32
-    // Rooted or drive-relative paths are rejected later as ambiguous; joining would hide them.
-    if (p.has_root_name() || p.has_root_directory()) {
-        return p;
+    if (base) {
+        return *base / p;
     }
-#endif
-    return base / p;
-}
-
-Guard build(const json::Value& doc, const std::map<std::string, std::string>& vars,
-            const std::filesystem::path& base) {
-    if (!doc.is_object()) {
-        invalid("the policy must be a JSON object");
-    }
-    static const std::set<std::string> top_keys = {"$schema",        "version",          "roots",
-                                                   "deny",           "max_delete_files", "max_delete_bytes",
-                                                   "require_marker", "dry_run",          "trash_dir",
-                                                   "temp"};
-    std::set<std::string> seen;
-    for (const auto& member : doc.object) {
-        if (top_keys.count(member.first) == 0) {
-            invalid("unknown key '" + member.first + "'");
-        }
-        if (!seen.insert(member.first).second) {
-            invalid("key '" + member.first + "' appears twice");
-        }
-    }
-    const json::Value* ver = doc.find("version");
-    if (ver == nullptr || !ver->is_number() || !ver->is_integer || ver->integer != 1) {
-        invalid("'version' must be 1");
-    }
-    const json::Value* roots = doc.find("roots");
-    if (roots == nullptr) {
-        invalid("'roots' is missing");
-    }
-    expect_type(*roots, json::Type::array, "roots");
-    if (const auto* v = doc.find("$schema"); v != nullptr) {
-        expect_type(*v, json::Type::string, "$schema");
-    }
-
-    GuardOptions options;
-    if (const auto* v = doc.find("deny")) {
-        options.deny = string_list(*v, "deny");
-    }
-    if (const auto* v = doc.find("max_delete_files")) {
-        options.max_delete_files = non_negative(*v, "max_delete_files");
-    }
-    if (const auto* v = doc.find("max_delete_bytes")) {
-        options.max_delete_bytes = non_negative(*v, "max_delete_bytes");
-    }
-    if (const auto* v = doc.find("require_marker")) {
-        options.require_marker = expect_type(*v, json::Type::boolean, "require_marker").boolean;
-    }
-    if (const auto* v = doc.find("dry_run")) {
-        options.dry_run = expect_type(*v, json::Type::boolean, "dry_run").boolean;
-    }
-    std::optional<std::filesystem::path> trash;
-    if (const auto* v = doc.find("trash_dir")) {
-        expect_type(*v, json::Type::string, "trash_dir");
-        if (v->string.empty()) {
-            invalid("'trash_dir' must not be empty");
-        }
-        trash = resolve_against(expand(v->string, vars), base);
-    }
-    bool temp = false;
-    if (const auto* v = doc.find("temp")) {
-        temp = expect_type(*v, json::Type::boolean, "temp").boolean;
-    }
-
-    struct RootSpec {
-        std::filesystem::path path;
-        Perms perms;
-        RootOptions options;
-    };
-    std::vector<RootSpec> specs;
-    static const std::set<std::string> root_keys = {"path", "name", "perms", "deny", "quota_bytes", "create",
-                                                    "backup"};
-    for (const auto& r : roots->array) {
-        if (!r.is_object()) {
-            invalid("every root must be an object");
-        }
-        std::set<std::string> rseen;
-        for (const auto& member : r.object) {
-            if (root_keys.count(member.first) == 0) {
-                invalid("unknown root key '" + member.first + "'");
-            }
-            if (!rseen.insert(member.first).second) {
-                invalid("root key '" + member.first + "' appears twice");
-            }
-        }
-        RootSpec spec;
-        const json::Value* path = r.find("path");
-        if (path == nullptr || !path->is_string() || path->string.empty()) {
-            invalid("every root needs a non-empty 'path'");
-        }
-        spec.path = resolve_against(expand(path->string, vars), base);
-        spec.perms = Perms::read_only();
-        if (const auto* v = r.find("perms")) {
-            spec.perms = parse_perms(*v);
-        }
-        if (const auto* v = r.find("name")) {
-            expect_type(*v, json::Type::string, "name");
-            if (v->string.empty()) {
-                invalid("'name' must not be empty");
-            }
-            spec.options.name = v->string;
-        }
-        if (const auto* v = r.find("deny")) {
-            spec.options.deny = string_list(*v, "deny");
-        }
-        if (const auto* v = r.find("quota_bytes")) {
-            spec.options.quota_bytes = non_negative(*v, "quota_bytes");
-        }
-        if (const auto* v = r.find("create")) {
-            spec.options.create = expect_type(*v, json::Type::boolean, "create").boolean;
-        }
-        if (const auto* v = r.find("backup")) {
-            spec.options.backup = expect_type(*v, json::Type::boolean, "backup").boolean;
-        }
-        specs.push_back(std::move(spec));
-    }
-
-    std::vector<std::string> global_deny = options.deny;
-    Guard guard(options);
-    for (const auto& spec : specs) {
-        try {
-            guard.add_root(spec.path, spec.perms, spec.options);
-        } catch (const Error& e) {
-            std::string what = e.what();
-            std::string prefix = "fsguard: " + e.op() + " " + to_utf8(e.path()) + ": ";
-            std::string reason = what.rfind(prefix, 0) == 0 ? what.substr(prefix.size()) : what;
-            throw Error(Code::invalid_policy, "load_policy", e.path(), std::nullopt, reason, e.os_error());
-        }
-    }
-    if (trash) {
-        guard.set_trash_dir(trash);
-    }
-    if (temp) {
-        guard.enable_temp();
-    }
-    return guard;
-}
-
-json::Value parse_document(std::string_view text, const std::filesystem::path& file) {
-    try {
-        return json::parse(text);
-    } catch (const json::ParseError& e) {
-        invalid(std::string("malformed JSON: ") + e.what(), file);
-    }
+    // The process's current directory must never become a root by accident.
+    bad("relative path '" + s + "' needs a policy file to be resolved against");
 }
 
 } // namespace
 
-Guard Guard::from_policy_json(std::string_view text, const std::map<std::string, std::string>& vars) {
-    json::Value doc = parse_document(text, {});
-    return build(doc, vars, std::filesystem::path(detail::plat::current_dir()));
-}
-
-Guard Guard::from_policy_file(const std::filesystem::path& file, const std::map<std::string, std::string>& vars) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        invalid("cannot read the policy file", file);
+void check_marker_id(std::string_view m) {
+    bool ok = !m.empty() && m.size() <= 64;
+    for (char c : m) {
+        bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
+                       c == '_' || c == '-';
+        ok = ok && allowed;
     }
-    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    json::Value doc = parse_document(text, file);
-    std::filesystem::path absolute = file.is_absolute() ? file : std::filesystem::path(detail::plat::current_dir()) / file;
-    return build(doc, vars, absolute.parent_path());
+    if (!ok) {
+        bad("invalid marker_id \"" + std::string(m) + "\": 1 to 64 characters from A-Z a-z 0-9 . _ -");
+    }
 }
 
-} // namespace fsguard
+RootSpec parse_root(const json::Value& r, const std::map<std::string, std::string>& vars,
+                    const std::optional<std::filesystem::path>& base) {
+    if (!r.is_object()) {
+        bad("a root must be an object");
+    }
+    for (const auto& m : r.object) {
+        if (!has_key({"path", "name", "perms", "deny", "quota_bytes", "create", "backup", "allow_filesystem_root"},
+                     m.first)) {
+            bad("unknown key '" + m.first + "'");
+        }
+    }
+    const json::Value* path = r.find("path");
+    if (path == nullptr) {
+        bad("'path' is required");
+    }
+    if (!path->is_string() || path->string.empty()) {
+        bad("'path' must be a non-empty string");
+    }
+    RootSpec spec;
+    spec.path = resolve_path(expand(path->string, vars), base);
+    spec.perms = Perms::read_only();
+    if (const json::Value* p = r.find("perms")) {
+        if (p->is_string()) {
+            if (p->string == "read-only") {
+                spec.perms = Perms::read_only();
+            } else if (p->string == "read-write") {
+                spec.perms = Perms::read_write();
+            } else {
+                bad("unknown permission preset '" + p->string + "'");
+            }
+        } else if (p->is_array()) {
+            Perms out = Perms::none();
+            for (const auto& it : p->array) {
+                if (!it.is_string()) {
+                    bad("permission names must be strings");
+                }
+                auto one = Perms::from_name(it.string);
+                if (!one) {
+                    bad("unknown permission '" + it.string + "'");
+                }
+                if (out.contains(*one)) {
+                    bad("permission '" + it.string + "' listed twice");
+                }
+                out |= *one;
+            }
+            spec.perms = out;
+        } else {
+            bad("'perms' must be a preset name or a list");
+        }
+    }
+    spec.opts.deny = string_list(r.find("deny"), "deny");
+    spec.opts.create = opt_bool(r.find("create"), "create").value_or(false);
+    spec.opts.backup = opt_bool(r.find("backup"), "backup").value_or(false);
+    spec.opts.allow_filesystem_root = opt_bool(r.find("allow_filesystem_root"), "allow_filesystem_root").value_or(false);
+    if (const json::Value* n = r.find("name")) {
+        if (!n->is_string() || n->string.empty()) {
+            bad("'name' must be a non-empty string");
+        }
+        spec.opts.name = n->string;
+    }
+    spec.opts.quota_bytes = opt_u64(r.find("quota_bytes"), "quota_bytes");
+    return spec;
+}
+
+PolicySpec parse_policy(const json::Value& doc, const std::map<std::string, std::string>& vars,
+                        const std::optional<std::filesystem::path>& base) {
+    if (!doc.is_object()) {
+        bad("the policy must be a JSON object");
+    }
+    for (const auto& m : doc.object) {
+        if (!has_key({"$schema", "version", "roots", "deny", "max_delete_files", "max_delete_bytes", "require_marker",
+                      "dry_run", "trash_dir", "temp", "marker_id"},
+                     m.first)) {
+            bad("unknown key '" + m.first + "'");
+        }
+    }
+    if (const json::Value* s = doc.find("$schema"); s != nullptr && !s->is_string()) {
+        bad("'$schema' must be a string");
+    }
+    const json::Value* ver = doc.find("version");
+    if (ver == nullptr) {
+        bad("'version' is required");
+    }
+    if (!ver->is_number() || !ver->is_integer || ver->integer != 1) {
+        bad("'version' must be 1");
+    }
+    const json::Value* roots = doc.find("roots");
+    if (roots == nullptr) {
+        bad("'roots' is required");
+    }
+    if (!roots->is_array()) {
+        bad("'roots' must be an array");
+    }
+    PolicySpec spec;
+    spec.deny = string_list(doc.find("deny"), "deny");
+    spec.max_delete_files = opt_u64(doc.find("max_delete_files"), "max_delete_files");
+    spec.max_delete_bytes = opt_u64(doc.find("max_delete_bytes"), "max_delete_bytes");
+    spec.require_marker = opt_bool(doc.find("require_marker"), "require_marker");
+    spec.dry_run = opt_bool(doc.find("dry_run"), "dry_run");
+    spec.temp = opt_bool(doc.find("temp"), "temp").value_or(false);
+    if (const json::Value* t = doc.find("trash_dir")) {
+        if (!t->is_string() || t->string.empty()) {
+            bad("'trash_dir' must be a non-empty string");
+        }
+        try {
+            spec.trash_dir = resolve_path(expand(t->string, vars), base);
+        } catch (const std::invalid_argument& e) {
+            bad(std::string("trash_dir: ") + e.what());
+        }
+    }
+    if (const json::Value* m = doc.find("marker_id")) {
+        if (!m->is_string()) {
+            bad("'marker_id' must be a string");
+        }
+        check_marker_id(m->string);
+        spec.marker_id = m->string;
+    }
+    for (std::size_t i = 0; i < roots->array.size(); ++i) {
+        RootSpec root;
+        try {
+            root = parse_root(roots->array[i], vars, base);
+        } catch (const std::invalid_argument& e) {
+            bad("roots[" + std::to_string(i) + "]: " + e.what());
+        }
+        if (!root.opts.name.empty()) {
+            for (const auto& other : spec.roots) {
+                if (other.opts.name == root.opts.name) {
+                    bad("roots[" + std::to_string(i) + "]: the root name '" + root.opts.name + "' is used twice");
+                }
+            }
+        }
+        spec.roots.push_back(std::move(root));
+    }
+    return spec;
+}
+
+} // namespace fsguard::detail
