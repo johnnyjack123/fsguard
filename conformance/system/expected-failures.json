@@ -431,7 +431,8 @@
       "macos"
     ],
     "system/race/dir-symlink/rename-dst": [
-      "linux"
+      "linux",
+      "macos"
     ],
     "system/race/dir-symlink/rename-src": [
       "linux",
@@ -573,6 +574,9 @@
       "macos"
     ],
     "system/race-extra/trash-junction/delete-file": [
+      "windows"
+    ],
+    "system/race-extra/trash-junction/delete-tree": [
       "windows"
     ],
     "system/win/case-sensitive-sibling-delete": [
