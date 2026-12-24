@@ -13,7 +13,7 @@ import sys
 from typing import Any
 
 from ._errors import _Rejected
-from ._fold import fold
+from ._fold import fold, loose_fold
 from ._paths import IS_LINUX, IS_MACOS, join, split
 from ._types import Identity, Kind, Stat
 
@@ -132,8 +132,10 @@ def _case_insensitive(fd: int) -> bool:
 def _stored_in(dir_fd: int, name: str) -> str:
     """The entry name stored in a case-insensitive directory for ``name``.
 
-    Only an entry that folds like ``name`` and is the same object counts, so another hard link
-    of a file is never taken for its name.
+    The entry must be the same object. Among several (hard links), only one spelled like
+    ``name`` under ``fold`` or full case folding counts, so another hard link of a file is never
+    taken for its name; a single entry with that identity is the one the lookup reached, however
+    the file system folds.
     """
     try:
         st = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
@@ -142,19 +144,28 @@ def _stored_in(dir_fd: int, name: str) -> str:
     want = fold(name)
     try:
         with os.scandir(dir_fd) as it:
-            candidates = [e.name for e in it if e.name == name or fold(e.name) == want]
+            entries = [(e.name, e.inode()) for e in it]
     except OSError:
         return name
-    if name in candidates:
+    if any(n == name for n, _ in entries):
         return name
-    for cand in candidates:
+    same: list[str] = []
+    for cand, ino in entries:
+        # d_ino of a mount point names the covered directory, so a folded name is checked too.
+        if ino != st.st_ino and fold(cand) != want:
+            continue
         try:
             other = os.stat(cand, dir_fd=dir_fd, follow_symlinks=False)
         except OSError:
             continue
         if (other.st_dev, other.st_ino) == (st.st_dev, st.st_ino):
-            return cand
-    return name
+            same.append(cand)
+    for key in (fold, loose_fold):
+        wanted = key(name)
+        for cand in same:
+            if key(cand) == wanted:
+                return cand
+    return same[0] if len(same) == 1 else name
 
 
 def _linux_stored_names(path: str) -> str:
@@ -237,8 +248,8 @@ def stored_name(parent: str, name: str) -> str | None:
             return name
         got_parent, _, got_name = got.rpartition("/")
         # F_GETPATH may report another hard link of a file: trust only a name in the same folder
-        # that folds like the requested one.
-        if not got_name or fold(got_name) != fold(name):
+        # that folds like the requested one (APFS folds fully, so full folding decides).
+        if not got_name or loose_fold(got_name) != loose_fold(name):
             return name
         if (got_parent or "/") == parent or _same_dir(got_parent or "/", parent):
             return got_name

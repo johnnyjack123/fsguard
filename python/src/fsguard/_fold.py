@@ -8,6 +8,7 @@ never decompose, compose or fold.
 
 from __future__ import annotations
 
+import unicodedata
 from functools import lru_cache
 
 from ._unicode_tables import COMBINING_CLASS, COMPOSITION, DECOMPOSITION, SIMPLE_FOLD
@@ -113,4 +114,14 @@ def fold(s: str) -> str:
     return "".join(map(chr, _nfc_code_points(folded)))
 
 
-__all__ = ["fold", "nfc"]
+def loose_fold(s: str) -> str:
+    """Full case folding and decomposition, a coarser match than :func:`fold`.
+
+    ext4 casefold and APFS fold some characters fully (``ß`` and ``SS``). Used only to pick a
+    stored name among entries already known to be the same object, so the Unicode version of
+    the running Python does not matter.
+    """
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", s).casefold())
+
+
+__all__ = ["fold", "loose_fold", "nfc"]

@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from fsguard import Event, FsGuardError, Guard
-from fsguard._fold import fold
+from fsguard._fold import fold, loose_fold
 from fsguard.testing import (
     ConfinementError,
     ConfinementReport,
@@ -154,6 +154,27 @@ def test_registration_validates_before_creating(sandbox: str) -> None:
     with pytest.raises(FsGuardError):
         dry.add_root(target, "read-write", create=True)
     assert not os.path.exists(os.path.join(sandbox, "new"))
+
+
+def test_temp_prefix_is_validated_like_one_name() -> None:
+    guard = Guard()
+    guard.enable_temp()
+    for prefix, suffix, code in (
+        ("..", "", "parent-reference"),
+        ("a/b", "", "invalid-path"),
+        ("", "x:y", "alternate-data-stream"),
+    ):
+        with pytest.raises(FsGuardError) as info:
+            guard.temp_file(prefix, suffix)
+        assert info.value.code == code
+    assert guard.temp_file(".x", ".txt").endswith(".txt")
+    guard.close()
+
+
+def test_loose_folding_reaches_full_case_folding() -> None:
+    assert loose_fold("STRASSE.txt") == loose_fold("stra\u00dfe.txt")
+    assert loose_fold("\u00e9") == loose_fold("E\u0301")
+    assert loose_fold("a") != loose_fold("b")
 
 
 def test_check_confinement_report_shape(sandbox: str) -> None:

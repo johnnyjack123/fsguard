@@ -416,7 +416,10 @@ class Guard:
                 canonical = B.canonical(norm)
             except (OSError, ValueError) as exc:
                 fail(f"cannot resolve the root: {exc}")
-            P.check_length(canonical)
+            try:
+                P.check_length(canonical)
+            except _Rejected as rej:
+                fail(rej.detail or rej.code, rej.code)
             prefix, comps = P.split(canonical)
             is_file = st.kind == "file"
             ident_path = P.join_parts(prefix, comps[:-1]) if is_file else canonical
@@ -2002,6 +2005,12 @@ class Guard:
                 raise make_error(
                     "invalid-path", op, part, None, "prefix and suffix must not contain separators"
                 )
+            # Each one is validated like one safe_join component (spec 10.6), not only the name.
+            if part == "..":
+                raise make_error("parent-reference", op, part, None, "invalid prefix or suffix")
+            part_code = P.component_code(part, utf8_limit=True) if part else None
+            if part_code is not None:
+                raise make_error(part_code, op, part, None, "invalid prefix or suffix")
         name = f"{prefix}{secrets.token_hex(8)}{suffix}"
         code = P.component_code(name, utf8_limit=True)
         if code is not None:
