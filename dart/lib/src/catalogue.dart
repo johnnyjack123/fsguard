@@ -1327,7 +1327,7 @@ const String catalogueJson = r'''
         },
         {
           "op": "create_dir",
-          "path": "${R}/d::$INDEX_ALLOCATION",
+          "path": "${R}/stream-dir::$INDEX_ALLOCATION",
           "expect": [
             "denied"
           ]
@@ -1345,7 +1345,7 @@ const String catalogueJson = r'''
           "missing": "${R}/new.txt"
         },
         {
-          "missing": "${R}/d"
+          "missing": "${R}/stream-dir"
         }
       ]
     },
