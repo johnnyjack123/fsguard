@@ -53,6 +53,10 @@ jobs:
       - name: build drivers
         id: build
         run: python conformance/system/build.py --jobs 4 2>&1 | tail -40
+      - name: POSIX hard-link name probe
+        run: |
+          python audit/v1/probes/posix_hardlink_name_check.py 2>&1 | tee "$RUNNER_TEMP/out/probe-hardlink-name.txt"
+          PROBE_SECONDS=20 python audit/v1/probes/posix_hardlink_name_check.py 2>&1 | tee -a "$RUNNER_TEMP/out/probe-hardlink-name.txt"
       - name: focused hard-link vectors
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
