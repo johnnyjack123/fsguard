@@ -72,7 +72,8 @@ fsguard does **not** protect against:
   [Platform guarantees](#platform-guarantees));
 - reading through a hard link to a file outside the roots (in-place writes through hard links
   are refused, atomic writes replace the link);
-- on macOS (and on Linux without `/proc`), a narrow window for an in-place write (`append`,
+- on network file systems (NFS, SMB, FUSE), on Linux without `/proc` and on other POSIX systems,
+  a narrow window for an in-place write (`append`,
   `open` for writing, `write` with `atomic: false`, and every write, copy or backup onto a file
   root) to a file that another process hard-links into a root from outside and unlinks again
   during the operation; it needs write access inside the root, the same file system and two won
@@ -369,8 +370,9 @@ modification opens only the entry the decision saw (same identity, or created ex
 file cannot be swapped for a hard link between the check and the write. On Linux and macOS a
 process could still put a hard link in and remove it again right after the open; there the opened
 name is checked once more after the link count: on Linux under the folder's lock through
-`/proc/self/fd`, which closes the window, on macOS with `fcntl(F_GETPATH)` and a second lookup
-of the name, which leaves a narrow window (specification section 8, "Hard links on POSIX").
+`/proc/self/fd`, on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which must find
+the file with a single link. This closes the window on local file systems; on network file systems
+(NFS, SMB, FUSE) a narrow window remains (specification section 8, "Hard links on POSIX").
 
 On Windows, in-place modifications (`append`, `open` in a writing mode, `write` with
 `atomic: false`, and writes, copies and backups onto a file root) open the file without delete

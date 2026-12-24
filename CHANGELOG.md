@@ -11,8 +11,9 @@ All notable changes to fsguard are documented here. The format follows
 
 Version 1.0 of the specification and of all six implementations. It closes every finding of two
 independent security audits of 0.1.0 (a file-system audit, F-01 to F-11, and a logic audit, L01 to
-L29) and of their re-verification of the release candidate (V1-01 to V1-09, N-01 to N-04); the
-decisions, vectors and work items are listed in `docs/AUDIT-FIXES.md`. Every language passes the
+L29), of their re-verification of the release candidate (V1-01 to V1-09, N-01 to N-04) and of a
+final review (F-01 to F-07); the decisions, vectors and work items are listed in
+`docs/AUDIT-FIXES.md`. Every language passes the
 whole conformance suite on Linux, macOS and Windows with an empty list of expected failures; the
 system-level suite lists only the documented Node.js namespace races on macOS (D12).
 
@@ -35,12 +36,20 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
 - Python and Node.js: a hook that returns exactly `False`/`false` vetoes the operation (`vetoed`).
   C#: `OnEvent` rejects an `async` lambda; asynchronous hooks go through `OnEventAsync`.
 - Node.js: unknown option names (`{ dryrun: true }`, `trashDir` in the constructor) throw
-  `invalid-policy` naming the closest valid option, instead of being ignored.
+  `invalid-policy` naming the closest valid option, instead of being ignored. The same holds for
+  the options of `applyKernelSandbox` and `nodePermissionFlags`, and `Guard.fromPolicy` and
+  `fromPolicyFile` reject variables that are not strings, such as `{ dryRun: true }` passed in
+  their place. `applyKernelSandbox({ required: true })` throws `unsupported`, as in Python and C#.
 - In-place modifications fail with `race-detected` when the file changed or appeared between the
   check and the open, and with `not-found` when it vanished; they never create a file the decision
   did not expect.
 - Copies and backups onto a file root are written in place: they keep the file's identity and mode
-  and are refused with `hard-link` through a second hard link (Node.js replaced the file).
+  and are refused with `hard-link` through a second hard link (Node.js replaced the file). A
+  missing file root that a copy or backup creates gets the source's permission bits, as Node.js
+  already did; the other languages created it with `0666` reduced by the umask, so a `0600` source
+  could become readable by others.
+- Python: an entry that appears at a name the decision saw as missing, a link too, is
+  `race-detected` for in-place modifications, as in the other languages (it was `link-in-path`).
 - Node.js on Windows: in-place modifications are opened without any sharing (see below), so other
   programs get `EBUSY` while they run, and they fail with `io-error` after a short retry while
   another program has the file open.
@@ -68,9 +77,12 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
 - Hard links on Linux and macOS (N-01, all six languages): in-place modifications open only the
   entry the decision saw (same identity, or created exclusively) and check the opened name again
   after the link count, on Linux under the directory's lock through `/proc/self/fd`, on macOS with
-  `fcntl(F_GETPATH)` and a second lookup of the name. This closes the window on Linux with
-  `/proc`; on macOS and other POSIX systems a narrow window remains, documented in specification
-  section 8 with its preconditions.
+  `fcntl(F_GETPATH)` and a second lookup of the name, which must find the file with a single link.
+  This closes the window on local file systems on Linux with `/proc` and on macOS. On network file
+  systems (NFS, SMB, FUSE), on Linux without `/proc` and on other POSIX systems a narrow window
+  remains, documented in specification section 8 with its preconditions. Only a missing `/proc`
+  skips the Linux check; any other failure to read the paths, such as `ENAMETOOLONG` after
+  ancestors were renamed, is `race-detected` (F-01 of the final review).
 - Copies and backups onto a file root no longer create a temporary file or a pin next to it, which
   wrote a full copy of the content into a folder the program never registered and failed in
   folders without write access (V1-01, N-03, Node.js).
@@ -108,6 +120,10 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
   `system/race-extra/hardlink-unlink/*` on every platform and `system/race-extra/hardlink-relink/*`
   with the attacker mode `relink`), backup cases in the permission matrix, the confinement probe
   `backup/needs-read` and the capability `env-empty`.
+- `conformance/system/proc_failure_probe.py`, a step of the Linux system job: for every language,
+  an in-place `append` whose read of the parent's `/proc/self/fd` path fails with `ENAMETOOLONG`
+  (injected with strace) must give `race-detected` and leave the file unchanged. The `system`
+  workflow's `macos_runner` input selects `macos-15-intel` when no arm64 runner is available.
 - Documentation of the guarantees per language and platform (README "Platform guarantees" and
   "File systems", specification section 8), including the documented limit that Python, Dart and
   C# open directory handles on Windows with delete sharing.

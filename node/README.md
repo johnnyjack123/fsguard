@@ -67,8 +67,9 @@ Relative paths are resolved against the policy file's directory.
 
 ## Node's permission model
 
-`applyKernelSandbox()` reports `applied: false`: Node.js cannot restrict itself without a native
-addon. As a second line of defence, start the process with flags derived from the roots:
+`applyKernelSandbox()` reports `applied: false`, and `applyKernelSandbox({ required: true })`
+throws `unsupported`: Node.js cannot restrict itself without a native addon. As a second line of
+defence, start the process with flags derived from the roots:
 
 ```ts
 const flags = guard.nodePermissionFlags({ extraRead: [appDir] });
@@ -129,8 +130,9 @@ entry the decision saw: an existing file's handle must have the checked identity
 file is created exclusively (`race-detected` otherwise). On Linux the opened name is checked again
 after the link count, under the directory's lock through `/proc/self/fd`, so a hard link that
 another process puts in and removes right after the open cannot redirect the write; on macOS the
-name is looked up again and compared with the handle, which leaves a narrow documented window (spec
-8, "Hard links on POSIX").
+name is looked up again and must be the opened file with a single link. This closes the window on
+local file systems; network file systems keep a narrow documented window (spec 8, "Hard links on
+POSIX").
 
 **In-place writes on Windows are unshared.** `append`, `write` with `atomic: false` or on a file
 root, `copy` onto a file root, a backup onto a file root, and `open`/`openSync` in a writing mode
