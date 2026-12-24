@@ -111,7 +111,7 @@
     },
     {
       "id": "delete/permission-per-entry",
-      "description": "Every entry of a tree is judged by its own most specific root.",
+      "description": "A tree that contains a file root is protected as a whole; nothing is deleted (spec 4.5 step 5).",
       "setup": [
         { "file": "root/d/a.txt", "content": "a" },
         { "file": "root/d/keep.txt", "content": "k" }
@@ -124,7 +124,7 @@
         ]
       },
       "steps": [
-        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "error": "permission-missing" } }
+        { "op": "delete_tree", "path": "${S}/root/d", "expect": { "error": "root-protected" } }
       ],
       "after": [{ "exists": "root/d/a.txt" }, { "exists": "root/d/keep.txt" }]
     },
