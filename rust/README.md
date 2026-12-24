@@ -80,7 +80,13 @@ fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0", fe
 On Windows, a directory swapped for a link before an operation is detected (`race-detected`).
 During a creation or rename the parent directory is held open without `FILE_SHARE_DELETE`; NTFS
 then refuses to rename or delete it or any directory above it, so the operation cannot be
-redirected while it runs (tested on NTFS). Linux and macOS act relative to directory descriptors.
+redirected while it runs (tested on NTFS). In-place writes (`append`, `open` in a writing mode,
+`write` with `atomic: false` or on a file root, backups and copies into a file root) open the file
+without `FILE_SHARE_DELETE`, so nobody can remove the opened hard link before its link count is
+read; a `File` from `open` in a writing mode keeps its file from being deleted or renamed until it
+is dropped. Linux and macOS act relative to directory descriptors; there a process that hard-links
+a file into a root and unlinks it right after the open can still redirect an in-place write
+(specification section 8, "Hard links on POSIX").
 
 ## Rust specifics
 

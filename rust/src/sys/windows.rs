@@ -83,13 +83,27 @@ fn raw(h: &impl AsRawHandle) -> HANDLE {
 }
 
 fn create(path: &Path, access: u32, disposition: u32) -> io::Result<OwnedHandle> {
+    create_shared(
+        path,
+        access,
+        disposition,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+    )
+}
+
+fn create_shared(
+    path: &Path,
+    access: u32,
+    disposition: u32,
+    share: u32,
+) -> io::Result<OwnedHandle> {
     let w = wide(path);
     // SAFETY: `w` is NUL-terminated and outlives the call.
     let h = unsafe {
         CreateFileW(
             w.as_ptr(),
             access,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            share,
             std::ptr::null(),
             disposition,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
@@ -402,9 +416,18 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
         Create::No => None,
         _ => Some(pin_parent(&full)?),
     };
+    // Without delete sharing nobody can remove or rename the opened name while it is held: removing
+    // a hard link right after the open would otherwise lower the link count read below to 1 while
+    // the file keeps its name outside the root (spec 8). NTFS checks delete sharing per name, so
+    // other names of the file stay removable; that only leaves the file with this name.
+    let share = if spec.write || spec.append {
+        FILE_SHARE_READ | FILE_SHARE_WRITE
+    } else {
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE
+    };
     let open = |disp: u32| {
         let extra = if disp == CREATE_NEW { DELETE } else { 0 };
-        create(&full, access | extra, disp)
+        create_shared(&full, access | extra, disp, share)
     };
     let (h, created) = match spec.create {
         Create::No => (open(OPEN_EXISTING)?, false),

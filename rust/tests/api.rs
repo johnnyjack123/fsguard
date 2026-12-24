@@ -786,3 +786,40 @@ fn deletes_into_the_trash_cannot_swallow_the_trash() {
     assert_eq!((stats.files, stats.dirs), (1, 2));
     assert!(!root.join("work").exists());
 }
+
+/// Spec 8: an in-place modification holds its file without delete sharing on Windows, so the
+/// opened hard link cannot be removed between the open and the link-count check. Delete sharing
+/// is checked per name: the outside name stays removable, which only leaves the file inside.
+#[cfg(windows)]
+#[test]
+fn writing_streams_keep_their_name_on_windows() {
+    let sb = Sandbox::new("share");
+    let (g, root) = rw_guard(&sb);
+    let p = sb.file("root/a.txt", "inside");
+    let outside = sb.0.join("outside.txt");
+    fs::hard_link(&p, &outside).unwrap();
+    for mode in [OpenMode::ReadWrite, OpenMode::Write, OpenMode::Append] {
+        let f = g.open(&p, mode).unwrap_err();
+        assert_eq!(f.code(), Code::HardLink, "{mode:?}");
+    }
+    fs::remove_file(&outside).unwrap();
+    for mode in [OpenMode::ReadWrite, OpenMode::Write, OpenMode::Append] {
+        let f = g.open(&p, mode).unwrap();
+        let busy = fs::remove_file(&p).unwrap_err();
+        assert_eq!(busy.raw_os_error(), Some(32), "{mode:?}: sharing violation");
+        assert!(fs::rename(&p, root.join("b.txt")).is_err(), "{mode:?}");
+        assert_eq!(
+            g.delete_file(&p).unwrap_err().code(),
+            Code::IoError,
+            "{mode:?}: the guard's own delete waits for the stream too"
+        );
+        drop(f);
+        assert!(p.exists(), "{mode:?}");
+    }
+    fs::hard_link(&p, &outside).unwrap();
+    let r = g.open(&p, OpenMode::Read).unwrap();
+    fs::remove_file(&outside).unwrap();
+    fs::remove_file(&p).unwrap();
+    drop(r);
+    assert!(!p.exists());
+}

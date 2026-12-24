@@ -1035,6 +1035,9 @@ impl Guard {
     // ---------------------------------------------------------------- streams
 
     /// Opens a file through the guard. In dry-run mode writing modes return the null device.
+    ///
+    /// On Windows a file opened in a writing mode cannot be deleted or renamed, by this guard or
+    /// any other program, until the returned `File` is dropped (spec 8).
     pub fn open(&self, path: impl AsRef<Path>, mode: OpenMode) -> Result<File, Error> {
         let pol = self.policy();
         let op = Op::Open(mode);
