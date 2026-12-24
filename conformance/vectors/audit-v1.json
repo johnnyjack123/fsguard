@@ -1081,6 +1081,99 @@
           }
         }
       ]
+    },
+    {
+      "id": "audit-v1/file-root-created-gets-source-mode",
+      "description": "A copy or backup that creates a missing file root gives it the source's permission bits, not 0666 reduced by the umask (6.3, 10.3).",
+      "requires": [
+        "posix-modes"
+      ],
+      "setup": [
+        {
+          "file": "root/src.txt",
+          "content": "s"
+        },
+        {
+          "chmod": "root/src.txt",
+          "mode": "640"
+        },
+        {
+          "file": "outside/f.txt",
+          "content": "old"
+        },
+        {
+          "chmod": "outside/f.txt",
+          "mode": "640"
+        }
+      ],
+      "policy": {
+        "version": 1,
+        "roots": [
+          {
+            "path": "${S}/root",
+            "perms": "read"
+          },
+          {
+            "path": "${S}/outside/copy.txt",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/outside/f.txt",
+            "perms": "read-write"
+          },
+          {
+            "path": "${S}/outside/f.txt.bak",
+            "perms": "read-write"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "copy",
+          "path": "${S}/root/src.txt",
+          "target": "${S}/outside/copy.txt",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "write",
+          "path": "${S}/outside/f.txt",
+          "content": "new",
+          "options": {
+            "backup": true
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ],
+      "after": [
+        {
+          "content": "outside/copy.txt",
+          "equals": "s"
+        },
+        {
+          "mode": "outside/copy.txt",
+          "equals": "640"
+        },
+        {
+          "content": "outside/f.txt.bak",
+          "equals": "old"
+        },
+        {
+          "mode": "outside/f.txt.bak",
+          "equals": "640"
+        },
+        {
+          "mode": "outside/f.txt",
+          "equals": "640"
+        },
+        {
+          "count": "outside",
+          "equals": 3
+        }
+      ]
     }
   ]
 }

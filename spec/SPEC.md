@@ -415,8 +415,9 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
 
 - `copy(src, dst, options)`: copies a regular file. Option `overwrite` (default false). The
   destination is written atomically like `write`, or in place when its governing root is a file
-  root (6.2). On POSIX the file written gets the source's permission bits (`mode & 0o777`); a file
-  root written in place keeps its own. A directory as source: `is-a-directory`; a link as source:
+  root (6.2). On POSIX the file written gets the source's permission bits (`mode & 0o777`); an
+  existing file root written in place keeps its own, a missing one is created with the source's
+  bits, set before the first byte is written. A directory as source: `is-a-directory`; a link as source:
   `link-in-path`; a FIFO, socket or device as source, or as an existing destination:
   `special-file`.
 - `rename(src, dst, options)`: moves a file, link or directory. Option `overwrite` (default false;
@@ -556,7 +557,8 @@ the target of a link. Languages MAY add subclasses or categories. Codes:
 changed the file system between check and use. `invalid-policy` covers every invalid
 configuration: policy documents, root registration, guard options and unknown option names
 (Appendix A). `unsupported` is reported only when a caller insists on a feature the platform
-cannot provide: `apply_kernel_sandbox` with the optional argument `required` (Python, C#) when the
+cannot provide: `apply_kernel_sandbox` with the optional argument `required` (Python, C#,
+Node.js) when the
 sandbox could not be applied (section 11); the operations of sections 6 and 10 never report it.
 `op` is one of: `read`, `write`, `append`,
 `create_dir`, `list_dir`, `metadata`, `exists`, `copy`, `rename`, `delete_file`, `delete_dir`,
@@ -650,18 +652,30 @@ byte changes:
   suffix ` (deleted)` that marks a removed name, unless it is exactly the opened name. The
   component is not compared otherwise: on a case-insensitive directory the kernel may report
   another spelling of the same name. Without the lock the check is not enough: the kernel lowers
-  the link count before it drops the name. Without `/proc` the check is skipped.
+  the link count before it drops the name. The check is skipped only where `/proc` is not
+  mounted, which reading the parent's path reports with `ENOENT`. Any other failure to read
+  either path fails the check: renaming the directory's ancestors can push its path beyond
+  `PATH_MAX`, and the kernel then answers `ENAMETOOLONG`.
 - **macOS**: `fcntl(F_GETPATH)` on the file's handle MUST succeed and name an entry of the
   parent directory, as `fcntl(F_GETPATH)` on the parent's handle reports it, which sees a name
   moved to another directory. Then the opened name, looked up in the parent's handle without
-  following a link, MUST name the file of the handle (same device and inode): `F_GETPATH` keeps
-  reporting the last path of an open file after its name was removed. Node.js, which has no
-  `fcntl`, only looks the name up again.
+  following a link, MUST name the file of the handle (same device and inode) with a link count of
+  1. Which path `F_GETPATH` reports once the opened name was removed is not documented. APFS
+  answers `ENOENT` while the file has another name, the path of another name once the opened one
+  was re-created, and the last path only when the file has no name left. The second lookup does
+  not depend on it: a file whose only name is the opened one is no outside file. Node.js, which
+  has no `fcntl`, only looks the name up again, with the same conditions.
 
 Otherwise the handle is closed before a byte changes and the operation fails with `race-detected`.
-On Linux with `/proc` this closes the window. On macOS, on Linux without `/proc` and on other
-POSIX systems a narrow window remains, a documented limit of every implementation; it needs all of
-the following:
+On macOS this can also refuse a harmless operation: when another name of the file outside the
+root is removed while the file is open, `F_GETPATH` fails. The operation fails closed, and
+repeating it succeeds.
+
+On Linux with `/proc` and on macOS this closes the window on local file systems. The Linux lock is
+held only by the local kernel, so on network and user-space file systems (NFS, SMB/CIFS, FUSE)
+another client or the server can remove a name without it. There, on Linux without `/proc` and on
+other POSIX systems a narrow window remains, a documented limit of every implementation. It needs
+all of the following:
 
 - the process may write and search in the directory inside the root that holds the file;
 - the process may create the hard link: the outside file lies on the same file system (hard links
@@ -676,8 +690,7 @@ the following:
   `atomic: false` or on a file root, and backups and copies onto a file root;
 - the process wins two races: its link must already be gone when the decision reads the entry's
   attributes (a removal between the name lookup and the attribute read shows the outside file with
-  a count of 1), and again between the guard's checks on the handle and the first write; on macOS
-  the link must also be back in place while the opened name is looked up again.
+  a count of 1), and again between the guard's checks on the handle and the first write.
 
 The default atomic `write` into a directory root creates a new file and renames it over the
 entry, so it never writes through an existing file. Programs whose roots are writable by untrusted
@@ -845,7 +858,8 @@ unless the backup path is a root itself. The backup is written atomically (an ex
 named like the backup is replaced, never written through) and gets the original's permission bits
 on POSIX, except when the backup's governing root is a file root: then it is written in place like
 a write to a file root (6.2), with the link count checked on the opened handle (`hard-link`) and
-without delete sharing on Windows, and it keeps its own permission bits.
+without delete sharing on Windows, and it keeps its own permission bits; a missing one is created
+with the original's bits, set before the first byte is written.
 
 ### 10.4 Quotas
 
@@ -980,9 +994,10 @@ The same document means the same in all six implementations. Every deviation bel
 ## 11. Kernel sandbox (optional)
 
 `apply_kernel_sandbox(restrict_reads = false) -> {applied, abi, reason}` asks the kernel to enforce
-a coarse version of the policy for the rest of the process's life. It is irreversible. Python and
-C# also take `required` (default false): when it is true and the sandbox was not applied, the call
-fails with `unsupported` instead of returning `applied: false`.
+a coarse version of the policy for the rest of the process's life. It is irreversible. Python, C#
+and Node.js also take `required` (default false): when it is true and the sandbox was not applied,
+the call fails with `unsupported` instead of returning `applied: false`. Node.js never applies one
+(see `nodePermissionFlags` below), so there `required: true` always fails.
 
 - **Linux (Landlock, Rust, C++, Python, C#):** a ruleset handles the write-type rights
   (`WRITE_FILE`, `TRUNCATE` from ABI 3, `MAKE_REG`, `MAKE_DIR`, `REMOVE_FILE`, `REMOVE_DIR`, `REFER`
@@ -1269,3 +1284,9 @@ re-verification of the 1.0 release candidate (V1-); the mapping to vectors and w
   walk (V1-05).
 - Section 8 lists the Node.js levels per platform and the Windows directory-sharing limit
   (V1-06).
+- In-place modifications open only the entry the decision saw; on POSIX the opened name is checked
+  again after the link count, on Linux under the directory's lock (failing closed unless `/proc`
+  is missing), on macOS with a second lookup that must find a single link (N-01, final review
+  F-01, F-02).
+- A copy or backup that creates a missing file root gives it the source's permission bits (final
+  review F-05).
