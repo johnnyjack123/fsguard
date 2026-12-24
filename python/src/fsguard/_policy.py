@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import os
 import re
 from collections.abc import Mapping
@@ -265,8 +266,28 @@ def parse_root(
     return spec
 
 
+def _check_variables(variables: object) -> None:
+    """Every variable must be a string, used or not (Appendix A).
+
+    A dict of settings passed in their place, such as ``{"dry_run": True}``, would otherwise be
+    ignored; settings belong in the policy document.
+    """
+    if not isinstance(variables, Mapping):
+        raise PolicyInvalid("the variables must be a mapping of strings")
+    for name, value in variables.items():
+        if not isinstance(name, str) or not isinstance(value, str):
+            hint = ""
+            if isinstance(name, str):
+                close = difflib.get_close_matches(name, sorted(_TOP_KEYS), n=1)
+                hint = f" (did you mean the policy key {close[0]!r}?)" if close else ""
+            raise PolicyInvalid(
+                f"variable {name!r} is not a string; settings belong in the policy document{hint}"
+            )
+
+
 def parse_policy(doc: Any, variables: Mapping[str, str], base_dir: str | None) -> PolicySpec:
     """Validate ``doc`` against the policy schema and expand variables."""
+    _check_variables(variables)
     if not isinstance(doc, dict):
         raise PolicyInvalid("the policy must be a JSON object")
     unknown = set(doc) - _TOP_KEYS

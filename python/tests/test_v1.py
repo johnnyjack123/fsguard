@@ -297,6 +297,14 @@ def test_unknown_options_fail_at_the_call(sandbox: str) -> None:
     with pytest.raises(FsGuardError) as info:
         guard.add_root_from_policy({"path": sandbox, "perms": "read-only", "dry_run": True})
     assert info.value.code == "invalid-policy"
+    # Variables are strings, used or not: settings passed in their place would be ignored.
+    policy = {"version": 1, "roots": [{"path": "${S}", "perms": "read-write"}]}
+    for variables in ({"S": sandbox, "dry_run": True}, {"S": 5}):
+        with pytest.raises(FsGuardError) as info:
+            Guard.from_policy(policy, variables)  # type: ignore[arg-type]
+        assert info.value.code == "invalid-policy"
+        if "dry_run" in variables:
+            assert "did you mean the policy key 'dry_run'" in str(info.value)
     with open(path, encoding="utf-8") as f:
         assert f.read() == "x"
 
