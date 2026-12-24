@@ -57,11 +57,22 @@ when it goes out of scope, and the temp root is deleted by `close()` or the dest
 | platform | level (spec section 8) |
 |---|---|
 | Linux | race-free: `openat2` with `RESOLVE_BENEATH \| RESOLVE_NO_SYMLINKS \| RESOLVE_NO_MAGICLINKS` from the root's descriptor (per-component `O_NOFOLLOW` walk on kernels before 5.6), then `openat`/`unlinkat`/`mkdirat`/`renameat2` relative to the verified parent |
-| macOS | race-free: the same walk with `O_NOFOLLOW_ANY`, `renameatx_np(RENAME_EXCL)` |
-| Windows | verified: no-follow handles on `\\?\` paths checked with `GetFinalPathNameByHandleW`; deletes and renames act through the handle (POSIX semantics); new files and directories are verified and removed again on a mismatch. A rename whose destination directory was swapped after the check is detected afterwards (`race-detected`), not undone |
+| macOS | race-free: the same walk with `openat(O_NOFOLLOW)` per component, `renameatx_np(RENAME_EXCL)` |
+| Windows | verified, parent pinned: no-follow handles on `\\?\` paths checked with `GetFinalPathNameByHandleW`; deletes and renames act through the handle (POSIX semantics); new files and directories are verified and removed again on a mismatch. Creations and renames hold the verified parent directory open without delete sharing until they are done, so NTFS refuses to rename or delete it or any directory above it meanwhile |
 
 `exists` answers from the resolution itself and has nothing to act on. `apply_kernel_sandbox()`
 uses Landlock on Linux and returns `applied: false` elsewhere.
+
+Roots are matched by file identity (device and inode, volume serial and file id), so another
+spelling of a root (case, Unicode normalization, 8.3 names, links) never reaches it. FIFOs,
+sockets and devices are refused with `special-file`; `delete_tree` never crosses a mount point
+(`cross-device`).
+
+`describe()` returns the configuration, `canonical(path)` the resolved spelling of a path.
+`<fsguard/testing.hpp>` offers `fsguard::testing::assert_confined(guard)` and
+`check_confinement(guard, options)`: they attack a mirror of the guard's roots in a scratch
+directory with the probe catalogue of spec section 13 (shipped inside the library) and never touch
+the guard's own roots.
 
 ## Building and testing
 

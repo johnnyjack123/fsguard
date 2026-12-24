@@ -1,5 +1,5 @@
-// Windows platform layer: every object is opened without following a final reparse point, the
-// handle is verified with GetFinalPathNameByHandleW, and the operation acts through the handle.
+// Windows platform layer: every object is opened with FILE_FLAG_OPEN_REPARSE_POINT, the handle is
+// verified with GetFinalPathNameByHandleW, and the operation acts through the handle (spec 8).
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #ifdef _WIN32
 
@@ -13,17 +13,18 @@
 #endif
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
-#include <filesystem>
-#include <memory>
 
 namespace fsguard::detail::plat {
 
 namespace {
 
 constexpr DWORD kShareAll = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-constexpr DWORD kNoFollow = FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS;
+constexpr DWORD kNoFollow = FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT;
+constexpr DWORD kNameSurrogate = 0x20000000;
+constexpr DWORD kReparseTagAfUnix = 0x80000023;
 
 // Information classes and flags newer than some SDKs.
 constexpr auto kFileDispositionInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(21);
@@ -46,99 +47,71 @@ struct RenameInfo {
     WCHAR FileName[1];
 };
 
-class Owned {
-public:
-    explicit Owned(HANDLE h = INVALID_HANDLE_VALUE) noexcept : h_(h) {}
-    ~Owned() {
-        if (valid()) {
-            CloseHandle(h_);
-        }
-    }
-    Owned(const Owned&) = delete;
-    Owned& operator=(const Owned&) = delete;
-    bool valid() const noexcept { return h_ != INVALID_HANDLE_VALUE && h_ != nullptr; }
-    HANDLE get() const noexcept { return h_; }
-    HANDLE release() noexcept {
-        HANDLE h = h_;
-        h_ = INVALID_HANDLE_VALUE;
-        return h;
-    }
-
-private:
-    HANDLE h_;
-};
-
 std::error_code win_ec(DWORD e) { return {static_cast<int>(e), std::system_category()}; }
-
-bool is_missing_error(DWORD e) {
-    switch (e) {
-    case ERROR_FILE_NOT_FOUND:
-    case ERROR_PATH_NOT_FOUND:
-    case ERROR_BAD_NETPATH:
-    case ERROR_BAD_NET_NAME:
-    case ERROR_INVALID_DRIVE:
-    case ERROR_NOT_READY:
-    case ERROR_INVALID_NAME:
-    case ERROR_DIRECTORY:
-    case ERROR_BAD_PATHNAME:
-        return true;
-    default:
-        return false;
-    }
-}
 
 Code map_win(DWORD e) {
     switch (e) {
     case ERROR_FILE_NOT_FOUND:
     case ERROR_PATH_NOT_FOUND:
+    case ERROR_INVALID_DRIVE:
     case ERROR_BAD_NETPATH:
     case ERROR_BAD_NET_NAME:
-    case ERROR_INVALID_DRIVE:
         return Code::not_found;
     case ERROR_FILE_EXISTS:
     case ERROR_ALREADY_EXISTS:
         return Code::already_exists;
+    case ERROR_DIRECTORY:
+        return Code::not_a_directory;
     case ERROR_DIR_NOT_EMPTY:
         return Code::directory_not_empty;
     case ERROR_NOT_SAME_DEVICE:
         return Code::cross_device;
-    case ERROR_DIRECTORY:
-        return Code::not_a_directory;
     default:
         return Code::io_error;
     }
 }
 
-[[noreturn]] void fail_win(DWORD e) { fail(map_win(e), win_ec(e)); }
+[[noreturn]] void fail_win(DWORD e) { sys_fail(map_win(e), win_ec(e)); }
 [[noreturn]] void fail_last() { fail_win(GetLastError()); }
+[[noreturn]] void race(const char* what) { sys_fail(Code::race_detected, {}, what); }
 
-// \\?\ form, so that long paths and names Win32 would otherwise rewrite are passed through.
-std::wstring verbatim(const NPath& p) {
-    std::wstring s;
-    if (p.prefix.size() >= 2 && p.prefix[0] == L'\\' && p.prefix[1] == L'\\') {
-        s = L"\\\\?\\UNC\\" + p.prefix.substr(2);
-    } else {
-        s = L"\\\\?\\" + p.prefix;
-    }
-    s.push_back(L'\\');
-    for (std::size_t i = 0; i < p.comps.size(); ++i) {
-        if (i != 0) {
-            s.push_back(L'\\');
-        }
-        s += p.comps[i];
-    }
-    return s;
+bool not_found_like(DWORD e) {
+    return map_win(e) == Code::not_found || e == ERROR_DIRECTORY || e == ERROR_INVALID_NAME;
 }
 
-HANDLE open_raw(const NPath& p, DWORD access, DWORD disposition, DWORD flags, DWORD share = kShareAll) {
+bool unsupported_variant(DWORD e) {
+    return e == ERROR_INVALID_PARAMETER || e == ERROR_NOT_SUPPORTED || e == ERROR_INVALID_FUNCTION;
+}
+
+// The \\?\ form, so that long paths and names Win32 would otherwise rewrite are passed through.
+std::wstring verbatim(const NPath& p) {
+    std::wstring s = p.str();
+    if (s.compare(0, 4, L"\\\\?\\") == 0) {
+        return s;
+    }
+    if (s.compare(0, 2, L"\\\\") == 0) {
+        return L"\\\\?\\UNC\\" + s.substr(2);
+    }
+    return L"\\\\?\\" + s;
+}
+
+HANDLE open_raw(const NPath& p, DWORD access, DWORD disposition, DWORD flags = kNoFollow, DWORD share = kShareAll) {
     return CreateFileW(verbatim(p).c_str(), access, share, nullptr, disposition, flags, nullptr);
 }
 
+Owned create(const NPath& p, DWORD access, DWORD disposition) {
+    HANDLE h = open_raw(p, access, disposition);
+    if (h == INVALID_HANDLE_VALUE) {
+        fail_last();
+    }
+    return Owned(h);
+}
+
+// The path the handle refers to, without the verbatim prefix of drive and UNC paths.
 NPath final_path(HANDLE h) {
-    std::wstring buf(MAX_PATH + 16, L'\0');
-    for (int attempt = 0; attempt < 3; ++attempt) {
-        DWORD n = GetFinalPathNameByHandleW(h, buf.data(), static_cast<DWORD>(buf.size()),
-                                            FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    std::wstring buf(512, L'\0');
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        DWORD n = GetFinalPathNameByHandleW(h, buf.data(), static_cast<DWORD>(buf.size()), 0);
         if (n == 0) {
             fail_last();
         }
@@ -148,79 +121,115 @@ NPath final_path(HANDLE h) {
         }
         buf.assign(static_cast<std::size_t>(n) + 1, L'\0');
     }
-    fail(Code::io_error, {}, "GetFinalPathNameByHandleW kept growing");
+    sys_fail(Code::io_error, {}, "GetFinalPathNameByHandleW kept growing");
 }
 
 void verify(HANDLE h, const NPath& expected) {
     if (!same_path(final_path(h), expected)) {
-        fail(Code::race_detected, {}, "the opened object is not the checked path");
+        race("the opened object is not at the checked path");
     }
+}
+
+std::int64_t ticks_to_ns(std::int64_t ticks) {
+    // 100 ns ticks since 1601 to ns since 1970.
+    return (ticks - 116444736000000000LL) * 100;
 }
 
 std::int64_t filetime_ns(FILETIME ft) {
     ULARGE_INTEGER u;
     u.LowPart = ft.dwLowDateTime;
     u.HighPart = ft.dwHighDateTime;
-    // 100 ns ticks since 1601 to ns since 1970.
-    return (static_cast<std::int64_t>(u.QuadPart) - 116444736000000000LL) * 100;
+    return ticks_to_ns(static_cast<std::int64_t>(u.QuadPart));
 }
 
-Kind kind_from(DWORD attrs, DWORD tag) {
-    if ((attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && IsReparseTagNameSurrogate(tag)) {
+// Every name-surrogate reparse point (symlink, junction, volume mount point, ...) is a link
+// (spec 4.5 step 6); a Unix domain socket is a special file.
+Kind kind_of(DWORD attrs, DWORD tag) {
+    bool reparse = (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    if (reparse && (tag & kNameSurrogate) != 0) {
         return Kind::link;
+    }
+    if (reparse && tag == kReparseTagAfUnix) {
+        return Kind::other;
     }
     if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
         return Kind::dir;
     }
-    if ((attrs & FILE_ATTRIBUTE_DEVICE) != 0) {
-        return Kind::other;
-    }
     return Kind::file;
 }
 
-EntryInfo info_from_handle(HANDLE h) {
-    BY_HANDLE_FILE_INFORMATION bi;
-    if (!GetFileInformationByHandle(h, &bi)) {
+Info info(HANDLE h) {
+    BY_HANDLE_FILE_INFORMATION bh{};
+    if (!GetFileInformationByHandle(h, &bh)) {
         fail_last();
     }
     DWORD tag = 0;
-    if ((bi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
-        FILE_ATTRIBUTE_TAG_INFO ti;
+    if ((bh.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        FILE_ATTRIBUTE_TAG_INFO ti{};
         if (GetFileInformationByHandleEx(h, FileAttributeTagInfo, &ti, sizeof ti)) {
             tag = ti.ReparseTag;
         }
     }
-    EntryInfo e;
-    e.exists = true;
-    e.kind = kind_from(bi.dwFileAttributes, tag);
-    e.size = e.kind == Kind::file ? (static_cast<std::uint64_t>(bi.nFileSizeHigh) << 32) | bi.nFileSizeLow : 0;
-    e.nlink = bi.nNumberOfLinks;
-    e.mtime_ns = filetime_ns(bi.ftLastWriteTime);
-    e.readonly = (bi.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
-    e.has_id = true;
-    e.dev = bi.dwVolumeSerialNumber;
-    e.ino = (static_cast<std::uint64_t>(bi.nFileIndexHigh) << 32) | bi.nFileIndexLow;
-    return e;
+    Info i;
+    i.kind = kind_of(bh.dwFileAttributes, tag);
+    i.size = i.kind == Kind::file ? (static_cast<std::uint64_t>(bh.nFileSizeHigh) << 32) | bh.nFileSizeLow : 0;
+    i.nlink = bh.nNumberOfLinks;
+    i.has_mtime = true;
+    i.mtime_ns = filetime_ns(bh.ftLastWriteTime);
+    i.readonly = (bh.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+    return i;
 }
 
-EntryInfo info_from_find(const WIN32_FIND_DATAW& fd) {
-    EntryInfo e;
-    e.exists = true;
-    DWORD tag = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ? fd.dwReserved0 : 0;
-    e.kind = kind_from(fd.dwFileAttributes, tag);
-    e.size = e.kind == Kind::file ? (static_cast<std::uint64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow : 0;
-    e.mtime_ns = filetime_ns(fd.ftLastWriteTime);
-    e.readonly = (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
-    return e;
+// Volume serial number and file id (FileIdInfo, falling back to nFileIndex).
+Id id_of(HANDLE h) {
+    FILE_ID_INFO fi{};
+    if (GetFileInformationByHandleEx(h, FileIdInfo, &fi, sizeof fi)) {
+        Id id;
+        id.vol = fi.VolumeSerialNumber;
+        std::memcpy(&id.lo, fi.FileId.Identifier, 8);
+        std::memcpy(&id.hi, fi.FileId.Identifier + 8, 8);
+        return id;
+    }
+    BY_HANDLE_FILE_INFORMATION bh{};
+    if (!GetFileInformationByHandle(h, &bh)) {
+        fail_last();
+    }
+    Id id;
+    id.vol = bh.dwVolumeSerialNumber;
+    id.lo = (static_cast<std::uint64_t>(bh.nFileIndexHigh) << 32) | bh.nFileIndexLow;
+    return id;
 }
 
-// Marks an open file for deletion; POSIX semantics remove the name immediately. Deleting
-// ignores the read-only attribute (spec 6.4), like unlink ignores the mode on POSIX.
+// Opens a directory without delete sharing and verifies it. While the handle is held nobody can
+// rename or delete the directory, and NTFS also refuses to rename a directory above an open one,
+// so creations and renames in it cannot be redirected by swapping it for a link mid-operation.
+Owned pin_dir(const NPath& p) {
+    HANDLE raw = open_raw(p, FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow,
+                          FILE_SHARE_READ | FILE_SHARE_WRITE);
+    if (raw == INVALID_HANDLE_VALUE) {
+        fail_last();
+    }
+    Owned h(raw);
+    verify(h.get(), p);
+    Kind k = info(h.get()).kind;
+    if (k == Kind::link) {
+        race("a link appeared at the checked path");
+    }
+    if (k != Kind::dir) {
+        sys_fail(Code::not_a_directory);
+    }
+    return h;
+}
+
+Owned pin_parent(const NPath& full) {
+    if (full.comps.empty()) {
+        sys_fail(Code::io_error, {}, "no parent directory");
+    }
+    return pin_dir(full.parent());
+}
+
+// Deletes the object behind the handle (POSIX semantics where the system supports them).
 bool dispose(HANDLE h, DWORD& error) {
-    auto unsupported = [](DWORD e) {
-        return e == ERROR_INVALID_PARAMETER || e == ERROR_NOT_SUPPORTED || e == ERROR_INVALID_FUNCTION;
-    };
-    // Some file systems reject the read-only flag or the extended class altogether.
     for (DWORD flags : {kDispositionDelete | kDispositionPosix | kDispositionIgnoreReadonly,
                         kDispositionDelete | kDispositionPosix}) {
         DispositionInfoEx ex{flags};
@@ -228,7 +237,7 @@ bool dispose(HANDLE h, DWORD& error) {
             return true;
         }
         error = GetLastError();
-        if (!unsupported(error)) {
+        if (!unsupported_variant(error)) {
             return false;
         }
     }
@@ -237,25 +246,12 @@ bool dispose(HANDLE h, DWORD& error) {
         return true;
     }
     error = GetLastError();
-    FILE_BASIC_INFO basic{};
-    if (error != ERROR_ACCESS_DENIED || !GetFileInformationByHandleEx(h, FileBasicInfo, &basic, sizeof basic) ||
-        (basic.FileAttributes & FILE_ATTRIBUTE_READONLY) == 0) {
-        return false;
-    }
-    FILE_BASIC_INFO cleared = basic;
-    cleared.FileAttributes &= ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY);
-    if (cleared.FileAttributes == 0) {
-        cleared.FileAttributes = FILE_ATTRIBUTE_NORMAL;
-    }
-    if (!SetFileInformationByHandle(h, FileBasicInfo, &cleared, sizeof cleared)) {
-        return false;
-    }
-    if (SetFileInformationByHandle(h, FileDispositionInfo, &legacy, sizeof legacy)) {
-        return true;
-    }
-    error = GetLastError();
-    SetFileInformationByHandle(h, FileBasicInfo, &basic, sizeof basic);
     return false;
+}
+
+void dispose_quietly(HANDLE h) noexcept {
+    DWORD ignored = 0;
+    dispose(h, ignored);
 }
 
 void dispose_or_fail(HANDLE h) {
@@ -265,60 +261,417 @@ void dispose_or_fail(HANDLE h) {
     }
 }
 
+void set_rename(HANDLE h, const NPath& target, bool replace) {
+    std::wstring name = verbatim(target);
+    const std::size_t name_bytes = name.size() * sizeof(wchar_t);
+    const std::size_t total = sizeof(RenameInfo) + name_bytes;
+    std::vector<std::uint64_t> buf((total + 7) / 8 + 1, 0);
+    auto attempt = [&](FILE_INFO_BY_HANDLE_CLASS cls, DWORD flags) -> DWORD {
+        std::fill(buf.begin(), buf.end(), 0);
+        auto* ri = reinterpret_cast<RenameInfo*>(buf.data());
+        ri->Flags = flags;
+        ri->RootDirectory = nullptr;
+        ri->FileNameLength = static_cast<DWORD>(name_bytes);
+        std::memcpy(ri->FileName, name.data(), name_bytes);
+        if (SetFileInformationByHandle(h, cls, ri, static_cast<DWORD>(total))) {
+            return 0;
+        }
+        return GetLastError();
+    };
+    const DWORD replace_flag = replace ? kRenameReplace : 0;
+    for (DWORD flags : {replace_flag | kRenamePosix, replace_flag}) {
+        DWORD e = attempt(kFileRenameInfoEx, flags);
+        if (e == 0) {
+            return;
+        }
+        if (!unsupported_variant(e)) {
+            fail_win(e);
+        }
+    }
+    // FileRenameInfo: the first member is the BOOLEAN ReplaceIfExists.
+    DWORD e = attempt(FileRenameInfo, replace ? 1 : 0);
+    if (e != 0) {
+        fail_win(e);
+    }
+}
+
+void remove_path(const NPath& full, bool dir) {
+    Owned h = create(full, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING);
+    verify(h.get(), full);
+    Kind k = info(h.get()).kind;
+    if (dir && k != Kind::dir) {
+        sys_fail(Code::not_a_directory);
+    }
+    if (!dir && k == Kind::dir) {
+        sys_fail(Code::is_a_directory);
+    }
+    dispose_or_fail(h.get());
+}
+
+Entries enumerate(HANDLE h) {
+    Entries out;
+    std::vector<std::uint64_t> buf(8192);
+    // The first query restarts the scan: a handle enumerated before would continue at its end.
+    FILE_INFO_BY_HANDLE_CLASS cls = FileFullDirectoryRestartInfo;
+    for (;;) {
+        BOOL ok = GetFileInformationByHandleEx(h, cls, buf.data(), static_cast<DWORD>(buf.size() * 8));
+        cls = FileFullDirectoryInfo;
+        if (!ok) {
+            DWORD e = GetLastError();
+            if (e == ERROR_NO_MORE_FILES) {
+                return out;
+            }
+            fail_win(e);
+        }
+        std::size_t off = 0;
+        for (;;) {
+            const auto* p =
+                reinterpret_cast<const FILE_FULL_DIR_INFO*>(reinterpret_cast<const char*>(buf.data()) + off);
+            std::wstring name(p->FileName, p->FileNameLength / sizeof(wchar_t));
+            if (name != L"." && name != L"..") {
+                DWORD tag = (p->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ? p->EaSize : 0;
+                Info i;
+                i.kind = kind_of(p->FileAttributes, tag);
+                i.size = i.kind == Kind::file ? static_cast<std::uint64_t>(p->EndOfFile.QuadPart) : 0;
+                i.nlink = 1;
+                i.has_mtime = true;
+                i.mtime_ns = ticks_to_ns(p->LastWriteTime.QuadPart);
+                i.readonly = (p->FileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+                out.emplace_back(std::move(name), i);
+            }
+            if (p->NextEntryOffset == 0) {
+                break;
+            }
+            off += p->NextEntryOffset;
+        }
+    }
+}
+
+Dir open_dir_path(const NPath& full) {
+    Owned h = create(full, FILE_LIST_DIRECTORY | SYNCHRONIZE | FILE_READ_ATTRIBUTES, OPEN_EXISTING);
+    verify(h.get(), full);
+    Kind k = info(h.get()).kind;
+    if (k == Kind::link) {
+        race("a link appeared at the checked path");
+    }
+    if (k != Kind::dir) {
+        sys_fail(Code::not_a_directory);
+    }
+    return Dir(std::move(h), full);
+}
+
 } // namespace
 
-bool exists_follow(const NPath& path) {
-    Owned h(open_raw(path, FILE_READ_ATTRIBUTES, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS));
-    if (h.valid()) {
-        return true;
+Handle invalid_handle() noexcept { return INVALID_HANDLE_VALUE; }
+
+void close_handle(Handle h) noexcept {
+    if (h != nullptr && h != INVALID_HANDLE_VALUE) {
+        CloseHandle(h);
     }
-    DWORD e = GetLastError();
-    return !is_missing_error(e) && e != ERROR_CANT_RESOLVE_FILENAME;
 }
 
-NPath canonicalize(const NPath& existing) {
-    Owned h(open_raw(existing, FILE_READ_ATTRIBUTES, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS));
-    if (!h.valid()) {
-        fail_last();
-    }
-    return final_path(h.get());
-}
-
-EntryInfo lstat_path(const NPath& path) {
-    Owned h(open_raw(path, FILE_READ_ATTRIBUTES, OPEN_EXISTING, kNoFollow));
-    if (h.valid()) {
-        return info_from_handle(h.get());
-    }
-    DWORD e = GetLastError();
-    if (is_missing_error(e)) {
-        return {};
-    }
-    // Some entries refuse to be opened at all (locked system files); the directory listing
-    // still knows them.
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileExW(verbatim(path).c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
-    if (f == INVALID_HANDLE_VALUE) {
-        DWORD e2 = GetLastError();
-        if (is_missing_error(e2)) {
-            return {};
+std::optional<Id> identity(const NPath& p) {
+    HANDLE raw = open_raw(p, FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING);
+    if (raw == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        if (not_found_like(e)) {
+            return std::nullopt;
         }
         fail_win(e);
     }
-    FindClose(f);
-    return info_from_find(fd);
+    Owned h(raw);
+    return id_of(h.get());
 }
 
-std::optional<NString> on_disk_name(const NPath& path) {
-    if (path.comps.empty()) {
+bool exists_follow(const NPath& p) {
+    HANDLE raw = open_raw(p, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS);
+    if (raw == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    CloseHandle(raw);
+    return true;
+}
+
+Kind kind_follow(const NPath& p) {
+    HANDLE raw = open_raw(p, FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS);
+    if (raw == INVALID_HANDLE_VALUE) {
+        fail_last();
+    }
+    Owned h(raw);
+    return info(h.get()).kind;
+}
+
+NPath canonicalize(const NPath& p) {
+    // Like std::fs::canonicalize: no access rights, links followed.
+    HANDLE raw = open_raw(p, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS);
+    if (raw == INVALID_HANDLE_VALUE) {
+        fail_last();
+    }
+    Owned h(raw);
+    return final_path(h.get());
+}
+
+std::optional<NString> stored_name(const NPath& dir, const NString& name) {
+    WIN32_FIND_DATAW data{};
+    HANDLE h = FindFirstFileExW(verbatim(dir.child(name)).c_str(), FindExInfoBasic, &data, FindExSearchNameMatch,
+                                nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) {
         return std::nullopt;
     }
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileExW(verbatim(path).c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
-    if (f == INVALID_HANDLE_VALUE) {
-        return std::nullopt;
+    FindClose(h);
+    return NString(data.cFileName);
+}
+
+std::optional<Info> lstat(const Loc& loc) {
+    NPath full = loc.full();
+    HANDLE raw = open_raw(full, FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING);
+    if (raw == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        if (not_found_like(e)) {
+            return std::nullopt;
+        }
+        fail_win(e);
     }
-    FindClose(f);
-    return NString(fd.cFileName);
+    Owned h(raw);
+    verify(h.get(), full);
+    return info(h.get());
+}
+
+Opened open_file(const Loc& loc, const OpenSpec& spec) {
+    NPath full = loc.full();
+    DWORD access = 0;
+    if (spec.read) {
+        access |= GENERIC_READ;
+    }
+    if (spec.append) {
+        access |= FILE_GENERIC_WRITE & ~static_cast<DWORD>(FILE_WRITE_DATA);
+    } else if (spec.write) {
+        access |= GENERIC_WRITE;
+    }
+    Owned pin;
+    if (spec.create != Create::no) {
+        pin = pin_parent(full);
+    }
+    auto open = [&](DWORD disp) {
+        DWORD extra = disp == CREATE_NEW ? static_cast<DWORD>(DELETE) : 0;
+        return open_raw(full, access | extra, disp);
+    };
+    Owned h;
+    bool created = false;
+    if (spec.create == Create::no) {
+        h = create(full, access, OPEN_EXISTING);
+    } else if (spec.create == Create::create_new) {
+        HANDLE raw = open(CREATE_NEW);
+        if (raw == INVALID_HANDLE_VALUE) {
+            fail_last();
+        }
+        h = Owned(raw);
+        created = true;
+    } else {
+        for (;;) {
+            HANDLE raw = open(OPEN_EXISTING);
+            if (raw != INVALID_HANDLE_VALUE) {
+                h = Owned(raw);
+                break;
+            }
+            DWORD e = GetLastError();
+            if (map_win(e) != Code::not_found) {
+                fail_win(e);
+            }
+            raw = open(CREATE_NEW);
+            if (raw != INVALID_HANDLE_VALUE) {
+                h = Owned(raw);
+                created = true;
+                break;
+            }
+            e = GetLastError();
+            if (map_win(e) != Code::already_exists) {
+                fail_win(e);
+            }
+        }
+    }
+    try {
+        verify(h.get(), full);
+    } catch (const SysError&) {
+        if (created) {
+            dispose_quietly(h.get());
+        }
+        throw;
+    }
+    Info inf = info(h.get());
+    if (inf.kind == Kind::link) {
+        race("a link appeared at the checked path");
+    }
+    if (inf.kind == Kind::other) {
+        sys_fail(Code::special_file, {}, "a FIFO, socket or device file");
+    }
+    return Opened{std::move(h), inf, created};
+}
+
+void mkdir(const Loc& loc, unsigned) {
+    NPath full = loc.full();
+    Owned pin = pin_parent(full);
+    if (!CreateDirectoryW(verbatim(full).c_str(), nullptr)) {
+        fail_last();
+    }
+    Owned h = create(full, FILE_READ_ATTRIBUTES | DELETE | SYNCHRONIZE, OPEN_EXISTING);
+    bool ok = false;
+    try {
+        verify(h.get(), full);
+        ok = info(h.get()).kind == Kind::dir;
+    } catch (const SysError&) {
+    }
+    if (!ok) {
+        dispose_quietly(h.get());
+        race("the new directory is not at the checked path");
+    }
+}
+
+void remove(const Loc& loc, bool dir) { remove_path(loc.full(), dir); }
+
+void rename(const Loc& src, const Loc& dst, bool replace) {
+    NPath sf = src.full();
+    NPath df = dst.full();
+    Owned h = create(sf, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING);
+    verify(h.get(), sf);
+    Owned pin = pin_parent(df);
+    set_rename(h.get(), df, replace);
+    try {
+        verify(h.get(), df);
+    } catch (const SysError&) {
+        race("the renamed object is not at the checked destination");
+    }
+}
+
+Entries Dir::entries() const { return enumerate(h_.get()); }
+
+Dir Dir::child(const NString& name) const { return open_dir_path(path_.child(name)); }
+
+void Dir::remove(const NString& name, bool dir) const { remove_path(path_.child(name), dir); }
+
+Opened Dir::open_read(const NString& name) const {
+    Loc loc{path_, {name}, std::nullopt};
+    OpenSpec spec;
+    spec.read = true;
+    return open_file(loc, spec);
+}
+
+// Volume mount points are links on Windows; there is no device to compare.
+std::uint64_t Dir::dev() const { return 0; }
+
+Dir open_dir(const Loc& loc) { return open_dir_path(loc.full()); }
+
+Entries list(const Loc& loc) { return open_dir(loc).entries(); }
+
+std::uint64_t write_atomic(const Loc& loc, const Reader& src, bool replace, bool fsync, Mode) {
+    NPath full = loc.full();
+    if (full.comps.empty()) {
+        sys_fail(Code::io_error, {}, "no parent directory");
+    }
+    NPath dir = full.parent();
+    Owned pin = pin_dir(dir);
+    if (auto i = lstat(loc); i && i->kind == Kind::other) {
+        sys_fail(Code::special_file, {}, "a FIFO, socket or device file");
+    }
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        NPath tmp = dir.child(temp_name(loc.name(), "tmp"));
+        HANDLE raw = open_raw(tmp, GENERIC_WRITE | DELETE | SYNCHRONIZE, CREATE_NEW);
+        if (raw == INVALID_HANDLE_VALUE) {
+            DWORD e = GetLastError();
+            if (map_win(e) == Code::already_exists) {
+                continue;
+            }
+            fail_win(e);
+        }
+        Owned h(raw);
+        try {
+            verify(h.get(), tmp);
+        } catch (const SysError&) {
+            dispose_quietly(h.get());
+            race("the temporary file is not at the checked path");
+        }
+        std::uint64_t total = 0;
+        try {
+            std::vector<char> buf(65536);
+            for (;;) {
+                std::size_t n = src(buf.data(), buf.size());
+                if (n == 0) {
+                    break;
+                }
+                write_handle(h.get(), buf.data(), n);
+                total += n;
+            }
+            if (fsync) {
+                sync_handle(h.get());
+            }
+            set_rename(h.get(), full, replace);
+        } catch (...) {
+            dispose_quietly(h.get());
+            throw;
+        }
+        try {
+            verify(h.get(), full);
+        } catch (const SysError&) {
+            race("the written file is not at the checked path");
+        }
+        return total;
+    }
+    sys_fail(Code::already_exists);
+}
+
+std::size_t read_handle(Handle h, void* buf, std::size_t n) {
+    DWORD chunk = static_cast<DWORD>(n > (1u << 30) ? (1u << 30) : n);
+    DWORD got = 0;
+    if (!ReadFile(h, buf, chunk, &got, nullptr)) {
+        DWORD e = GetLastError();
+        if (e == ERROR_HANDLE_EOF || e == ERROR_BROKEN_PIPE) {
+            return 0;
+        }
+        fail_win(e);
+    }
+    return got;
+}
+
+void write_handle(Handle h, const void* data, std::size_t n) {
+    const auto* p = static_cast<const unsigned char*>(data);
+    while (n > 0) {
+        DWORD chunk = static_cast<DWORD>(n > (1u << 30) ? (1u << 30) : n);
+        DWORD put = 0;
+        if (!WriteFile(h, p, chunk, &put, nullptr)) {
+            fail_last();
+        }
+        if (put == 0) {
+            sys_fail(Code::io_error, {}, "WriteFile wrote nothing");
+        }
+        p += put;
+        n -= put;
+    }
+}
+
+void sync_handle(Handle h) {
+    if (!FlushFileBuffers(h)) {
+        DWORD e = GetLastError();
+        // The null device and pipes cannot be flushed; that is not an error for a dry run.
+        if (e != ERROR_INVALID_FUNCTION && e != ERROR_INVALID_HANDLE) {
+            fail_win(e);
+        }
+    }
+}
+
+void truncate_handle(Handle h) {
+    FILE_END_OF_FILE_INFO eof{};
+    if (!SetFileInformationByHandle(h, FileEndOfFileInfo, &eof, sizeof eof)) {
+        fail_last();
+    }
+}
+
+Handle null_device() {
+    HANDLE h = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        fail_last();
+    }
+    return h;
 }
 
 NString current_dir() {
@@ -333,7 +686,7 @@ NString temp_dir() {
     std::wstring buf(MAX_PATH + 2, L'\0');
     DWORD n = GetTempPathW(static_cast<DWORD>(buf.size()), buf.data());
     if (n > buf.size()) {
-        buf.assign(n + 1, L'\0');
+        buf.assign(static_cast<std::size_t>(n) + 1, L'\0');
         n = GetTempPathW(static_cast<DWORD>(buf.size()), buf.data());
     }
     buf.resize(n);
@@ -343,284 +696,32 @@ NString temp_dir() {
     return buf;
 }
 
-void create_directories_trusted(const NPath& path) {
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(verbatim(path)), ec);
-    if (ec) {
-        fail(Code::io_error, ec);
-    }
-}
-
-void create_directory_trusted(const NPath& path) {
-    if (!CreateDirectoryW(verbatim(path).c_str(), nullptr)) {
+void create_dir_plain(const NPath& p) {
+    if (!CreateDirectoryW(verbatim(p).c_str(), nullptr)) {
         fail_last();
     }
 }
 
-Handle open_file(const Loc& loc, const OpenReq& req, const EntryInfo* expect) {
-    NPath full = loc.full();
-    DWORD access = FILE_READ_ATTRIBUTES | SYNCHRONIZE;
-    if (req.read) {
-        access |= GENERIC_READ;
-    }
-    if (req.append) {
-        access |= FILE_APPEND_DATA;
-    } else if (req.write) {
-        access |= GENERIC_WRITE;
-    }
-    // A missing file is created exclusively: the decision allowed creating, not replacing
-    // something that appeared since.
-    const bool created = req.excl || (req.create && (expect == nullptr || !expect->exists));
-    if (created) {
-        // Needed to remove the new file if verification fails.
-        access |= DELETE;
-    }
-    HANDLE raw = open_raw(full, access, created ? CREATE_NEW : OPEN_EXISTING, kNoFollow);
-    if (raw == INVALID_HANDLE_VALUE) {
-        DWORD e = GetLastError();
-        if ((e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS) && created && !req.excl) {
-            fail(Code::race_detected, win_ec(e), "the file appeared between check and open");
+void create_private_dir(const NPath& p) { create_dir_plain(p); }
+
+void remove_dir_plain(const NPath& p) noexcept { RemoveDirectoryW(verbatim(p).c_str()); }
+
+std::optional<std::string> get_env(const std::string& name) {
+    std::wstring w = from_utf8(name);
+    SetLastError(0);
+    DWORD n = GetEnvironmentVariableW(w.c_str(), nullptr, 0);
+    if (n == 0) {
+        if (GetLastError() == ERROR_ENVVAR_NOT_FOUND) {
+            return std::nullopt;
         }
-        fail_win(e);
+        return std::string();
     }
-    Owned h(raw);
-    auto undo = [&] {
-        if (created) {
-            DWORD ignored = 0;
-            dispose(h.get(), ignored);
-        }
-    };
-    EntryInfo info = info_from_handle(h.get());
-    if (info.kind == Kind::link) {
-        undo();
-        fail(Code::link_in_path);
-    }
-    try {
-        verify(h.get(), full);
-    } catch (...) {
-        undo();
-        throw;
-    }
-    if (info.kind == Kind::dir) {
-        fail(Code::is_a_directory);
-    }
-    if (!created && expect != nullptr && expect->exists && expect->has_id &&
-        (expect->dev != info.dev || expect->ino != info.ino)) {
-        fail(Code::race_detected, {}, "the file changed between check and open");
-    }
-    if (req.trunc && !created) {
-        FILE_END_OF_FILE_INFO eof{};
-        if (!SetFileInformationByHandle(h.get(), FileEndOfFileInfo, &eof, sizeof eof)) {
-            fail_last();
-        }
-    }
-    return h.release();
-}
-
-Handle open_null_device() {
-    HANDLE h = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                           OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) {
-        fail_last();
-    }
-    return h;
-}
-
-void close_handle(Handle handle) noexcept {
-    if (handle != nullptr && handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(handle);
-    }
-}
-
-std::size_t read_handle(Handle handle, void* buffer, std::size_t size) {
-    DWORD chunk = static_cast<DWORD>(size > (1u << 30) ? (1u << 30) : size);
-    DWORD got = 0;
-    if (!ReadFile(handle, buffer, chunk, &got, nullptr)) {
-        DWORD e = GetLastError();
-        if (e == ERROR_HANDLE_EOF || e == ERROR_BROKEN_PIPE) {
-            return 0;
-        }
-        fail_win(e);
-    }
-    return got;
-}
-
-void write_handle(Handle handle, const void* data, std::size_t size) {
-    const auto* p = static_cast<const unsigned char*>(data);
-    while (size > 0) {
-        DWORD chunk = static_cast<DWORD>(size > (1u << 30) ? (1u << 30) : size);
-        DWORD put = 0;
-        if (!WriteFile(handle, p, chunk, &put, nullptr)) {
-            fail_last();
-        }
-        p += put;
-        size -= put;
-    }
-}
-
-void sync_handle(Handle handle) {
-    if (!FlushFileBuffers(handle)) {
-        DWORD e = GetLastError();
-        // The null device and pipes cannot be flushed; that is not an error for a dry run.
-        if (e != ERROR_INVALID_FUNCTION && e != ERROR_INVALID_HANDLE) {
-            fail_win(e);
-        }
-    }
-}
-
-void unlink_entry(const Loc& loc) {
-    NPath full = loc.full();
-    Owned h(open_raw(full, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING,
-                     kNoFollow));
-    if (!h.valid()) {
-        fail_last();
-    }
-    EntryInfo info = info_from_handle(h.get());
-    verify(h.get(), full);
-    if (info.kind == Kind::dir) {
-        fail(Code::is_a_directory);
-    }
-    dispose_or_fail(h.get());
-}
-
-void remove_dir(const Loc& loc) {
-    NPath full = loc.full();
-    Owned h(open_raw(full, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow));
-    if (!h.valid()) {
-        fail_last();
-    }
-    EntryInfo info = info_from_handle(h.get());
-    verify(h.get(), full);
-    if (info.kind != Kind::dir) {
-        fail(Code::not_a_directory);
-    }
-    dispose_or_fail(h.get());
-}
-
-void make_dir(const Loc& loc) {
-    NPath full = loc.full();
-    if (!CreateDirectoryW(verbatim(full).c_str(), nullptr)) {
-        fail_last();
-    }
-    Owned h(open_raw(full, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow));
-    if (!h.valid()) {
-        fail_last();
-    }
-    try {
-        verify(h.get(), full);
-    } catch (...) {
-        DWORD ignored = 0;
-        dispose(h.get(), ignored);
-        throw;
-    }
-}
-
-void rename_entry(const Loc& from, const Loc& to, bool replace) {
-    NPath src = from.full();
-    NPath dst = to.full();
-    Owned h(open_raw(src, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow,
-                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE));
-    if (!h.valid()) {
-        fail_last();
-    }
-    verify(h.get(), src);
-    std::wstring target = verbatim(dst);
-    std::size_t bytes = offsetof(RenameInfo, FileName) + (target.size() + 1) * sizeof(wchar_t);
-    std::unique_ptr<std::uint64_t[]> storage(new std::uint64_t[(bytes + 7) / 8]());
-    auto* info = reinterpret_cast<RenameInfo*>(storage.get());
-    info->Flags = (replace ? kRenameReplace : 0) | kRenamePosix;
-    info->RootDirectory = nullptr;
-    info->FileNameLength = static_cast<DWORD>(target.size() * sizeof(wchar_t));
-    std::memcpy(info->FileName, target.c_str(), (target.size() + 1) * sizeof(wchar_t));
-    if (!SetFileInformationByHandle(h.get(), kFileRenameInfoEx, info, static_cast<DWORD>(bytes))) {
-        DWORD e = GetLastError();
-        if (e != ERROR_INVALID_PARAMETER && e != ERROR_NOT_SUPPORTED && e != ERROR_INVALID_FUNCTION) {
-            fail_win(e);
-        }
-        info->Flags = replace ? 1u : 0u;
-        if (!SetFileInformationByHandle(h.get(), FileRenameInfo, info, static_cast<DWORD>(bytes))) {
-            fail_last();
-        }
-    }
-    // The handle follows the object, so its new name shows where it really went.
-    verify(h.get(), dst);
-}
-
-EntryInfo stat_entry(const Loc& loc) {
-    NPath full = loc.full();
-    Owned h(open_raw(full, FILE_READ_ATTRIBUTES, OPEN_EXISTING, kNoFollow));
-    if (!h.valid()) {
-        DWORD e = GetLastError();
-        if (is_missing_error(e)) {
-            return {};
-        }
-        return lstat_path(full);
-    }
-    EntryInfo info = info_from_handle(h.get());
-    verify(h.get(), full);
-    return info;
-}
-
-std::vector<DirItem> list_entries(const Loc& loc) {
-    NPath full = loc.full();
-    Owned h(open_raw(full, FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING, kNoFollow));
-    if (!h.valid()) {
-        fail_last();
-    }
-    EntryInfo self = info_from_handle(h.get());
-    if (self.kind == Kind::link) {
-        fail(Code::link_in_path);
-    }
-    if (self.kind != Kind::dir) {
-        fail(Code::not_a_directory);
-    }
-    verify(h.get(), full);
-    std::vector<DirItem> items;
-    std::unique_ptr<std::uint64_t[]> buffer(new std::uint64_t[8192]);
-    const DWORD size = 8192 * sizeof(std::uint64_t);
-    FILE_INFO_BY_HANDLE_CLASS cls = FileFullDirectoryRestartInfo;
-    for (;;) {
-        if (!GetFileInformationByHandleEx(h.get(), cls, buffer.get(), size)) {
-            DWORD e = GetLastError();
-            if (e == ERROR_NO_MORE_FILES) {
-                break;
-            }
-            fail_win(e);
-        }
-        cls = FileFullDirectoryInfo;
-        auto* p = reinterpret_cast<const unsigned char*>(buffer.get());
-        for (;;) {
-            const auto* e = reinterpret_cast<const FILE_FULL_DIR_INFO*>(p);
-            std::wstring name(e->FileName, e->FileNameLength / sizeof(wchar_t));
-            if (name != L"." && name != L"..") {
-                DirItem item;
-                item.name = name;
-                // For reparse points the EA size field carries the reparse tag.
-                DWORD tag = (e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ? e->EaSize : 0;
-                item.info.exists = true;
-                item.info.kind = kind_from(e->FileAttributes, tag);
-                item.info.size =
-                    item.info.kind == Kind::file ? static_cast<std::uint64_t>(e->EndOfFile.QuadPart) : 0;
-                FILETIME ft;
-                ft.dwLowDateTime = static_cast<DWORD>(e->LastWriteTime.QuadPart & 0xFFFFFFFF);
-                ft.dwHighDateTime = static_cast<DWORD>(static_cast<std::uint64_t>(e->LastWriteTime.QuadPart) >> 32);
-                item.info.mtime_ns = filetime_ns(ft);
-                item.info.readonly = (e->FileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
-                items.push_back(std::move(item));
-            }
-            if (e->NextEntryOffset == 0) {
-                break;
-            }
-            p += e->NextEntryOffset;
-        }
-    }
-    return items;
-}
-
-void sync_dir(const Loc&) noexcept {
-    // NTFS journals directory changes; there is no directory fsync on Windows.
+    std::wstring buf(n, L'\0');
+    DWORD m = GetEnvironmentVariableW(w.c_str(), buf.data(), n);
+    buf.resize(m);
+    return to_utf8(buf);
 }
 
 } // namespace fsguard::detail::plat
 
-#endif // _WIN32
+#endif

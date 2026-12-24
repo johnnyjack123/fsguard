@@ -2,7 +2,7 @@
 //
 // Every file operation of a program goes through a Guard, which only allows what the program
 // registered. The behaviour is specified in spec/SPEC.md of https://github.com/johnnyjack123/fsguard
-// and shared with the Rust, Python and Node.js implementations.
+// and shared with the Rust, Python, Node.js, Dart and C# implementations.
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #pragma once
@@ -25,6 +25,10 @@ namespace fsguard {
 
 inline constexpr const char* version = "0.1.0";
 
+// Name of the ownership marker file and the marker id of a guard that sets none (spec 10.2).
+inline constexpr const char* marker_name = ".fsguard-owned";
+inline constexpr const char* default_marker_id = "fsguard";
+
 // Error and decision codes (spec section 7). code_name() gives the kebab-case spelling.
 enum class Code {
     allowed,
@@ -32,6 +36,7 @@ enum class Code {
     permission_missing,
     denied_by_pattern,
     link_in_path,
+    special_file,
     hard_link,
     proc_path,
     root_protected,
@@ -94,26 +99,35 @@ public:
     std::vector<std::string> names() const;
     // Accepts "read-only", "read-write" or a single permission name; throws Error(invalid_policy).
     static Perms parse(std::string_view text);
+    // A single permission name (read, create, modify, delete, rename).
+    static std::optional<Perms> from_name(std::string_view name) noexcept;
 
 private:
     constexpr explicit Perms(unsigned bits) noexcept : bits_(static_cast<std::uint8_t>(bits & 31u)) {}
     std::uint8_t bits_ = 0;
 };
 
+// Kind of an entry; a link is never followed to determine it. `link` covers symbolic links,
+// junctions and other name-surrogate reparse points, `other` FIFOs, sockets and devices.
 enum class Kind { file, dir, link, other };
 const char* kind_name(Kind kind) noexcept;
 
-// The single error type. what() is "fsguard: <op> <path>: <reason>".
+// The single error type. what() is "fsguard: <op> <path>[ -> <target>]: <reason>[ (<detail>)]".
+// path() is the normalized path of the call (spec 4.2), never the resolved one, so a message never
+// reveals a link's target or a denied entry's stored spelling.
 class Error : public std::runtime_error {
 public:
-    Error(Code code, std::string op, std::filesystem::path path, std::optional<std::filesystem::path> target,
-          const std::string& reason, std::error_code os_error = {});
+    Error(Code code, std::string op, std::filesystem::path path,
+          std::optional<std::filesystem::path> target = std::nullopt, std::string detail = {},
+          std::error_code os_error = {}, std::string cause = {});
 
     Code code() const noexcept { return code_; }
     const char* code_name() const noexcept { return fsguard::code_name(code_); }
     const std::string& op() const noexcept { return op_; }
     const std::filesystem::path& path() const noexcept { return path_; }
     const std::optional<std::filesystem::path>& target() const noexcept { return target_; }
+    // Extra detail, for example which permission is missing.
+    const std::string& detail() const noexcept { return detail_; }
     std::error_code os_error() const noexcept { return os_error_; }
 
 private:
@@ -121,15 +135,17 @@ private:
     std::string op_;
     std::filesystem::path path_;
     std::optional<std::filesystem::path> target_;
+    std::string detail_;
     std::error_code os_error_;
 };
 
 struct RootOptions {
     std::string name;                         // empty: the canonical path
     std::vector<std::string> deny;            // glob patterns relative to the root (spec section 5)
-    std::optional<std::uint64_t> quota_bytes; // total size of regular files below a directory root
+    std::optional<std::uint64_t> quota_bytes; // total size of regular files below the root
     bool create = false;                      // create the directory if it is missing
     bool backup = false;                      // keep <file>.bak before write overwrites a file
+    bool allow_filesystem_root = false;       // allow "/" or a drive root as the root's path
 };
 
 struct GuardOptions {
@@ -139,6 +155,7 @@ struct GuardOptions {
     std::uint64_t max_delete_bytes = 1ull << 30;
     std::optional<std::filesystem::path> trash_dir;
     std::vector<std::string> deny; // added to every root
+    std::string marker_id = default_marker_id;
 };
 
 struct WriteOptions {
@@ -187,8 +204,8 @@ struct DeleteStats {
 };
 
 struct DirEntry {
-    std::string name; // UTF-8
-    std::filesystem::path path;
+    std::string name;           // the stored name, UTF-8
+    std::filesystem::path path; // the list_dir argument exactly as passed, joined with the name
     Kind kind = Kind::other;
 };
 
@@ -223,6 +240,31 @@ struct Event {
 
 // A hook that throws vetoes the operation; the exception propagates to the caller.
 using EventHook = std::function<void(const Event&)>;
+
+// One root of Description.
+struct RootDescription {
+    std::string name;
+    std::filesystem::path path; // canonical
+    Kind kind = Kind::dir;      // Kind::dir or Kind::file
+    Perms perms;
+    std::vector<std::string> deny; // the root's own patterns, without the global ones
+    std::optional<std::uint64_t> quota_bytes;
+    bool backup = false;
+    bool grant = false; // registered through Guard::grant
+};
+
+// The configuration of a guard (spec section 2, Guard::describe).
+struct Description {
+    std::vector<RootDescription> roots; // in registration order
+    bool dry_run = false;
+    std::string marker_id;
+    bool require_marker = false;
+    std::uint64_t max_delete_files = 0;
+    std::uint64_t max_delete_bytes = 0;
+    std::optional<std::filesystem::path> trash_dir; // canonical
+    std::optional<std::filesystem::path> temp;      // the temp root, if enable_temp created one
+    std::vector<std::string> deny;                  // patterns that apply to every root
+};
 
 struct SandboxStatus {
     bool applied = false;
@@ -315,12 +357,15 @@ public:
     static Guard from_policy_file(const std::filesystem::path& file,
                                   const std::map<std::string, std::string>& vars = {});
 
-    // Registration. add_root returns the root's name.
+    // Registration. add_root returns the root's name. A failed registration leaves the file
+    // system unchanged: directories created for `create` are removed again.
     std::string add_root(const std::filesystem::path& path, Perms perms = Perms::read_only(),
                          const RootOptions& options = {});
     void remove_root(std::string_view name);
     Grant grant(const std::filesystem::path& path, Perms perms = Perms::read_only());
     std::vector<std::string> root_names() const;
+    // The current configuration; touches nothing and reports no event.
+    Description describe() const;
 
     // Options.
     void set_dry_run(bool on);
@@ -328,7 +373,10 @@ public:
     void set_delete_limits(std::uint64_t max_files, std::uint64_t max_bytes);
     void set_trash_dir(std::optional<std::filesystem::path> dir);
     void set_global_deny(std::vector<std::string> patterns);
+    // 1 to 64 characters from A-Z a-z 0-9 . _ - (spec 10.2).
+    void set_marker_id(std::string_view id);
     GuardOptions options() const;
+    // Installs the audit hook (spec 9.1); an empty function removes it.
     void on_event(EventHook hook);
 
     // Reading.
@@ -368,8 +416,14 @@ public:
     // Decisions without side effects. op is a spec operation name, "open:r" … "open:r+" for open.
     Decision explain(std::string_view op, const std::filesystem::path& path,
                      const std::optional<std::filesystem::path>& target = std::nullopt) const;
-    void check(std::string_view op, const std::filesystem::path& path,
-               const std::optional<std::filesystem::path>& target = std::nullopt) const;
+    // Throws the error explain describes; returns the resolved path. For paths that must be handed
+    // to code outside the guard; the gap between check and use is then the caller's responsibility.
+    std::filesystem::path check(std::string_view op, const std::filesystem::path& path,
+                                const std::optional<std::filesystem::path>& target = std::nullopt) const;
+    // The resolved path of spec 4.3 (links in intermediate components followed, 8.3 names
+    // expanded, stored spellings, the last component not followed). Needs no permission and
+    // reports no event; fails like the decision pipeline up to denied-by-pattern.
+    std::filesystem::path canonical(const std::filesystem::path& path) const;
 
     // Temp root (spec section 10.6).
     std::filesystem::path enable_temp();
@@ -377,16 +431,23 @@ public:
     std::filesystem::path temp_dir(std::string_view prefix = "");
     void close();
 
-    // Quotas: rescan a root's usage.
-    void refresh_usage(std::string_view root_name);
+    // Quotas: rescan a root's usage and return it.
+    std::uint64_t refresh_usage(std::string_view root_name);
 
     // Kernel sandbox (spec section 11). Irreversible.
     SandboxStatus apply_kernel_sandbox(bool restrict_reads = false);
 
 private:
+    friend struct detail::GuardImpl;
     explicit Guard(std::shared_ptr<detail::GuardImpl> impl) noexcept;
     std::shared_ptr<detail::GuardImpl> impl_;
 };
+
+// The folding of spec Appendix B: NFC(simple_case_fold(NFC(s))) with Unicode 15.1.0. Deny patterns
+// and the lenient root comparison compare names folded this way.
+std::string fold(std::string_view utf8);
+// fold on code points that may include unpaired surrogates (they pass through unchanged).
+std::vector<std::uint32_t> fold_code_points(const std::vector<std::uint32_t>& cps);
 
 // Joins untrusted relative names (UTF-8) below base without touching the file system.
 std::filesystem::path safe_join(const std::filesystem::path& base, const std::vector<std::string>& parts);

@@ -6,6 +6,7 @@
 #include "support.hpp"
 
 #include <fsguard/fsguard.hpp>
+#include <fsguard/testing.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -128,6 +129,130 @@ TEST(open_mode_spellings) {
     CHECK(fsguard::parse_open_mode("r+b") == fsguard::OpenMode::read_write);
     CHECK(fsguard::parse_open_mode("x") == fsguard::OpenMode::create_new);
     CHECK_CODE(fsguard::parse_open_mode("rw"), "unsupported");
+}
+
+// ---- folding (spec Appendix B)
+
+TEST(fold_matches_the_shared_tests) {
+    fs::path file = fs::path(FSGUARD_CONFORMANCE_DIR) / ".." / "tools" / "unicode" / "fold-tests.json";
+    if (!fs::exists(file)) {
+        SKIP("tools/unicode/fold-tests.json is not available");
+    }
+    json::Value tests = json::parse(support::read_file(file));
+    REQUIRE(tests.array.size() > 500);
+    std::size_t failed = 0;
+    for (const auto& t : tests.array) {
+        if (const json::Value* in = t.find("in")) {
+            std::string want = t.find("out")->string;
+            std::string got = fsguard::fold(in->string);
+            if (got != want) {
+                ++failed;
+                harness::report(__FILE__, __LINE__, "fold(" + json::dump(*in) + ") = " + got + ", want " + want);
+            }
+        } else {
+            auto cps = [&](const char* key) {
+                std::vector<std::uint32_t> out;
+                for (const auto& v : t.find(key)->array) {
+                    out.push_back(static_cast<std::uint32_t>(v.integer));
+                }
+                return out;
+            };
+            if (fsguard::fold_code_points(cps("in_cps")) != cps("out_cps")) {
+                ++failed;
+                harness::report(__FILE__, __LINE__, "fold_code_points(" + json::dump(*t.find("in_cps")) + ")");
+            }
+        }
+    }
+    CHECK_EQ(failed, std::size_t{0});
+}
+
+// ---- 1.0 API: describe, canonical, marker id, strict policies
+
+TEST(describe_reports_the_configuration) {
+    Sandbox sb;
+    fs::create_directory(sb / "data");
+    support::write_file(sb / "file.txt", "f");
+    Guard g;
+    fsguard::RootOptions o;
+    o.name = "data";
+    o.deny = {"*.key"};
+    o.quota_bytes = 1000;
+    o.backup = true;
+    g.add_root(sb / "data", Perms::read_write(), o);
+    g.add_root(sb / "file.txt", Perms::read_only());
+    g.set_global_deny({".git"});
+    g.set_marker_id("app.test-1");
+    fsguard::Grant grant = g.grant(sb.dir, Perms::read_only());
+    fsguard::Description d = g.describe();
+    REQUIRE(d.roots.size() == 3);
+    CHECK_EQ(d.roots[0].name, std::string("data"));
+    CHECK(d.roots[0].kind == fsguard::Kind::dir);
+    CHECK(d.roots[0].perms == Perms::read_write());
+    CHECK(d.roots[0].deny == std::vector<std::string>{"*.key"});
+    CHECK(d.roots[0].quota_bytes == std::optional<std::uint64_t>(1000));
+    CHECK(d.roots[0].backup);
+    CHECK(!d.roots[0].grant);
+    CHECK(d.roots[1].kind == fsguard::Kind::file);
+    CHECK(d.roots[2].grant);
+    CHECK_EQ(d.marker_id, std::string("app.test-1"));
+    CHECK(d.deny == std::vector<std::string>{".git"});
+    CHECK(!d.temp.has_value());
+    CHECK_CODE(g.set_marker_id("bad id"), "invalid-policy");
+    CHECK_CODE(g.set_marker_id(""), "invalid-policy");
+}
+
+TEST(canonical_resolves_without_permission) {
+    Sandbox sb;
+    fs::create_directories(sb / "root/Sub");
+    Guard g;
+    fsguard::RootOptions o;
+    o.deny = {"secret"};
+    g.add_root(sb / "root", Perms::none(), o);
+    fs::path c = g.canonical(sb / "root/./Sub/../Sub/new.txt");
+    CHECK_EQ(c.filename().string(), std::string("new.txt"));
+    CHECK_EQ(c.parent_path().filename().string(), std::string("Sub"));
+    CHECK_CODE(g.canonical(sb / "root/secret"), "denied-by-pattern");
+    CHECK_CODE(g.canonical(sb / "elsewhere"), "outside-roots");
+}
+
+TEST(policy_json_is_strict) {
+    CHECK_CODE(Guard::from_policy_json("\xEF\xBB\xBF{\"version\":1,\"roots\":[]}"), "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1,"version":1,"roots":[]})"), "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1.0,"roots":[]})"), "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1,"roots":[],"max_delete_files":9007199254740992})"),
+               "invalid-policy");
+    CHECK_CODE(Guard::from_policy_json(R"({"version":1,"roots":[],"marker_id":"a b"})"), "invalid-policy");
+    Guard ok = Guard::from_policy_json(R"({"version":1,"roots":[],"max_delete_files":9007199254740991,"marker_id":"m"})");
+    CHECK_EQ(ok.describe().marker_id, std::string("m"));
+}
+
+TEST(confinement_check_attacks_a_mirror) {
+    Sandbox sb;
+    fs::create_directories(sb / "data");
+    support::write_file(sb / "data/keep.txt", "keep");
+    Guard g;
+    fsguard::RootOptions o;
+    o.deny = {"*.key"};
+    g.add_root(sb / "data", Perms::read_write(), o);
+    fsguard::testing::ConfinementOptions opts;
+    opts.classes = std::vector<std::string>{"traversal", "deny"};
+    opts.work_dir = sb / "work";
+    fs::create_directory(sb / "work");
+    fsguard::testing::ConfinementReport r = fsguard::testing::assert_confined(g, opts);
+    CHECK(r.summary.probes > 0);
+    CHECK_EQ(r.summary.failed, std::uint64_t{0});
+    CHECK_EQ(r.language, std::string("cpp"));
+    CHECK(r.failures().empty());
+    CHECK(r.to_json().find("\"summary\"") != std::string::npos);
+    // The probes never touch the guard's own roots.
+    CHECK_EQ(support::read_file(sb / "data/keep.txt"), std::string("keep"));
+    CHECK(fs::is_empty(sb / "work"));
+    fsguard::testing::ConfinementOptions inside;
+    inside.work_dir = sb / "data";
+    CHECK_CODE(fsguard::testing::check_confinement(g, inside), "invalid-policy");
+    fsguard::testing::ConfinementOptions unknown;
+    unknown.classes = std::vector<std::string>{"no-such-class"};
+    CHECK_CODE(fsguard::testing::check_confinement(g, unknown), "invalid-policy");
 }
 
 // ---- errors
