@@ -42,7 +42,8 @@ mode keeps its file from being deleted or renamed until it is closed. Linux and 
 the name in place, so there the opened handle must be the entry the decision saw, and after the link
 count the opened name is checked again: on Linux under the directory's lock through `/proc/self/fd`,
 on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which must find the file with a
-single link. This closes the window on local file systems; network file systems keep a narrow
+single link. On Linux this closes the window on local file systems. On macOS, which has no such
+lock, it narrows the window to a race inside the kernel, and network file systems keep a narrow
 documented window (specification section 8, "Hard links on POSIX").
 
 On Windows, directory handles allow delete sharing: another process can move a directory away

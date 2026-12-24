@@ -363,16 +363,17 @@ The level at which each implementation closes the gap between checking a path an
 | C# | race-free (libc `openat` walk via P/Invoke, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `getattrlist`) | verified (`NtCreateFile` walk relative to the parent handle, deletes and renames through the handles); folder handles allow delete sharing |
 
 Every implementation pins a registered root by its file identity: a root that another process
-replaces matches nothing afterwards. The guard refuses to delete or rename a root or any folder
-that contains one; protecting them against other programs is up to the system's permissions.
-Type and link count are checked on the opened file, so a FIFO never blocks. An in-place
-modification opens only the entry the decision saw (same identity, or created exclusively), so a
-file cannot be swapped for a hard link between the check and the write. On Linux and macOS a
-process could still put a hard link in and remove it again right after the open; there the opened
-name is checked once more after the link count: on Linux under the folder's lock through
-`/proc/self/fd`, on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which must find
-the file with a single link. This closes the window on local file systems; on network file systems
-(NFS, SMB, FUSE) a narrow window remains (specification section 8, "Hard links on POSIX").
+replaces matches nothing afterwards. The guard refuses to delete or rename a root or any folder that
+contains one; protecting them against other programs is up to the system's permissions. Type and
+link count are checked on the opened file, so a FIFO never blocks. An in-place modification opens
+only the entry the decision saw (same identity, or created exclusively), so a file cannot be swapped
+for a hard link between the check and the write. On Linux and macOS a process could still put a hard
+link in and remove it again right after the open; there the opened name is checked once more after
+the link count: on Linux under the folder's lock through `/proc/self/fd`, on macOS with
+`fcntl(F_GETPATH)` and a second lookup of the name, which must find the file with a single link. On
+Linux this closes the window on local file systems. On macOS, which has no such lock, it narrows the
+window to a race inside the kernel, and on network file systems (NFS, SMB, FUSE) a narrow window
+remains (specification section 8, "Hard links on POSIX").
 
 On Windows, in-place modifications (`append`, `open` in a writing mode, `write` with
 `atomic: false`, and writes, copies and backups onto a file root) open the file without delete

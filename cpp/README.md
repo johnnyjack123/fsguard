@@ -67,8 +67,9 @@ in a writing mode keeps its file from being deleted or renamed until it is close
 cannot keep the name in place, so there the opened handle must be the entry the decision saw, and
 after the link count the opened name is checked again: on Linux under the directory's lock through
 `/proc/self/fd`, on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which must find
-the file with a single link. This closes the window on local file systems; network file systems
-keep a narrow documented window (specification section 8, "Hard links on POSIX").
+the file with a single link. On Linux this closes the window on local file systems. On macOS, which
+has no such lock, it narrows the window to a race inside the kernel, and network file systems keep a
+narrow documented window (specification section 8, "Hard links on POSIX").
 
 `exists` answers from the resolution itself and has nothing to act on. `apply_kernel_sandbox()`
 uses Landlock on Linux and returns `applied: false` elsewhere.

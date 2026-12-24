@@ -12,10 +12,10 @@ All notable changes to fsguard are documented here. The format follows
 Version 1.0 of the specification and of all six implementations. It closes every finding of two
 independent security audits of 0.1.0 (a file-system audit, F-01 to F-11, and a logic audit, L01 to
 L29), of their re-verification of the release candidate (V1-01 to V1-09, N-01 to N-04) and of a
-final review (F-01 to F-07); the decisions, vectors and work items are listed in
-`docs/AUDIT-FIXES.md`. Every language passes the
-whole conformance suite on Linux, macOS and Windows with an empty list of expected failures; the
-system-level suite lists only the documented Node.js namespace races on macOS (D12).
+final review (F-01 to F-07 and its follow-up notes N-1 to N-4); the decisions, vectors and work
+items are listed in `docs/AUDIT-FIXES.md`. Every language passes the whole conformance suite on
+Linux, macOS and Windows with an empty list of expected failures; the system-level suite lists only
+the documented Node.js namespace races on macOS (D12).
 
 ### Breaking changes
 
@@ -47,9 +47,11 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
   did not expect.
 - Copies and backups onto a file root are written in place: they keep the file's identity and mode
   and are refused with `hard-link` through a second hard link (Node.js replaced the file). A
-  missing file root that a copy or backup creates gets the source's permission bits, as Node.js
-  already did; the other languages created it with `0666` reduced by the umask, so a `0600` source
-  could become readable by others.
+  missing file root that a copy or backup creates is created with `0600` and gets the source's
+  permission bits before the first byte. Before, Rust, Python, C++, Dart and C# left it at `0666`
+  reduced by the umask, so a `0600` source could become readable by others, and Node.js created it
+  that way before setting the source's bits, which left a moment in which another local user could
+  open it.
 - Python: an entry that appears at a name the decision saw as missing, a link too, is
   `race-detected` for in-place modifications, as in the other languages (it was `link-in-path`).
 - Node.js on Windows: in-place modifications are opened without any sharing (see below), so other
@@ -80,11 +82,13 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
   entry the decision saw (same identity, or created exclusively) and check the opened name again
   after the link count, on Linux under the directory's lock through `/proc/self/fd`, on macOS with
   `fcntl(F_GETPATH)` and a second lookup of the name, which must find the file with a single link.
-  This closes the window on local file systems on Linux with `/proc` and on macOS. On network file
-  systems (NFS, SMB, FUSE), on Linux without `/proc` and on other POSIX systems a narrow window
-  remains, documented in specification section 8 with its preconditions. Only a missing `/proc`
-  skips the Linux check; any other failure to read the paths, such as `ENAMETOOLONG` after
-  ancestors were renamed, is `race-detected` (F-01 of the final review).
+  On Linux with `/proc` this closes the window on local file systems; on macOS, which has no such
+  lock, it narrows the window to a race inside the kernel. There, on network file systems (NFS,
+  SMB, FUSE), on Linux without `/proc` and on other POSIX systems a narrow window remains,
+  documented in specification section 8 with its preconditions. Only a missing `/proc` skips the
+  Linux check, confirmed by `/proc/self/fd` itself being absent; any other failure to read the
+  paths, such as `ENAMETOOLONG` after ancestors were renamed or `ENOENT` while `/proc/self/fd`
+  exists, is `race-detected` (F-01, N-4 of the final review).
 - Copies and backups onto a file root no longer create a temporary file or a pin next to it, which
   wrote a full copy of the content into a folder the program never registered and failed in
   folders without write access (V1-01, N-03, Node.js).
@@ -123,9 +127,13 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
   with the attacker mode `relink`), backup cases in the permission matrix, the confinement probe
   `backup/needs-read` and the capability `env-empty`.
 - `conformance/system/proc_failure_probe.py`, a step of the Linux system job: for every language,
-  an in-place `append` whose read of the parent's `/proc/self/fd` path fails with `ENAMETOOLONG`
-  (injected with strace) must give `race-detected` and leave the file unchanged. The `system`
-  workflow's `macos_runner` input selects `macos-15-intel` when no arm64 runner is available.
+  an in-place `append` whose read of the parent's `/proc/self/fd` path (checked against the plain
+  run) fails with `ENAMETOOLONG`, or with `ENOENT` while `/proc/self/fd` exists (injected with
+  strace), must give `race-detected` and leave the file unchanged; only with the stat of
+  `/proc/self/fd` failing too do Rust, Python, C++, Dart and C# skip the check.
+  `conformance/system/create_mode_probe.py` checks with strace that a copy or backup creates a
+  missing file root with `0600`. The `system` workflow's `macos_runner` input selects
+  `macos-15-intel` when no arm64 runner is available.
 - Documentation of the guarantees per language and platform (README "Platform guarantees" and
   "File systems", specification section 8), including the documented limit that Python, Dart and
   C# open directory handles on Windows with delete sharing.
