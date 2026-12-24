@@ -11,7 +11,10 @@ removes a hard link to an outside file (1.0 re-verification, spec 8 "Hard links 
    rule would have accepted the outside file:
      nlink        link count 1 on the handle (the rule of every implementation);
      nlink+lstat  and lstat(name) has the handle's identity (Node.js on macOS and Windows);
-     nlink+name   and the handle's name is still root/n.txt (Linux /proc, macOS F_GETPATH).
+     nlink+name   and the handle's name is still root/n.txt (Linux /proc, macOS F_GETPATH);
+     nlink+barrier+name  as nlink+name, but first an unlinkat of a missing name in root/, which
+                  takes the directory lock and so waits for an unlink that has already lowered the
+                  count but not yet removed the name.
 Everything happens in a fresh fsguard-audit-* temp folder; "outside" is a decoy created here.
 """
 
@@ -63,7 +66,9 @@ def main() -> None:
         stop = mp.Event()
         p = mp.Process(target=attacker, args=(outside, name, stop))
         p.start()
-        counts = dict(lstat_calls=0, lstat_outside_nlink1=0, opens=0, nlink=0, nlink_lstat=0, nlink_name=0)
+        counts = dict(lstat_calls=0, lstat_outside_nlink1=0, opens=0, nlink=0, nlink_lstat=0, nlink_name=0,
+                      nlink_barrier_name=0)
+        dfd = os.open(root, os.O_RDONLY)
         names = {}
         t = time.monotonic()
         try:
@@ -96,11 +101,18 @@ def main() -> None:
                     names[key] = names.get(key, 0) + 1
                     if hn == real_name:
                         counts["nlink_name"] += 1
+                    try:
+                        os.unlink(".fsguard-barrier-missing", dir_fd=dfd)
+                    except FileNotFoundError:
+                        pass
+                    if handle_name(fd) == real_name:
+                        counts["nlink_barrier_name"] += 1
                 finally:
                     os.close(fd)
         finally:
             stop.set()
             p.join()
+            os.close(dfd)
         print(f"{sys.platform} {os.uname().release}")
         print("accepted the outside file:", counts)
         print("handle name when the count read 1:", names)

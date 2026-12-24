@@ -1,1 +1,1 @@
-1 file-root-backup rust,python,node,cpp,dart,csharp
+1 file-root-backup node
