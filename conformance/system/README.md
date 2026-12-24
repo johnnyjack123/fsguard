@@ -108,7 +108,9 @@ A vector that uses a field or setup kind the runner does not know fails with
 `expected-failures.json` has the shape of `conformance/expected-failures.json`: per language, a
 map from vector id to the sorted list of platforms on which the vector is known to fail. A listed
 vector that fails prints XFAIL; one that passes prints XPASS and fails the run, so a fixed bug
-must be removed from the list in the same change.
+must be removed from the list in the same change. Unlike tier 1, the list need not be empty at a
+release, but it may then hold only documented limits, each tied to a decision in
+`docs/AUDIT-FIXES.md` (D12: the Node.js namespace races); every other entry is a bug to fix first.
 
 - **Setup errors are never masked.** If the harness cannot build the sandbox (a subst drive, a
   bind mount, an assertion such as `same_file`, an attacker that crashed or made no swap), the
