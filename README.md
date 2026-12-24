@@ -51,6 +51,9 @@ fsguard protects against **bugs in your own code**:
   hits a folder the program did not create (ownership marker);
 - a race between checking a path and using it, as far as the platform allows (see
   [Platform guarantees](#platform-guarantees));
+- another program replacing a registered root: roots are pinned by their file identity, so a
+  replaced root matches nothing and operations fail instead of landing elsewhere;
+- FIFOs and device files inside a root, which could hang the program or be read endlessly;
 - data loss on overwrite (atomic writes, optional backups and trash).
 
 fsguard does **not** protect against:
@@ -59,8 +62,11 @@ fsguard does **not** protect against:
   guard is a seat belt, not a sandbox. The optional [kernel sandbox](#kernel-sandbox) narrows
   this on Linux.
 - other programs changing files, except that handle-based checks detect many races;
-- someone replacing a registered root or one of its parent directories;
-- mount points and bind mounts inside a root (they are not links);
+- bind mounts and other mounts inside a root: reads and writes follow them like ordinary folders
+  (they are not links); only `delete_tree` stops at them (`cross-device`). Windows volume mount
+  points count as links;
+- with Node.js, a concurrent process that swaps folders inside a root at the moment a namespace
+  operation runs (see [Platform guarantees](#platform-guarantees));
 - reading through a hard link to a file outside the roots (in-place writes through hard links
   are refused, atomic writes replace the link);
 - paths you hand to a third-party library that opens files itself. Call `check()` first; the
@@ -69,7 +75,7 @@ fsguard does **not** protect against:
 ## Quick start
 
 All six implementations share the operation names of the [specification](spec/SPEC.md)
-(Appendix A lists the spelling per language) and pass the same conformance vectors. Pin a release tag; see [Updates](#updates).
+(Appendix A lists the spelling per language) and pass the same conformance vectors. Pin a release commit; see [Updates](#updates).
 
 ### Rust
 
@@ -291,19 +297,32 @@ Every path goes through the same pipeline (specification section 4):
    drive-relative (`C:foo`) and rooted-without-drive (`\foo`) paths, characters Windows forbids,
    NTFS alternate data streams (`a.txt:s`, `a.txt::$DATA`), trailing dots and spaces, and device
    names (`CON`, `NUL.txt`, `COM1`, `LPT9.log`, `CONIN$` …) in any component. `\\?\C:\…` and
-   `\\?\UNC\…` are unwrapped and then checked like any other path.
+   `\\?\UNC\…` are unwrapped once and then checked like any other path; anything that is or
+   becomes a device path (`\\?\UNC\.\C:\…`, `//?/C:/…`) is rejected. Components longer than 255
+   characters and paths longer than the platform's limit are rejected everywhere.
 2. **Lexical normalization.** `.` and `..` are resolved before any file-system access, as Windows
    and `path.resolve` do. On Linux, `/proc` is rejected because its magic links bypass normal
    resolution.
 3. **Resolution.** The existing part of the parent directory is resolved by the OS
-   (`GetFinalPathNameByHandleW` / `realpath`), which follows every link and expands 8.3 short
-   names; on macOS the on-disk letter case is restored. **The last component is never followed**:
-   `delete_file(link)` deletes the link, `read(link)` is refused with `link-in-path`.
-4. **Root matching** on whole components, case-insensitively on Windows and case-sensitively on
-   Linux and macOS (where the resolved path carries the on-disk case). A link can lead anywhere,
-   but the place it leads to is what is checked, so it can never lead out of the roots.
-5. Deny patterns, protected roots, final-link rule, permissions, hard links (no in-place writes to
-   a file with several links), quotas.
+   (`GetFinalPathNameByHandleW`, `F_GETPATH` on macOS, `realpath`), which follows every link,
+   expands 8.3 short names and maps macOS firmlinks; every existing component gets its stored
+   spelling (letter case, Unicode form), also in case-insensitive folders on Linux. **The last
+   component is never followed**: `delete_file(link)` deletes the link, `read(link)` is refused
+   with `link-in-path`.
+4. **Root matching by file identity** (device and inode; volume serial and file id on Windows):
+   two spellings of the same folder are the same root, and a sibling that only looks alike (other
+   letter case in a case-sensitive folder, the Kelvin sign `K` for `K`) is never inside it. A link
+   can lead anywhere, but the place it leads to is what is checked, so it can never lead out of the
+   roots.
+5. Deny patterns (case-insensitive after Unicode normalization, against stored names, inherited by
+   nested roots and grants), protected roots and every folder that contains one, final-link rule,
+   special files (FIFOs, sockets, devices), permissions, hard links (no in-place writes to a file
+   with several links, checked on the opened file), quotas.
+
+`list_dir` returns paths in your own spelling: the folder exactly as you passed it plus the stored
+entry name, so a listing of `C:\Users\RUNNER~1\data` gives `C:\Users\RUNNER~1\data\a.txt`.
+`canonical(path)` returns the resolved spelling when you need to compare paths from different
+sources.
 
 `safe_join(base, untrusted, …)` joins untrusted relative names for archives, URLs and user input.
 It applies the Windows rules on every platform and treats both `/` and `\` as separators, so a
@@ -327,18 +346,25 @@ The level at which each implementation closes the gap between checking a path an
 | Rust | race-free (`openat2`, fallback `openat` walk) | race-free (`openat` walk, `renameatx_np`) | verified; creations and renames also hold the parent directory open without delete sharing, so it cannot be swapped meanwhile |
 | C++ | race-free (`openat2`, fallback `openat` walk) | race-free (`O_NOFOLLOW_ANY`, `renameatx_np`) | verified; a rename whose destination directory was swapped after the check is detected afterwards (`race-detected`), not undone |
 | Python | race-free (`openat` walk with `O_NOFOLLOW` through `os.open(dir_fd=…)`); `exists` and the hard-link count are checked | race-free (same, `F_GETPATH` for the stored spelling) | race-free walk with `NtCreateFile` relative to the parent handle, never following reparse points, then verified with `GetFinalPathNameByHandleW`; `metadata` and `exists` are checked (`ctypes`, no dependencies) |
-| Node.js | checked + post-open verification | checked + post-open verification | checked + post-open verification |
+| Node.js | verified content operations, checked namespace operations | same | same |
 | Dart | race-free (`openat` walk through `dart:ffi`, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `F_GETPATH`) | `NtCreateFile` walk relative to the parent handle, never following reparse points, verified with `GetFinalPathNameByHandleW`; deletes and renames through `NtSetInformationFile` on the handles |
 | C# | race-free (libc `openat` walk via P/Invoke, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `getattrlist`) | verified: `NtCreateFile` walk relative to the verified parent handle, deletes and renames through the handles; directory handles allow delete sharing (as in Python and Dart) |
 
-In every implementation a registered root is opened by its path and trusted; protecting the
-roots themselves and their parent directories is up to the system's permissions.
+Every implementation pins a registered root by its file identity: a root that another process
+replaces matches nothing afterwards. The guard refuses to delete or rename a root or any folder
+that contains one; protecting them against other programs is up to the system's permissions.
+Type and link count are checked on the opened file, so a FIFO never blocks and a file cannot be
+swapped for a hard link between the check and the write.
 
-Node.js has no `openat`, `O_PATH` or handle-based deletes. Its content operations open with
-`O_NOFOLLOW` (POSIX), compare device and inode of the opened handle with the checked entry and
-report a swap as `race-detected` before a byte is read or written. Namespace operations (create
-directory, rename, delete, list) re-check right before the system call, which leaves a window of
-microseconds. Use Rust, C++ or Python where another process may change the tree at the same time.
+Node.js has no `openat`, `O_PATH` or handle-based deletes. Its content operations (read, in-place
+writes, `open`) open with `O_NOFOLLOW` (POSIX), compare device and inode of the opened handle with
+the checked entry and report a swap as `race-detected` before a byte is read or written.
+Namespace operations (create directory, rename, delete, the final rename of atomic writes, copies
+and backups) re-verify the parent folder's identity right before and after the system call and
+remove what they created when they detect a race, but a process that swaps a folder for a link at
+the right moment can still redirect them: the 0.1.0 audit hit up to 38 % of attempts with a
+dedicated attacker on Linux. If untrusted processes can write inside your roots, use Rust, C++,
+Python, Dart or C#.
 
 The policy decisions themselves (roots, permissions, deny patterns, Windows path rules,
 `delete_tree` never following links, circuit breaker, markers) are identical everywhere; the
@@ -350,20 +376,27 @@ conformance suite runs on every platform in CI.
   (`code`, resolved path, matching root, required and granted permissions) without doing it.
 - **Dry run**: check and report every operation without changing the file system.
 - **Audit hook**: one callback per operation, after the decision and before the action, also for
-  denied operations. Raising from it vetoes the operation.
+  denied operations. Raising from it vetoes the operation (in Python and Node.js returning
+  `False`/`false` does too); asynchronous hooks are awaited by asynchronous operations.
 - **Circuit breaker**: `delete_tree` refuses to delete more than 10 000 files or 1 GiB in one call
   (configurable per guard and per call) and deletes nothing when it refuses.
-- **Ownership marker**: `create_dir(path, marker=True)` drops `.fsguard-owned`; with
-  `require_marker`, `delete_tree` only deletes directories that carry it.
+- **Ownership marker**: `create_dir(path, marker=True)` drops `.fsguard-owned` with your
+  program's marker id (`marker_id`); with `require_marker`, `delete_tree` only deletes directories
+  that carry it. The name is reserved: the guard never reads, writes or lists such files.
 - **Trash**: with `trash_dir`, deletes move entries into a folder inside your roots instead of
   deleting them (`permanent=True` deletes for real). The OS recycle bin is deliberately not used:
   it lies outside the roots and is not reversible for the program.
 - **Backup before overwrite**: keep `<file>.bak` before `write` replaces a file.
 - **Quotas**: cap the total size of a root.
-- **Scoped grants**: one-off access to a single file that ends when the handle is dropped.
+- **Scoped grants**: one-off access to a single file (or folder) until it is revoked; in Rust and
+  C++ also when the handle is dropped. Grants inside an area that a root denies are refused.
 - **Temp root**: `enable_temp()` creates a private temp folder, `temp_file()` and `temp_dir()`
   create entries in it, `close()` removes it.
 - **Policy files**: load roots and options from JSON with variables (below).
+- **Test helper**: `assert_confined(guard)` rebuilds your configuration in a temp folder, attacks
+  it (links, `..`, letter case and Unicode variants, 8.3 names, streams, hard links, renames out of
+  the roots, nested roots, deny patterns, oversized deletes, forged markers …) and fails your test
+  if anything escapes. New attack classes arrive with fsguard updates (specification section 13).
 
 ## Policy files
 
@@ -386,7 +419,12 @@ conformance suite runs on every platform in CI.
 `${NAME}` expands caller-supplied variables first, then `HOME`, `TEMP`, `CWD`, on Windows
 `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, on POSIX the XDG directories; `${env:NAME}` reads the
 environment. Unknown keys, unknown permissions and missing roots are errors, so a typo cannot
-silently widen or narrow the policy. Relative paths are resolved against the policy file's folder.
+silently widen or narrow the policy. The parser is strict and identical in every language:
+duplicate keys, a byte order mark, comments, numbers with a sign, fraction or exponent, unset or
+empty variables, `..` in a variable and unsupported glob syntax (`[…]`, `{…}`, a leading `!`) are
+`invalid-policy`. Relative paths are resolved against the policy file's folder; a policy loaded
+from a string accepts only absolute paths. A file-system root (`/`, `C:\`) needs
+`"allow_filesystem_root": true`.
 
 ## Kernel sandbox
 
@@ -399,7 +437,7 @@ the process's life, so that even code that bypasses the guard cannot write outsi
 | Windows | No self-applied per-process file sandbox exists. AppContainer or a low-integrity token can confine a **child** process; that is out of scope. Returns `applied: false`. |
 | macOS | `sandbox_init` is deprecated; returns `applied: false`. |
 | Dart | Returns `applied: false`: Landlock binds only the calling thread, and Dart isolates run on a thread pool. |
-| Node.js | No access to the system calls; returns `applied: false`. `guard.nodePermissionFlags()` derives `--permission --allow-fs-read=… --allow-fs-write=…` for Node's own permission model, which you pass when starting a (child) process. One flag per path needs Node 22+. |
+| Node.js | No access to the system calls; returns `applied: false`. `guard.nodePermissionFlags()` derives `--permission --allow-fs-read=… --allow-fs-write=…` for Node's own permission model, which you pass when starting a (child) process. One flag per path needs Node 22+. The flags cover whole roots: deny patterns and nested read-only roots are not expressed (a read-write root with a nested read-only root is writable as a whole at Node's level); only the guard enforces them. |
 
 ## Enforcement in your project
 
@@ -411,8 +449,8 @@ in CI:
 |---|---|---|
 | Rust | [`enforce/rust/clippy.toml`](enforce/rust/clippy.toml) | copy next to `Cargo.toml`; `cargo clippy -- -D clippy::disallowed_methods -D clippy::disallowed_types` |
 | Python | [`enforce/python/ruff.toml`](enforce/python/ruff.toml) | merge into your ruff config (rule `TID251`) |
-| Node.js | [`enforce/node/eslint.config.mjs`](enforce/node/eslint.config.mjs) | spread `fsguardRules` into your ESLint flat config |
-| C++ | [`enforce/cpp/.clang-tidy`](enforce/cpp/.clang-tidy) | optional, clang-tidy 19+; the scanner below is the main check |
+| Node.js | [`enforce/node/eslint.config.mjs`](enforce/node/eslint.config.mjs) | spread `fsguardRules` into your ESLint flat config (ESLint 9.37+; covers JavaScript and TypeScript, see the header for typescript-eslint) |
+| C++ | [`enforce/cpp/.clang-tidy`](enforce/cpp/.clang-tidy) | optional, clang-tidy 21+; the scanner below is the main check |
 | Dart | [`enforce/dart/analysis_options.yaml`](enforce/dart/analysis_options.yaml) | strict analysis; the Dart analyzer cannot ban APIs, so the scanner below is the main check |
 | C# | [`enforce/csharp/BannedSymbols.txt`](enforce/csharp/BannedSymbols.txt) | with `Microsoft.CodeAnalysis.BannedApiAnalyzers` (rule `RS0030`); [setup](enforce/csharp/README.md) |
 
@@ -425,8 +463,14 @@ python tools/bypass_scan.py src/ --format github            # all access
 python tools/bypass_scan.py src/ --writes-only               # only access that can change files
 ```
 
-Mark a justified exception with a comment containing `fsguard: allow(<reason>)` on the line or
-the line above, and list generated or vendored folders in `.fsguard-scan-ignore`.
+The scanner fails closed: a file it cannot parse or read is a finding (`--allow-unparsable` turns
+these into warnings). By default it skips only version-control folders, tool caches,
+`node_modules`, Cargo's `target/` and virtual environments; `build/`, `out/`, `dist/`, `vendor/`
+and `third_party/` are scanned. Mark a justified exception with a comment containing
+`fsguard: allow(<reason>)` on the line, or alone on the line above (only real comments count, not
+strings), and list generated or vendored folders in `.fsguard-scan-ignore` at the scan root. What
+neither the linters nor the scanner can see (reflection, FFI, libraries that open files themselves)
+is listed under "Known limits" in [`tools/bypass_scan.py`](tools/bypass_scan.py).
 
 ## Updates
 
@@ -434,25 +478,29 @@ fsguard is meant to be fixed in one place and picked up by every project. Pullin
 code into every build automatically would also pull in every mistake (or a compromised release)
 without review, so the recommended setup is:
 
-1. **Pin an exact release tag** in every project (snippets below). Git tags can be moved; for
-   the strictest setup pin the commit SHA and keep the tag in a comment.
+1. **Pin the commit of a release** and keep its tag as a comment on the same line (snippets
+   below, all forms in [`docs/consumer/README.md`](docs/consumer/README.md)): a tag can be moved,
+   a commit cannot; Renovate and the update check read the version from the comment.
 2. **Let Renovate open a pull request for each new release.** The PR runs the project's own tests,
    including the tests that prove the program cannot act outside its roots. Patch releases merge
    on their own when that CI is green (enable *Allow auto-merge* and require the CI check on the
-   default branch); minor and major releases wait for your review.
+   default branch); minor and major releases wait for your review. Renovate waits until the GitHub
+   release is two days old, measured by its publication date (a tag's commit date can be
+   backdated).
    [`docs/consumer/renovate.json`](docs/consumer/renovate.json) updates the pins in `Cargo.toml`,
    `package.json`, requirements files, `pyproject.toml`, CMake files, `pubspec.yaml`, .NET project
    files and workflows. Dependabot's
-   support for git-tag pins differs per ecosystem and does not cover CMake, so it is only used for
-   GitHub Actions ([`docs/consumer/dependabot.yml`](docs/consumer/dependabot.yml)).
+   support for git pins differs per ecosystem and does not cover CMake, so it is only used for
+   the other GitHub Actions ([`docs/consumer/dependabot.yml`](docs/consumer/dependabot.yml)).
 3. **Run the update check in CI** so that security releases cannot be missed even when nobody
    merges the PR. `tools/check_update.py` finds the pinned versions, warns about newer releases and
-   fails when a newer release is marked as a security fix (a `### Security` section in its notes).
+   fails when a newer release is marked as a security fix (a `### Security` section in its notes)
+   and when the releases cannot be fetched (exit 3; `--allow-network-errors` for offline builds).
    Copy [`docs/consumer/fsguard-update.yml`](docs/consumer/fsguard-update.yml) into
    `.github/workflows/` (weekly and on pull requests), or use the composite action:
 
    ```yaml
-   - uses: johnnyjack123/fsguard/.github/actions/check-update@v0.1.0
+   - uses: johnnyjack123/fsguard/.github/actions/check-update@fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
      with:
        fail-on-security: true
    ```
@@ -461,12 +509,12 @@ without review, so the recommended setup is:
 
 | ecosystem | pin | update |
 |---|---|---|
-| Cargo | `fsguard = { git = "https://github.com/johnnyjack123/fsguard", tag = "v0.1.0" }` | Renovate PR, then `cargo update -p fsguard` |
-| npm | `"fsguard": "github:johnnyjack123/fsguard#v0.1.0"` (or `#semver:^0.1` with a committed lockfile) | Renovate PR; npm builds the package on install (`prepare`) |
-| pip | `fsguard @ git+https://github.com/johnnyjack123/fsguard@v0.1.0#subdirectory=python` | Renovate PR |
-| CMake | `FetchContent_Declare(... GIT_TAG v0.1.0 SOURCE_SUBDIR cpp)` | Renovate PR |
-| pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: v0.1.0}}` | Renovate PR, then `dart pub upgrade fsguard` |
-| NuGet | `<PackageReference Include="Fsguard" Version="0.1.0" />` + the release's `.nupkg` in a local source | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
+| Cargo | `fsguard = { git = "https://github.com/johnnyjack123/fsguard", rev = "<commit>" } # v0.1.0` | Renovate PR, then `cargo update -p fsguard` |
+| npm | release tarball `…/releases/download/vX.Y.Z/fsguard-X.Y.Z.tgz` installed with `npm install --ignore-scripts` (releases after v0.1.0), or `"github:johnnyjack123/fsguard#v0.1.0"` with a committed `package-lock.json` (runs fsguard's `prepare` build at install) | Renovate PR |
+| pip | `fsguard @ git+https://github.com/johnnyjack123/fsguard@<commit>#subdirectory=python  # v0.1.0` | Renovate PR |
+| CMake | `FetchContent_Declare(... GIT_TAG <commit> # v0.1.0` + `SOURCE_SUBDIR cpp)` | Renovate PR |
+| pub | `fsguard: {git: {url: …/fsguard, path: dart, ref: <commit>}} # v0.1.0` | Renovate PR, then `dart pub upgrade fsguard` |
+| NuGet | `<PackageReference Include="Fsguard" Version="0.1.0" />` + the release's `.nupkg` in a local source, verified with `sha256sum -c SHA256SUMS` or `gh attestation verify` | Renovate PR; CI downloads the `.nupkg` of the pinned version before `dotnet restore` |
 
 The repository is public, so installs, the update check (with the workflow's default token) and
 Renovate need no extra credentials. A **private fork** needs a fine-grained token with read access
@@ -506,7 +554,9 @@ Releasing: add the version's section to `CHANGELOG.md` (with a `### Security` se
 security fix), set the same version in `rust/Cargo.toml`, `python/pyproject.toml`,
 `python/src/fsguard/__init__.py`, `package.json`, `cpp/CMakeLists.txt`, `dart/pubspec.yaml` and
 `csharp/src/Fsguard/Fsguard.csproj` (a test checks that they agree), then tag `vX.Y.Z` and push the tag; the release workflow
-creates the GitHub release.
+creates the GitHub release with checksums and build provenance. The full checklist, the repository
+settings it relies on (tag ruleset, immutable releases) and how to verify a release are in
+[docs/RELEASING.md](docs/RELEASING.md).
 
 ## Licence
 
