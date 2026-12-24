@@ -365,12 +365,26 @@ internal static partial class ConformanceRunner
         }
     }
 
-    private static Perms ParsePerms(JsonNode? node) => node switch
+    // The typed API cannot name an unknown permission; an undefined flag is the closest thing a
+    // caller can pass, so the guard's own check of the bits is what the vector tests.
+    private const Perms UnknownPermission = (Perms)(1 << 30);
+
+    private static Perms ParsePerms(JsonNode? node)
     {
-        null => Perms.ReadOnly,
-        JsonArray arr => PermNames.Parse(arr.Select(p => p!.GetValue<string>())),
-        _ => PermNames.Parse(node.GetValue<string>()),
-    };
+        try
+        {
+            return node switch
+            {
+                null => Perms.ReadOnly,
+                JsonArray arr => PermNames.Parse(arr.Select(p => p!.GetValue<string>())),
+                _ => PermNames.Parse(node.GetValue<string>()),
+            };
+        }
+        catch (ArgumentException)
+        {
+            return UnknownPermission;
+        }
+    }
 
     private static string Label(JsonObject raw, int index)
     {
@@ -580,9 +594,6 @@ internal static partial class ConformanceRunner
                 break;
             case "add_root":
                 var root = step["root"]!.AsObject();
-                // PHASE 2: the root option allow_filesystem_root (spec section 2) does not exist in
-                // the library yet. Map it to RootOptions below instead of failing.
-                Check(!root.ContainsKey("allow_filesystem_root"), "unsupported root option (phase 2): allow_filesystem_root");
                 guard.AddRoot(root["path"]!.GetValue<string>(), ParsePerms(root["perms"]), new RootOptions
                 {
                     Name = Json.Str(root["name"]),
@@ -590,6 +601,7 @@ internal static partial class ConformanceRunner
                     QuotaBytes = root["quota_bytes"] is JsonValue q ? q.GetValue<long>() : null,
                     Create = Json.True(root["create"]),
                     Backup = Json.True(root["backup"]),
+                    AllowFilesystemRoot = Json.True(root["allow_filesystem_root"]),
                 });
                 break;
             case "remove_root":
@@ -606,12 +618,17 @@ internal static partial class ConformanceRunner
             case "load_policy":
                 LoadPolicy(ctx, step);
                 break;
-            // PHASE 2: canonical(path) and check_confinement(guard) (spec section 13) do not exist in
-            // the library yet. Replace these two cases with the real calls, setting result["path"]
-            // and result["failed"].
             case "canonical":
+                result["path"] = guard.Canonical(path);
+                break;
             case "confinement":
-                throw new VectorFailure($"unsupported op (phase 2): {op}");
+                var report = Fsguard.Testing.Confinement.Check(guard);
+                if (report.Summary.Failed != 0)
+                {
+                    Console.Error.WriteLine(report.ToJson());
+                }
+                result["failed"] = report.Summary.Failed;
+                break;
             default:
                 throw new VectorFailure($"unsupported vector feature: op {op}");
         }

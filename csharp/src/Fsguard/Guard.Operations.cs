@@ -6,48 +6,62 @@ namespace Fsguard;
 public sealed partial class Guard
 {
     private const uint NewFileMode = 0x1B6; // 0o666, reduced by the umask
-    private static readonly WriteOptions DefaultWrite = new();
+    private const uint PrivateFileMode = 0x180; // 0o600
+    private const uint NewDirMode = 0x1FF; // 0o777, reduced by the umask
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     private static NativeIOException Fs(OsErrorKind kind, string what) => NativeIOException.Of(kind, what);
 
+    private byte[] MarkerContent => Encoding.ASCII.GetBytes($"fsguard-owned:{MarkerId}\n");
+
     // ---------------------------------------------------------------------------------------------
     // Opening directories on the checked location
 
+    /// <summary>Opens the governing root's directory, pinned to the identity it had at registration.</summary>
+    private IDirHandle OpenRoot(RootEntry root) =>
+        root.IsFile ? backend.OpenTrustedDir(root.ParentPath, root.Identity) : backend.OpenTrustedDir(root.Path, root.Identity);
+
+    /// <summary>The directory that holds the target, reached from its root without following links, and the target's name.</summary>
     private (IDirHandle Dir, string Name) OpenParent(Target t)
     {
-        if (t.Rel.Length > 0)
+        var root = t.Root;
+        if (root.IsFile)
         {
-            var d = backend.OpenTrustedDir(t.Root.Path);
-            try
+            return (OpenRoot(root), root.StoredName);
+        }
+        var rel = t.Rel;
+        if (rel.Length == 0)
+        {
+            var (parent, name) = PathRules.SplitParent(root.Path);
+            if (name is null)
             {
-                foreach (var comp in t.Rel[..^1])
-                {
-                    var next = d.OpenDir(comp);
-                    d.Dispose();
-                    d = next;
-                }
+                throw new RejectedException(ErrorCode.RootProtected, "cannot act on a volume root itself");
             }
-            catch
+            return (backend.OpenTrustedDir(parent), name);
+        }
+        var d = OpenRoot(root);
+        try
+        {
+            foreach (var comp in rel[..^1])
             {
+                var next = d.OpenDir(comp);
                 d.Dispose();
-                throw;
+                d = next;
             }
-            return (d, t.Rel[^1]);
         }
-        var (parent, name) = PathRules.SplitParent(t.Root.Path);
-        if (name is null)
+        catch
         {
-            throw new RejectedException(ErrorCode.IoError, "cannot act on a volume root itself");
+            d.Dispose();
+            throw;
         }
-        return (backend.OpenTrustedDir(parent), name);
+        return (d, rel[^1]);
     }
 
     private IDirHandle OpenAsDir(Target t)
     {
-        if (t.Rel.Length == 0 && !t.Root.IsFile)
+        if (t.IsDirRootItself)
         {
-            return backend.OpenTrustedDir(t.Root.Path);
+            return OpenRoot(t.Root);
         }
         var (d, name) = OpenParent(t);
         using (d)
@@ -56,27 +70,23 @@ public sealed partial class Guard
         }
     }
 
-    private void MakeParents(Target t)
+    /// <summary>Creates the missing directories between the target's root and the target, without following links.</summary>
+    private void EnsureParents(Target t)
     {
-        if (!t.Root.IsFile && t.Rel.Length >= 2)
+        if (t.Root.IsFile || t.Rel.Length < 2)
         {
-            EnsureRel(t.Root, t.Rel[..^1]);
+            return;
         }
-    }
-
-    /// <summary>Creates the directories <paramref name="rel"/> below a root, walking without following links.</summary>
-    private void EnsureRel(RootEntry root, string[] rel)
-    {
-        var d = backend.OpenTrustedDir(root.Path);
+        var d = OpenRoot(t.Root);
         try
         {
-            foreach (var comp in rel)
+            foreach (var comp in t.Rel[..^1])
             {
                 if (d.Stat(comp) is null)
                 {
                     try
                     {
-                        d.Mkdir(comp);
+                        d.Mkdir(comp, NewDirMode);
                     }
                     catch (NativeIOException e) when (e.Kind == OsErrorKind.Exists)
                     {
@@ -106,21 +116,25 @@ public sealed partial class Guard
         }
     }
 
-    private long AtomicWrite(IDirHandle d, string name, Action<Stream> writer, bool replace, bool fsync, EntryStat? modeFrom)
+    /// <summary>
+    /// Writes a temporary file next to <paramref name="name"/> and renames it over the target. With
+    /// <paramref name="mode"/> (replacing a file, copies, backups) the temporary file is created 0600
+    /// and set to that mode before the rename, so it is never more readable than intended.
+    /// </summary>
+    private void AtomicWrite(IDirHandle d, string name, Action<Stream> writer, bool replace, bool fsync, uint? mode)
     {
-        var tmp = $".{name}.fsguard-{RandomHex(4)}.tmp";
-        var handle = d.OpenFile(tmp, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive, NewFileMode);
+        var stem = name.Length <= 64 ? name : name[..(char.IsHighSurrogate(name[63]) ? 63 : 64)];
+        var tmp = $".{stem}.fsguard-{RandomHex(4)}.tmp";
+        var handle = d.OpenFile(tmp, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive, mode is null ? NewFileMode : PrivateFileMode, out _);
         var done = false;
-        long written;
         try
         {
             using (var fs = Stream(handle, FileAccess.Write))
             {
                 writer(fs);
-                written = fs.Length;
-                if (modeFrom is { } from && !PathRules.IsWindows)
+                if (mode is { } m)
                 {
-                    backend.SetMode(handle, from.Mode & 0xFFF);
+                    backend.SetMode(handle, m & 0x1FF);
                 }
                 fs.Flush(flushToDisk: fsync);
             }
@@ -144,31 +158,86 @@ public sealed partial class Guard
         {
             d.Fsync();
         }
-        return written;
     }
 
+    /// <summary>
+    /// Writes in place (spec 6.2): opened without truncation, type and link count checked on the
+    /// handle, and only then truncated and written.
+    /// </summary>
     private static void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, bool exists, bool fsync)
     {
-        // Only existing files are truncated; Landlock checks O_TRUNC as TRUNCATE even on a new file.
-        var flags = FileFlags.Write | (exists ? FileFlags.Truncate : FileFlags.Create | FileFlags.Exclusive);
-        using var fs = Stream(d.OpenFile(name, flags, NewFileMode), FileAccess.Write);
+        var flags = FileFlags.Write | (exists ? 0 : FileFlags.Create | FileFlags.Exclusive);
+        var handle = d.OpenFile(name, flags, NewFileMode, out var st);
+        if (st.Nlink > 1)
+        {
+            handle.Dispose();
+            throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
+        }
+        using var fs = Stream(handle, FileAccess.Write);
+        // A file created just now is empty; truncating it anyway would need Landlock's truncate
+        // right, which a create-only root does not grant.
+        if (exists)
+        {
+            fs.SetLength(0);
+        }
         writer(fs);
         fs.Flush(flushToDisk: fsync);
     }
 
-    private long CopyBetween(IDirHandle sd, string sname, IDirHandle dd, string dname, bool replace, bool fsync)
+    private static bool MayModify(RootEntry root) => (root.Perms & Perms.Modify) != 0;
+
+    /// <summary>A valid marker of this guard directly inside <paramref name="d"/> (spec 10.2).</summary>
+    private bool IsValidMarker(IDirHandle d)
     {
-        using var src = Stream(sd.OpenFile(sname, FileFlags.Read, 0), FileAccess.Read);
-        return AtomicWrite(dd, dname, s => src.CopyTo(s), replace, fsync, null);
+        if (d.Stat(MarkerName) is not { Kind: EntryKind.File, Nlink: 1 } st || st.Size > 128)
+        {
+            return false;
+        }
+        var expected = MarkerContent;
+        SafeFileHandle h;
+        try
+        {
+            h = d.OpenFile(MarkerName, FileFlags.Read, 0, out var opened);
+            if (opened.Nlink != 1)
+            {
+                h.Dispose();
+                return false;
+            }
+        }
+        catch (Exception e) when (e is IOException or RejectedException)
+        {
+            return false;
+        }
+        using var fs = Stream(h, FileAccess.Read);
+        var buffer = new byte[expected.Length + 1];
+        var total = 0;
+        int n;
+        while (total < buffer.Length && (n = fs.Read(buffer, total, buffer.Length - total)) > 0)
+        {
+            total += n;
+        }
+        return total == expected.Length && buffer.AsSpan(0, total).SequenceEqual(expected);
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Reading
+    // Reading (spec 6.1)
 
     /// <summary>Reads a whole file (spec 6.1).</summary>
-    public byte[] Read(string path)
+    public byte[] Read(string path) => Sync(Decide("read", path, null, DefaultArgs), ReadAct);
+
+    /// <summary>Asynchronous <see cref="Read"/>.</summary>
+    public Task<byte[]> ReadAsync(string path, CancellationToken cancellationToken = default) =>
+        Async(() => Decide("read", path, null, DefaultArgs), ReadAct, cancellationToken);
+
+    /// <summary>Reads a whole file as UTF-8 text; line endings are returned unchanged.</summary>
+    public string ReadText(string path) => Utf8.GetString(Read(path));
+
+    /// <summary>Asynchronous <see cref="ReadText"/>.</summary>
+    public async Task<string> ReadTextAsync(string path, CancellationToken cancellationToken = default) =>
+        Utf8.GetString(await ReadAsync(path, cancellationToken).ConfigureAwait(false));
+
+    private byte[] ReadAct(Plan plan)
     {
-        var plan = Authorize("read", path, null, null);
         var t = plan.Src!;
         return Act(plan, () =>
         {
@@ -180,7 +249,7 @@ public sealed partial class Guard
             SafeFileHandle handle;
             using (d)
             {
-                handle = d.OpenFile(name, FileFlags.Read, 0);
+                handle = d.OpenFile(name, FileFlags.Read, 0, out _);
             }
             using var fs = Stream(handle, FileAccess.Read);
             using var ms = new MemoryStream();
@@ -189,15 +258,20 @@ public sealed partial class Guard
         });
     }
 
-    /// <summary>Reads a whole file as UTF-8 text; line endings are returned unchanged.</summary>
-    public string ReadText(string path) => Utf8.GetString(Read(path));
+    /// <summary>
+    /// Entries of a directory, sorted by name, without denied entries and without entries named like
+    /// the ownership marker. Each <see cref="DirEntry.Path"/> is <paramref name="path"/> exactly as
+    /// passed, joined with the stored name.
+    /// </summary>
+    public IReadOnlyList<DirEntry> ListDir(string path) => Sync(Decide("list_dir", path, null, DefaultArgs), ListDirAct);
 
-    /// <summary>Entries of a directory, sorted by name, without denied entries and without the marker.</summary>
-    public IReadOnlyList<DirEntry> ListDir(string path)
+    /// <summary>Asynchronous <see cref="ListDir"/>.</summary>
+    public Task<IReadOnlyList<DirEntry>> ListDirAsync(string path, CancellationToken cancellationToken = default) =>
+        Async(() => Decide("list_dir", path, null, DefaultArgs), ListDirAct, cancellationToken);
+
+    private IReadOnlyList<DirEntry> ListDirAct(Plan plan)
     {
-        var plan = Authorize("list_dir", path, null, null);
         var t = plan.Src!;
-        var current = roots;
         var raw = Act(plan, () =>
         {
             if (!t.Exists)
@@ -211,69 +285,92 @@ public sealed partial class Guard
             using var d = OpenAsDir(t);
             return d.Entries();
         });
+        var given = plan.Given;
+        var endsWithSep = given.EndsWith('/') || (PathRules.IsWindows && given.EndsWith('\\'));
         var result = new List<DirEntry>();
         foreach (var entry in raw)
         {
-            if (entry.Name == MarkerName && entry.Kind == EntryKind.File)
+            if (IsMarkerName(entry.Name) || t.Within.Any(w => PatternsMatch(w.Root, w.Rel.Append(entry.Name))))
             {
                 continue;
             }
-            var child = PathRules.Join(t.Path, entry.Name);
-            if (Match(child, current) is { } m && Denied(m.Root, m.Rel))
-            {
-                continue;
-            }
-            result.Add(new DirEntry(entry.Name, child, entry.Kind));
+            result.Add(new DirEntry(entry.Name, endsWithSep ? given + entry.Name : given + PathRules.Sep + entry.Name, entry.Kind));
         }
         result.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
         return result;
     }
 
     /// <summary>Kind, size, modification time and read-only flag; a final link is not followed.</summary>
-    public FileMetadata Metadata(string path)
+    public FileMetadata Metadata(string path) => Sync(Decide("metadata", path, null, DefaultArgs), MetadataAct);
+
+    /// <summary>Asynchronous <see cref="Metadata"/>.</summary>
+    public Task<FileMetadata> MetadataAsync(string path, CancellationToken cancellationToken = default) =>
+        Async(() => Decide("metadata", path, null, DefaultArgs), MetadataAct, cancellationToken);
+
+    private FileMetadata MetadataAct(Plan plan)
     {
-        var plan = Authorize("metadata", path, null, null);
         var t = plan.Src!;
         var st = Act(plan, () =>
         {
-            EntryStat? s;
-            if (t.Rel.Length > 0 || t.Root.IsFile)
+            if (t.IsDirRootItself)
             {
-                var (d, name) = OpenParent(t);
-                using (d)
-                {
-                    s = d.Stat(name);
-                }
+                using var root = OpenRoot(t.Root);
+                return root.Self();
             }
-            else
+            var (d, name) = OpenParent(t);
+            using (d)
             {
-                s = backend.Lstat(t.Path);
+                return d.Stat(name) ?? throw Fs(OsErrorKind.NotFound, "not found");
             }
-            return s ?? throw Fs(OsErrorKind.NotFound, "not found");
         });
         return new FileMetadata(st.Kind, st.Kind == EntryKind.File ? st.Size : 0, st.Modified, st.ReadOnly);
     }
 
     /// <summary>Whether an entry exists (a dangling link does). A path outside the roots is an error.</summary>
-    public bool Exists(string path) => Authorize("exists", path, null, null).Src!.Exists;
+    public bool Exists(string path) => Sync(Decide("exists", path, null, DefaultArgs), p => p.Src!.Exists);
+
+    /// <summary>Asynchronous <see cref="Exists"/>.</summary>
+    public Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default) =>
+        Async(() => Decide("exists", path, null, DefaultArgs), p => p.Src!.Exists, cancellationToken);
 
     // ---------------------------------------------------------------------------------------------
-    // Writing
+    // Writing (spec 6.2)
+
+    private static CheckArgs WriteArgs(WriteOptions o, int size) =>
+        new() { Overwrite = o.Overwrite, Atomic = o.Atomic, Size = size, Backup = o.Backup };
 
     /// <summary>Writes a whole file, atomically by default (spec 6.2).</summary>
-    public void Write(string path, ReadOnlySpan<byte> data, WriteOptions? options = null) => WriteCore(path, data.ToArray(), options);
+    public void Write(string path, ReadOnlySpan<byte> data, WriteOptions? options = null)
+    {
+        var payload = data.ToArray();
+        var o = options ?? new WriteOptions();
+        Sync(Decide("write", path, null, WriteArgs(o, payload.Length)), p => WriteAct(p, payload, o));
+    }
 
     /// <summary>Writes a whole file as UTF-8 text (no byte-order mark), atomically by default.</summary>
     public void WriteText(string path, string text, WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        WriteCore(path, Utf8.GetBytes(text), options);
+        Write(path, Utf8.GetBytes(text), options);
     }
 
-    private void WriteCore(string path, byte[] payload, WriteOptions? options)
+    /// <summary>Asynchronous <see cref="Write(string, ReadOnlySpan{byte}, WriteOptions?)"/>.</summary>
+    public Task WriteAsync(string path, ReadOnlyMemory<byte> data, WriteOptions? options = null, CancellationToken cancellationToken = default)
     {
-        var o = options ?? DefaultWrite;
-        var plan = Authorize("write", path, null, new CheckArgs { Overwrite = o.Overwrite, Atomic = o.Atomic, Size = payload.Length, Backup = o.Backup });
+        var payload = data.ToArray();
+        var o = options ?? new WriteOptions();
+        return Async(() => Decide("write", path, null, WriteArgs(o, payload.Length)), p => WriteAct(p, payload, o), cancellationToken);
+    }
+
+    /// <summary>Asynchronous <see cref="WriteText"/>.</summary>
+    public Task WriteTextAsync(string path, string text, WriteOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return WriteAsync(path, Utf8.GetBytes(text), options, cancellationToken);
+    }
+
+    private void WriteAct(Plan plan, byte[] payload, WriteOptions o)
+    {
         var t = plan.Src!;
         if (DryRun)
         {
@@ -291,15 +388,24 @@ public sealed partial class Guard
             }
             if (o.CreateParents)
             {
-                MakeParents(t);
+                EnsureParents(t);
             }
             var (d, name) = OpenParent(t);
             using (d)
             {
                 var current = d.Stat(name);
-                if (current is not null && !o.Overwrite)
+                switch (current)
                 {
-                    throw Fs(OsErrorKind.Exists, "already exists");
+                    case { Kind: EntryKind.Dir }:
+                        throw Fs(OsErrorKind.IsDirectory, "is a directory");
+                    case { Kind: EntryKind.Other }:
+                        throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file");
+                    case not null when !o.Overwrite:
+                        throw Fs(OsErrorKind.Exists, "already exists");
+                }
+                if (plan.Backup is { } backup && current is { Kind: EntryKind.File })
+                {
+                    WriteBackup(d, name, backup, o.Fsync);
                 }
                 if (t.Root.IsFile || !o.Atomic)
                 {
@@ -307,34 +413,80 @@ public sealed partial class Guard
                 }
                 else
                 {
-                    var useBackup = o.Backup ?? t.Root.Backup;
-                    if (useBackup && current is { Kind: EntryKind.File })
-                    {
-                        CopyBetween(d, name, d, name + ".bak", replace: true, fsync: o.Fsync);
-                    }
-                    var mayModify = (t.Root.Perms & Perms.Modify) != 0;
-                    var replace = o.Overwrite && (current is not null || mayModify);
-                    AtomicWrite(d, name, s => s.Write(payload), replace, o.Fsync, current);
+                    var replace = current is not null || MayModify(t.Root);
+                    uint? mode = current is { Kind: EntryKind.File } existing && !PathRules.IsWindows ? existing.Mode & 0x1FF : null;
+                    AtomicWrite(d, name, s => s.Write(payload), replace, o.Fsync, mode);
                 }
             }
         });
         ApplyQuota(plan);
     }
 
+    /// <summary>Copies the target to its checked backup target (spec 10.3), atomically unless the backup is a file root.</summary>
+    private void WriteBackup(IDirHandle d, string name, Target backup, bool fsync)
+    {
+        using var src = Stream(d.OpenFile(name, FileFlags.Read, 0, out var srcSt), FileAccess.Read);
+        var (bd, bname) = OpenParent(backup);
+        using (bd)
+        {
+            var current = bd.Stat(bname);
+            if (current is { Kind: EntryKind.Dir })
+            {
+                throw Fs(OsErrorKind.IsDirectory, "the backup target is a directory");
+            }
+            if (current is { Kind: EntryKind.Other })
+            {
+                throw new RejectedException(ErrorCode.SpecialFile, "the backup target is a FIFO, socket or device file");
+            }
+            if (backup.Root.IsFile)
+            {
+                WriteInPlace(bd, bname, s => src.CopyTo(s), current is not null, fsync);
+                if (!PathRules.IsWindows)
+                {
+                    using var h = bd.OpenFile(bname, FileFlags.Write, 0, out _);
+                    backend.SetMode(h, srcSt.Mode & 0x1FF);
+                }
+            }
+            else
+            {
+                var replace = current is not null || MayModify(backup.Root);
+                AtomicWrite(bd, bname, s => src.CopyTo(s), replace, fsync, PathRules.IsWindows ? null : srcSt.Mode & 0x1FF);
+            }
+        }
+    }
+
     /// <summary>Appends to a file, creating it unless <see cref="AppendOptions.Create"/> is false (spec 6.2).</summary>
-    public void Append(string path, ReadOnlySpan<byte> data, AppendOptions? options = null) => AppendCore(path, data.ToArray(), options);
+    public void Append(string path, ReadOnlySpan<byte> data, AppendOptions? options = null)
+    {
+        var payload = data.ToArray();
+        var create = options?.Create ?? true;
+        Sync(Decide("append", path, null, new CheckArgs { Size = payload.Length }), p => AppendAct(p, payload, create));
+    }
 
     /// <summary>Appends UTF-8 text to a file.</summary>
     public void AppendText(string path, string text, AppendOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        AppendCore(path, Utf8.GetBytes(text), options);
+        Append(path, Utf8.GetBytes(text), options);
     }
 
-    private void AppendCore(string path, byte[] payload, AppendOptions? options)
+    /// <summary>Asynchronous <see cref="Append(string, ReadOnlySpan{byte}, AppendOptions?)"/>.</summary>
+    public Task AppendAsync(string path, ReadOnlyMemory<byte> data, AppendOptions? options = null, CancellationToken cancellationToken = default)
     {
+        var payload = data.ToArray();
         var create = options?.Create ?? true;
-        var plan = Authorize("append", path, null, new CheckArgs { Size = payload.Length });
+        return Async(() => Decide("append", path, null, new CheckArgs { Size = payload.Length }), p => AppendAct(p, payload, create), cancellationToken);
+    }
+
+    /// <summary>Asynchronous <see cref="AppendText"/>.</summary>
+    public Task AppendTextAsync(string path, string text, AppendOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return AppendAsync(path, Utf8.GetBytes(text), options, cancellationToken);
+    }
+
+    private void AppendAct(Plan plan, byte[] payload, bool create)
+    {
         var t = plan.Src!;
         if (DryRun)
         {
@@ -357,9 +509,15 @@ public sealed partial class Guard
             }
             var (d, name) = OpenParent(t);
             SafeFileHandle handle;
+            EntryStat st;
             using (d)
             {
-                handle = d.OpenFile(name, flags, NewFileMode);
+                handle = d.OpenFile(name, flags, NewFileMode, out st);
+            }
+            if (st.Nlink > 1)
+            {
+                handle.Dispose();
+                throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
             }
             using var fs = Stream(handle, FileAccess.Write);
             fs.Seek(0, SeekOrigin.End);
@@ -368,11 +526,22 @@ public sealed partial class Guard
         ApplyQuota(plan);
     }
 
-    /// <summary>Creates a directory (spec 6.2); <see cref="CreateDirOptions.Marker"/> drops the ownership marker into it.</summary>
+    /// <summary>Creates a directory (spec 6.2); <see cref="CreateDirOptions.Marker"/> writes the ownership marker into it.</summary>
     public void CreateDir(string path, CreateDirOptions? options = null)
     {
         var o = options ?? new CreateDirOptions();
-        var plan = Authorize("create_dir", path, null, null);
+        Sync(Decide("create_dir", path, null, DefaultArgs), p => CreateDirAct(p, o));
+    }
+
+    /// <summary>Asynchronous <see cref="CreateDir"/>.</summary>
+    public Task CreateDirAsync(string path, CreateDirOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var o = options ?? new CreateDirOptions();
+        return Async(() => Decide("create_dir", path, null, DefaultArgs), p => CreateDirAct(p, o), cancellationToken);
+    }
+
+    private void CreateDirAct(Plan plan, CreateDirOptions o)
+    {
         var t = plan.Src!;
         if (DryRun)
         {
@@ -390,14 +559,14 @@ public sealed partial class Guard
             }
             if (o.Parents)
             {
-                MakeParents(t);
+                EnsureParents(t);
             }
             var (d, name) = OpenParent(t);
             using (d)
             {
                 try
                 {
-                    d.Mkdir(name);
+                    d.Mkdir(name, NewDirMode);
                 }
                 catch (NativeIOException e) when (e.Kind == OsErrorKind.Exists)
                 {
@@ -410,17 +579,33 @@ public sealed partial class Guard
                 if (o.Marker)
                 {
                     using var nd = d.OpenDir(name);
-                    nd.OpenFile(MarkerName, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive, NewFileMode).Dispose();
+                    using var fs = Stream(nd.OpenFile(MarkerName, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive, NewFileMode, out _), FileAccess.Write);
+                    fs.Write(MarkerContent);
+                    fs.Flush(flushToDisk: true);
                 }
             }
         });
     }
 
-    /// <summary>Copies a regular file; the destination is written atomically (spec 6.3).</summary>
+    // ---------------------------------------------------------------------------------------------
+    // Copy and rename (spec 6.3)
+
+    /// <summary>Copies a regular file; the destination is written atomically and gets the source's mode (spec 6.3).</summary>
     public void Copy(string source, string destination, MoveOptions? options = null)
     {
         var overwrite = options?.Overwrite ?? false;
-        var plan = Authorize("copy", source, destination, new CheckArgs { Overwrite = overwrite });
+        Sync(Decide("copy", source, destination, new CheckArgs { Overwrite = overwrite }), p => CopyAct(p, overwrite));
+    }
+
+    /// <summary>Asynchronous <see cref="Copy"/>.</summary>
+    public Task CopyAsync(string source, string destination, MoveOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var overwrite = options?.Overwrite ?? false;
+        return Async(() => Decide("copy", source, destination, new CheckArgs { Overwrite = overwrite }), p => CopyAct(p, overwrite), cancellationToken);
+    }
+
+    private void CopyAct(Plan plan, bool overwrite)
+    {
         var s = plan.Src!;
         var t = plan.Dst!;
         if (DryRun)
@@ -442,20 +627,35 @@ public sealed partial class Guard
                 throw Fs(OsErrorKind.Exists, "already exists");
             }
             var (sd, sname) = OpenParent(s);
+            FileStream src;
+            EntryStat srcSt;
             using (sd)
+            {
+                src = Stream(sd.OpenFile(sname, FileFlags.Read, 0, out srcSt), FileAccess.Read);
+            }
+            using (src)
             {
                 var (dd, dname) = OpenParent(t);
                 using (dd)
                 {
+                    var current = dd.Stat(dname);
+                    switch (current)
+                    {
+                        case { Kind: EntryKind.Dir }:
+                            throw Fs(OsErrorKind.IsDirectory, "is a directory");
+                        case { Kind: EntryKind.Other }:
+                            throw new RejectedException(ErrorCode.SpecialFile, "a FIFO, socket or device file");
+                        case not null when !overwrite:
+                            throw Fs(OsErrorKind.Exists, "already exists");
+                    }
                     if (t.Root.IsFile)
                     {
-                        using var src = Stream(sd.OpenFile(sname, FileFlags.Read, 0), FileAccess.Read);
-                        WriteInPlace(dd, dname, w => src.CopyTo(w), dd.Stat(dname) is not null, true);
+                        WriteInPlace(dd, dname, w => src.CopyTo(w), current is not null, true);
                     }
                     else
                     {
-                        var replace = overwrite && (t.Exists || (t.Root.Perms & Perms.Modify) != 0);
-                        CopyBetween(sd, sname, dd, dname, replace, fsync: true);
+                        var replace = overwrite && (current is not null || MayModify(t.Root));
+                        AtomicWrite(dd, dname, w => src.CopyTo(w), replace, fsync: true, PathRules.IsWindows ? null : srcSt.Mode & 0x1FF);
                     }
                 }
             }
@@ -467,7 +667,18 @@ public sealed partial class Guard
     public void Rename(string source, string destination, MoveOptions? options = null)
     {
         var overwrite = options?.Overwrite ?? false;
-        var plan = Authorize("rename", source, destination, new CheckArgs { Overwrite = overwrite });
+        Sync(Decide("rename", source, destination, new CheckArgs { Overwrite = overwrite }), p => RenameAct(p, overwrite));
+    }
+
+    /// <summary>Asynchronous <see cref="Rename"/>.</summary>
+    public Task RenameAsync(string source, string destination, MoveOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var overwrite = options?.Overwrite ?? false;
+        return Async(() => Decide("rename", source, destination, new CheckArgs { Overwrite = overwrite }), p => RenameAct(p, overwrite), cancellationToken);
+    }
+
+    private void RenameAct(Plan plan, bool overwrite)
+    {
         var s = plan.Src!;
         var t = plan.Dst!;
         if (DryRun)
@@ -501,60 +712,52 @@ public sealed partial class Guard
                 var (dd, dname) = OpenParent(t);
                 using (dd)
                 {
-                    var replace = overwrite && (t.Exists || (t.Root.Perms & Perms.Modify) != 0);
+                    var replace = overwrite && (t.Exists || MayModify(t.Root));
                     sd.Rename(sname, dd, dname, replace);
                 }
             }
         });
-        if (s.Kind == EntryKind.Dir)
-        {
-            ForgetUsage(s.Path, t.Path);
-        }
-        else
-        {
-            ApplyQuota(plan);
-        }
+        ApplyQuota(plan);
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Deleting
+    // Deleting (spec 6.4, 10.5)
 
     private static string TrashName(string name) =>
         $"{DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture)}-{RandomHex(3)}-{name}";
 
-    private IDirHandle OpenTrash()
+    /// <summary>Moves <paramref name="name"/> in <paramref name="d"/> to the checked trash target <paramref name="tt"/>.</summary>
+    private void MoveToTrash(IDirHandle d, string name, Target tt)
     {
-        var t = Resolve(trash!, roots);
-        if ((t.Root.Perms & Perms.Create) == 0)
+        EnsureParents(tt);
+        var (td, tname) = OpenParent(tt);
+        using (td)
         {
-            throw new RejectedException(ErrorCode.PermissionMissing, "trash_dir", t.Path);
+            d.Rename(name, td, tname, false);
         }
-        if (!t.Exists)
-        {
-            EnsureRel(t.Root, t.Rel);
-        }
-        return OpenAsDir(t);
     }
 
-    private void MoveToTrash(IDirHandle d, string name)
-    {
-        using var trashDir = OpenTrash();
-        d.Rename(name, trashDir, TrashName(name), false);
-    }
-
-    private bool UseTrash(bool permanent) => trash is not null && !permanent;
-
-    /// <summary>Deletes a file or link (spec 6.4); with a trash directory it is moved there instead.</summary>
+    /// <summary>Deletes a file, link or special file (spec 6.4); with a trash directory it is moved there instead.</summary>
     public void DeleteFile(string path, DeleteOptions? options = null)
     {
         var permanent = options?.Permanent ?? false;
-        var plan = Authorize("delete_file", path, null, null);
+        Sync(Decide("delete_file", path, null, new CheckArgs { Permanent = permanent }), DeleteFileAct);
+    }
+
+    /// <summary>Asynchronous <see cref="DeleteFile"/>.</summary>
+    public Task DeleteFileAsync(string path, DeleteOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var permanent = options?.Permanent ?? false;
+        return Async(() => Decide("delete_file", path, null, new CheckArgs { Permanent = permanent }), DeleteFileAct, cancellationToken);
+    }
+
+    private void DeleteFileAct(Plan plan)
+    {
         var t = plan.Src!;
         if (DryRun)
         {
             return;
         }
-        var toTrash = UseTrash(permanent);
         Act(plan, () =>
         {
             if (!t.Exists)
@@ -568,9 +771,9 @@ public sealed partial class Guard
             var (d, name) = OpenParent(t);
             using (d)
             {
-                if (toTrash)
+                if (plan.Trash is { } tt)
                 {
-                    MoveToTrash(d, name);
+                    MoveToTrash(d, name, tt);
                 }
                 else
                 {
@@ -578,27 +781,30 @@ public sealed partial class Guard
                 }
             }
         });
-        if (toTrash)
-        {
-            ForgetUsage(t.Path, trash);
-        }
-        else
-        {
-            UsageDelta(t.Path, -t.Size);
-        }
+        ApplyQuota(plan);
     }
 
-    /// <summary>Deletes an empty directory; one holding only the ownership marker counts as empty.</summary>
+    /// <summary>Deletes an empty directory; one holding only a valid ownership marker of this guard counts as empty.</summary>
     public void DeleteDir(string path, DeleteOptions? options = null)
     {
         var permanent = options?.Permanent ?? false;
-        var plan = Authorize("delete_dir", path, null, new CheckArgs { Permanent = permanent });
+        Sync(Decide("delete_dir", path, null, new CheckArgs { Permanent = permanent }), DeleteDirAct);
+    }
+
+    /// <summary>Asynchronous <see cref="DeleteDir"/>.</summary>
+    public Task DeleteDirAsync(string path, DeleteOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var permanent = options?.Permanent ?? false;
+        return Async(() => Decide("delete_dir", path, null, new CheckArgs { Permanent = permanent }), DeleteDirAct, cancellationToken);
+    }
+
+    private void DeleteDirAct(Plan plan)
+    {
         var t = plan.Src!;
         if (DryRun)
         {
             return;
         }
-        var toTrash = UseTrash(permanent);
         Act(plan, () =>
         {
             if (!t.Exists)
@@ -612,12 +818,11 @@ public sealed partial class Guard
             using (var sub = OpenAsDir(t))
             {
                 var entries = sub.Entries();
-                var others = entries.Count(e => !(e.Name == MarkerName && e.Kind == EntryKind.File));
-                if (others > 0)
+                if (entries.Count > 1 || (entries.Count == 1 && !(entries[0].Name == MarkerName && IsValidMarker(sub))))
                 {
                     throw Fs(OsErrorKind.NotEmpty, "directory not empty");
                 }
-                if (entries.Count != others && !toTrash)
+                if (entries.Count == 1 && plan.Trash is null)
                 {
                     sub.Unlink(MarkerName);
                 }
@@ -625,9 +830,9 @@ public sealed partial class Guard
             var (d, name) = OpenParent(t);
             using (d)
             {
-                if (toTrash)
+                if (plan.Trash is { } tt)
                 {
-                    MoveToTrash(d, name);
+                    MoveToTrash(d, name, tt);
                 }
                 else
                 {
@@ -635,23 +840,34 @@ public sealed partial class Guard
                 }
             }
         });
+        ApplyQuota(plan);
     }
 
     /// <summary>
-    /// Deletes recursively without following links, all-or-nothing by policy (spec 6.4): every entry is
-    /// checked against its own root first, a circuit breaker caps files and bytes, and an ownership
-    /// marker can be required.
+    /// Deletes recursively without following links and without crossing devices, all-or-nothing by
+    /// policy (spec 6.4): every entry is checked against its roots first, a circuit breaker caps
+    /// files and bytes, and a valid ownership marker can be required.
     /// </summary>
     public DeleteStats DeleteTree(string path, DeleteTreeOptions? options = null)
     {
         var o = options ?? new DeleteTreeOptions();
-        var plan = Authorize("delete_tree", path, null, new CheckArgs { ContentsOnly = o.ContentsOnly, Permanent = o.Permanent });
+        return Sync(Decide("delete_tree", path, null, TreeArgs(o)), p => DeleteTreeAct(p, o));
+    }
+
+    /// <summary>Asynchronous <see cref="DeleteTree"/>.</summary>
+    public Task<DeleteStats> DeleteTreeAsync(string path, DeleteTreeOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var o = options ?? new DeleteTreeOptions();
+        return Async(() => Decide("delete_tree", path, null, TreeArgs(o)), p => DeleteTreeAct(p, o), cancellationToken);
+    }
+
+    private static CheckArgs TreeArgs(DeleteTreeOptions o) => new() { ContentsOnly = o.ContentsOnly, Permanent = o.Permanent };
+
+    private DeleteStats DeleteTreeAct(Plan plan, DeleteTreeOptions o)
+    {
         var t = plan.Src!;
-        var limitFiles = o.MaxFiles ?? MaxDeleteFiles;
-        var limitBytes = o.MaxBytes ?? MaxDeleteBytes;
+        var walk = new TreeWalk(this, plan, o.MaxFiles ?? MaxDeleteFiles, o.MaxBytes ?? MaxDeleteBytes);
         var needMarker = o.RequireMarker ?? RequireMarker;
-        var current = roots;
-        var toTrash = UseTrash(o.Permanent);
         var dryRun = DryRun;
         var stats = Act(plan, () =>
         {
@@ -665,10 +881,14 @@ public sealed partial class Guard
             }
             if (t.Kind != EntryKind.Dir)
             {
-                var single = new DeleteStats(1, 0, t.Size);
-                if (single.Files > limitFiles || single.Bytes > limitBytes)
+                if (needMarker)
                 {
-                    throw new RejectedException(ErrorCode.DeleteLimitExceeded, null, t.Path);
+                    throw new RejectedException(ErrorCode.MarkerMissing, "only a directory can carry the ownership marker");
+                }
+                var single = new DeleteStats(1, 0, t.Size);
+                if (single.Files > walk.MaxFiles || single.Bytes > walk.MaxBytes)
+                {
+                    throw new RejectedException(ErrorCode.DeleteLimitExceeded, $"more than {walk.MaxFiles} files or {walk.MaxBytes} bytes");
                 }
                 if (dryRun)
                 {
@@ -677,9 +897,9 @@ public sealed partial class Guard
                 var (pd, pname) = OpenParent(t);
                 using (pd)
                 {
-                    if (toTrash)
+                    if (plan.Trash is { } tt)
                     {
-                        MoveToTrash(pd, pname);
+                        MoveToTrash(pd, pname, tt);
                     }
                     else
                     {
@@ -689,122 +909,251 @@ public sealed partial class Guard
                 return single;
             }
 
-            void CheckEntry(string entry, EntryKind kind, long size, ref long files, ref long dirs, ref long bytes)
+            var (parent, topName) = OpenParent(t);
+            using (parent)
             {
-                var m = Match(entry, current) ?? throw new RejectedException(ErrorCode.OutsideRoots, null, entry);
-                if (Denied(m.Root, m.Rel))
+                using var top = parent.OpenDir(topName);
+                var topSt = top.Self();
+                var parentSt = parent.Self();
+                if (topSt.Dev != parentSt.Dev || topSt.MountRoot)
                 {
-                    throw new RejectedException(ErrorCode.DeniedByPattern, null, entry);
+                    throw new RejectedException(ErrorCode.CrossDevice, "the directory is a mount point");
                 }
-                if ((m.Root.Perms & Perms.Delete) == 0)
+                if (needMarker && !IsValidMarker(top))
                 {
-                    throw new RejectedException(ErrorCode.PermissionMissing, null, entry);
+                    throw new RejectedException(ErrorCode.MarkerMissing, "no valid ownership marker of this guard");
                 }
-                if (kind == EntryKind.Dir)
-                {
-                    dirs++;
-                }
-                else
-                {
-                    files++;
-                    bytes += size;
-                }
-                if (files > limitFiles || bytes > limitBytes)
-                {
-                    throw new RejectedException(ErrorCode.DeleteLimitExceeded, $"more than {limitFiles} files or {limitBytes} bytes", t.Path);
-                }
-            }
 
-            void Walk(IDirHandle d, string at, bool delete, ref long files, ref long dirs, ref long bytes)
-            {
-                foreach (var entry in d.Entries())
-                {
-                    var child = PathRules.Join(at, entry.Name);
-                    CheckEntry(child, entry.Kind, entry.Size, ref files, ref dirs, ref bytes);
-                    if (entry.Kind == EntryKind.Dir)
-                    {
-                        using (var sub = d.OpenDir(entry.Name))
-                        {
-                            Walk(sub, child, delete, ref files, ref dirs, ref bytes);
-                        }
-                        if (delete)
-                        {
-                            d.Rmdir(entry.Name);
-                        }
-                    }
-                    else if (delete)
-                    {
-                        d.Unlink(entry.Name);
-                    }
-                }
-            }
-
-            DeleteStats result;
-            using (var top = OpenAsDir(t))
-            {
-                if (needMarker && top.Stat(MarkerName) is not { Kind: EntryKind.File })
-                {
-                    throw new RejectedException(ErrorCode.MarkerMissing, null, t.Path);
-                }
-                long files = 0, dirs = o.ContentsOnly ? 0 : 1, bytes = 0;
-                Walk(top, t.Path, false, ref files, ref dirs, ref bytes);
-                result = new DeleteStats(files, dirs, bytes);
+                // Phase 1: check and count everything before anything is deleted.
+                walk.Check(top, topSt, FoldedPath.Empty, o.ContentsOnly);
+                var planned = new DeleteStats(walk.Files, walk.Dirs + (o.ContentsOnly ? 0 : 1), walk.Bytes);
                 if (dryRun)
                 {
-                    return result;
+                    return planned;
                 }
-                if (toTrash)
+                if (plan.Trash is { } tt)
                 {
                     if (o.ContentsOnly)
                     {
                         foreach (var entry in top.Entries())
                         {
-                            MoveToTrash(top, entry.Name);
+                            MoveToTrash(top, entry.Name, walk.ChildTrashTarget(entry.Name));
                         }
-                    }
-                }
-                else
-                {
-                    long doneFiles = 0, doneDirs = o.ContentsOnly ? 0 : 1, doneBytes = 0;
-                    Walk(top, t.Path, true, ref doneFiles, ref doneDirs, ref doneBytes);
-                    result = new DeleteStats(doneFiles, doneDirs, doneBytes);
-                }
-            }
-            if (!o.ContentsOnly)
-            {
-                var (pd, pname) = OpenParent(t);
-                using (pd)
-                {
-                    if (toTrash)
-                    {
-                        MoveToTrash(pd, pname);
                     }
                     else
                     {
-                        pd.Rmdir(pname);
+                        top.Dispose();
+                        MoveToTrash(parent, topName, tt);
                     }
+                    return planned;
                 }
+
+                // Phase 2: delete bottom-up with the same checks for entries that appeared meanwhile.
+                walk.Reset();
+                walk.Delete(top, topSt, FoldedPath.Empty);
+                var done = new DeleteStats(walk.Files, walk.Dirs + (o.ContentsOnly ? 0 : 1), walk.Bytes);
+                if (!o.ContentsOnly)
+                {
+                    top.Dispose();
+                    parent.Rmdir(topName);
+                }
+                return done;
             }
-            return result;
         });
         if (!dryRun)
         {
-            ForgetUsage(t.Path, toTrash ? trash : null);
+            ApplyQuota(plan);
         }
         return stats;
     }
 
+    /// <summary>The two phases of <see cref="DeleteTree"/>.</summary>
+    private sealed class TreeWalk(Guard guard, Plan plan, long maxFiles, long maxBytes)
+    {
+        private readonly Dictionary<string, Target> childTrash = [];
+
+        public long MaxFiles { get; } = maxFiles;
+
+        public long MaxBytes { get; } = maxBytes;
+
+        public long Files { get; private set; }
+
+        public long Dirs { get; private set; }
+
+        public long Bytes { get; private set; }
+
+        private bool ToTrash => plan.Trash is not null;
+
+        public void Reset() => Files = Dirs = Bytes = 0;
+
+        public Target ChildTrashTarget(string name) =>
+            childTrash.TryGetValue(name, out var t) ? t : throw new RejectedException(ErrorCode.RaceDetected, $"{name} appeared after the check");
+
+        public void Check(IDirHandle d, EntryStat dirSt, FoldedPath at, bool contentsOnlyTop)
+        {
+            foreach (var e in d.Entries())
+            {
+                var st = CheckOne(d, dirSt, e, at, contentsOnlyTop && at.Length == 0);
+                if (st is null)
+                {
+                    continue;
+                }
+                Count(st.Value);
+                if (Files > MaxFiles || Bytes > MaxBytes)
+                {
+                    throw new RejectedException(ErrorCode.DeleteLimitExceeded, $"more than {MaxFiles} files or {MaxBytes} bytes");
+                }
+                if (st.Value.Kind == EntryKind.Dir)
+                {
+                    using var sub = d.OpenDir(e.Name);
+                    Check(sub, sub.Self(), at.Append(e.Name), contentsOnlyTop);
+                }
+            }
+        }
+
+        public void Delete(IDirHandle d, EntryStat dirSt, FoldedPath at)
+        {
+            foreach (var e in d.Entries())
+            {
+                var st = CheckOne(d, dirSt, e, at, false);
+                if (st is null)
+                {
+                    continue;
+                }
+                if (st.Value.Kind == EntryKind.Dir)
+                {
+                    using (var sub = d.OpenDir(e.Name))
+                    {
+                        Delete(sub, sub.Self(), at.Append(e.Name));
+                    }
+                    d.Rmdir(e.Name);
+                }
+                else
+                {
+                    d.Unlink(e.Name);
+                }
+                Count(st.Value);
+            }
+        }
+
+        private void Count(EntryStat st)
+        {
+            if (st.Kind == EntryKind.Dir)
+            {
+                Dirs++;
+            }
+            else
+            {
+                Files++;
+                if (st.Kind == EntryKind.File)
+                {
+                    Bytes += st.Size;
+                }
+            }
+        }
+
+        /// <summary>The per-entry checks of phase 1 (spec 6.4); null if the entry vanished.</summary>
+        private EntryStat? CheckOne(IDirHandle d, EntryStat dirSt, RawEntry e, FoldedPath at, bool trashChild)
+        {
+            if ((e.St ?? d.Stat(e.Name)) is not { } st)
+            {
+                return null;
+            }
+            foreach (var r in plan.Snapshot)
+            {
+                var isRoot = r.IsFile
+                    ? r.Identity.SameObject(dirSt) && r.StoredName == e.Name
+                    : st.Kind == EntryKind.Dir && r.Identity.SameObject(st);
+                if (isRoot)
+                {
+                    throw new RejectedException(ErrorCode.RootProtected, $"the root '{r.Name}' lies inside");
+                }
+            }
+            var rel = at.Append(e.Name);
+            var src = plan.Src!;
+            if (IsMarkerName(e.Name))
+            {
+                if (e.Name != MarkerName || !guard.IsValidMarker(d))
+                {
+                    throw new RejectedException(ErrorCode.DeniedByPattern, "an entry named like the ownership marker is not a valid marker");
+                }
+            }
+            else
+            {
+                foreach (var w in src.Within)
+                {
+                    if (guard.PatternsMatch(w.Root, w.Rel.Concat(rel)))
+                    {
+                        throw new RejectedException(ErrorCode.DeniedByPattern, "an entry inside the tree is denied");
+                    }
+                }
+                if (plan.Trash is { } tt)
+                {
+                    var moved = trashChild ? ChildTarget(tt, e.Name) : null;
+                    foreach (var w in tt.Within)
+                    {
+                        var place = moved is null
+                            ? w.Rel.Concat(rel)
+                            : w.Rel.Take(w.Rel.Length - 1).Append(moved).Concat(rel.Slice(1));
+                        if (guard.PatternsMatch(w.Root, place))
+                        {
+                            throw new RejectedException(ErrorCode.DeniedByPattern, "an entry would be denied in the trash directory");
+                        }
+                    }
+                }
+            }
+            var gov = src.Root;
+            if ((gov.Perms & Perms.Delete) == 0 || (ToTrash && (gov.Perms & Perms.Read) == 0))
+            {
+                throw new RejectedException(ErrorCode.PermissionMissing, $"needs delete{(ToTrash ? " and read" : "")} from root '{gov.Name}'");
+            }
+            if (st.Kind == EntryKind.Dir && (st.Dev != dirSt.Dev || st.MountRoot))
+            {
+                throw new RejectedException(ErrorCode.CrossDevice, "a directory in the tree is on another device");
+            }
+            return st;
+        }
+
+        private string ChildTarget(Target tt, string name)
+        {
+            if (!childTrash.TryGetValue(name, out var target))
+            {
+                var trashDir = PathRules.SplitParent(tt.Path).Parent;
+                target = new Target(PathRules.Join(trashDir, TrashName(name)));
+                guard.Resolve(target, plan.Snapshot);
+                childTrash[name] = target;
+            }
+            return target.Name!;
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------
-    // Streams
+    // Streams (spec 6.5)
 
     /// <summary>
-    /// Opens a file through the guard (spec 6.5). The handle was opened without following links and
-    /// verified, so the stream acts on exactly the checked file.
+    /// Opens a file through the guard (spec 6.5). The handle was opened without following links,
+    /// without blocking and without truncation; its type and (for writing modes) link count were
+    /// checked on the handle before mode <c>w</c> truncates.
     /// </summary>
-    public FileStream Open(string path, OpenMode mode = OpenMode.Read)
+    public FileStream Open(string path, OpenMode mode = OpenMode.Read) =>
+        Sync(Decide("open", path, null, new CheckArgs { Mode = mode.ToSpecName() }), p => OpenAct(p, mode));
+
+    /// <summary>Opens a file with a mode string: <c>r</c>, <c>w</c>, <c>a</c>, <c>x</c>, <c>r+</c> (a <c>b</c> is accepted).</summary>
+    public FileStream Open(string path, string mode)
     {
-        var spec = mode.ToSpecName();
-        var plan = Authorize("open", path, null, new CheckArgs { Mode = spec });
+        if (!OpenModes.TryParse(mode, out var parsed))
+        {
+            throw new ArgumentException($"unsupported mode '{mode}'; use r, w, a, x or r+", nameof(mode));
+        }
+        return Open(path, parsed);
+    }
+
+    /// <summary>Asynchronous <see cref="Open(string, OpenMode)"/>; the stream itself supports async I/O calls.</summary>
+    public Task<FileStream> OpenAsync(string path, OpenMode mode = OpenMode.Read, CancellationToken cancellationToken = default) =>
+        Async(() => Decide("open", path, null, new CheckArgs { Mode = mode.ToSpecName() }), p => OpenAct(p, mode), cancellationToken);
+
+    private FileStream OpenAct(Plan plan, OpenMode mode)
+    {
         var t = plan.Src!;
         var access = mode switch
         {
@@ -816,7 +1165,7 @@ public sealed partial class Guard
         {
             return Act(plan, () => Stream(backend.OpenNullDevice(true), access, 4096));
         }
-        return Act(plan, () =>
+        var fs = Act(plan, () =>
         {
             if (t.Kind == EntryKind.Dir)
             {
@@ -842,32 +1191,50 @@ public sealed partial class Guard
             {
                 flags |= FileFlags.Create | FileFlags.Exclusive;
             }
-            else if (mode == OpenMode.Write)
-            {
-                flags |= FileFlags.Truncate;
-            }
             var (d, name) = OpenParent(t);
             SafeFileHandle handle;
+            EntryStat st;
             using (d)
             {
-                handle = d.OpenFile(name, flags, NewFileMode);
+                handle = d.OpenFile(name, flags, NewFileMode, out st);
             }
-            var fs = Stream(handle, access, 4096);
-            if (mode == OpenMode.Append)
+            if (mode != OpenMode.Read && st.Nlink > 1)
             {
-                fs.Seek(0, SeekOrigin.End);
+                handle.Dispose();
+                throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
             }
-            return fs;
+            var stream = Stream(handle, access, 4096);
+            try
+            {
+                if (mode == OpenMode.Write && (flags & FileFlags.Create) == 0)
+                {
+                    stream.SetLength(0);
+                }
+                else if (mode == OpenMode.Append)
+                {
+                    stream.Seek(0, SeekOrigin.End);
+                }
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
+            return stream;
         });
-    }
-
-    /// <summary>Opens a file with a mode string: <c>r</c>, <c>w</c>, <c>a</c>, <c>x</c>, <c>r+</c> (a <c>b</c> is accepted).</summary>
-    public FileStream Open(string path, string mode)
-    {
-        if (!OpenModes.TryParse(mode, out var parsed))
+        if (mode != OpenMode.Read)
         {
-            throw new ArgumentException($"unsupported mode '{mode}'; use r, w, a, x or r+", nameof(mode));
+            lock (gate)
+            {
+                foreach (var w in t.Within)
+                {
+                    if (w.Root.Quota is not null)
+                    {
+                        w.Root.Usage = null;
+                    }
+                }
+            }
         }
-        return Open(path, parsed);
+        return fs;
     }
 }

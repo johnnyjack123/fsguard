@@ -44,11 +44,29 @@ internal sealed class NativeIOException(OsErrorKind kind, int native, string mes
     public static NativeIOException Of(OsErrorKind kind, string message) => new(kind, 0, message);
 }
 
-/// <summary>Status of one entry, read without following a final link.</summary>
-internal readonly record struct EntryStat(EntryKind Kind, long Size, long Nlink, DateTimeOffset Modified, bool ReadOnly, uint Mode, ulong Dev, ulong Ino);
+/// <summary>
+/// Status of one entry, read without following a final link. <see cref="Dev"/>, <see cref="Ino"/>
+/// and <see cref="InoHi"/> are its identity (spec 4.4): device and inode on POSIX, volume serial
+/// number and the 128-bit file id on Windows. <see cref="MountRoot"/> is Linux's
+/// <c>STATX_ATTR_MOUNT_ROOT</c>.
+/// </summary>
+internal readonly record struct EntryStat(
+    EntryKind Kind,
+    long Size,
+    long Nlink,
+    DateTimeOffset Modified,
+    bool ReadOnly,
+    uint Mode,
+    ulong Dev,
+    ulong Ino,
+    ulong InoHi = 0,
+    bool MountRoot = false)
+{
+    public bool SameObject(in EntryStat other) => Dev == other.Dev && Ino == other.Ino && InoHi == other.InoHi;
+}
 
-/// <summary>One raw entry of a directory listing.</summary>
-internal readonly record struct RawEntry(string Name, EntryKind Kind, long Size);
+/// <summary>One raw entry of a directory listing; <see cref="St"/> is null where the platform gives no identity.</summary>
+internal readonly record struct RawEntry(string Name, EntryKind Kind, long Size, EntryStat? St = null);
 
 /// <summary>How to open a file below a directory handle.</summary>
 [Flags]
@@ -58,10 +76,10 @@ internal enum FileFlags
     Write = 2,
     Append = 4,
 
-    // Always used together with Exclusive: new files are created exclusively, never truncated.
+    // Always used together with Exclusive: new files are created exclusively. Nothing is
+    // truncated at open; truncation follows the type and link-count checks on the handle.
     Create = 8,
     Exclusive = 16,
-    Truncate = 32,
 }
 
 /// <summary>A directory opened without following links whose location was verified.</summary>
@@ -69,15 +87,23 @@ internal interface IDirHandle : IDisposable
 {
     string Path { get; }
 
+    /// <summary>Status of the opened directory itself, for identity checks.</summary>
+    EntryStat Self();
+
     List<RawEntry> Entries();
 
     IDirHandle OpenDir(string name);
 
     EntryStat? Stat(string name);
 
-    Microsoft.Win32.SafeHandles.SafeFileHandle OpenFile(string name, FileFlags flags, uint mode);
+    /// <summary>
+    /// Opens a regular file below this directory without following a link and without blocking;
+    /// <paramref name="st"/> is the status of the opened handle. A FIFO, socket or device is
+    /// <c>special-file</c>, a directory <c>is-a-directory</c>.
+    /// </summary>
+    Microsoft.Win32.SafeHandles.SafeFileHandle OpenFile(string name, FileFlags flags, uint mode, out EntryStat st);
 
-    void Mkdir(string name);
+    void Mkdir(string name, uint mode);
 
     void Unlink(string name);
 
@@ -97,16 +123,20 @@ internal interface IBackend
 
     EntryStat? StatFollow(string path);
 
-    /// <summary>Resolves every link and 8.3 name of an existing path.</summary>
+    /// <summary>Resolves every link and 8.3 name of an existing path, with the stored name of every component.</summary>
     string Canonical(string path);
 
-    /// <summary>The stored spelling of an existing entry; a final link is not followed.</summary>
-    string CanonicalEntry(string path);
+    /// <summary>The name stored in canonical directory <paramref name="dir"/> for the existing entry <paramref name="name"/> (not followed); null if missing.</summary>
+    string? StoredName(string dir, string name);
 
-    IDirHandle OpenTrustedDir(string path);
+    /// <summary>Opens a directory by path; it must have the identity <paramref name="expected"/> if given, otherwise <c>race-detected</c>.</summary>
+    IDirHandle OpenTrustedDir(string path, EntryStat? expected = null);
 
     Microsoft.Win32.SafeHandles.SafeFileHandle OpenNullDevice(bool write);
 
     /// <summary>Sets POSIX permission bits; a no-op on Windows.</summary>
     void SetMode(Microsoft.Win32.SafeHandles.SafeFileHandle handle, uint mode);
+
+    /// <summary>Status of an open file handle.</summary>
+    EntryStat StatHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle);
 }

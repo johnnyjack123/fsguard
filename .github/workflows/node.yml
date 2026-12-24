@@ -41,6 +41,8 @@ jobs:
         with:
           node-version: ${{ matrix.node || '24' }}
       - run: npm ci
+      # The package ships a copy of the confinement catalogue (spec 13.2); it must not drift.
+      - run: node node/scripts/catalogue.mjs --check
       - run: npm run typecheck
       - run: npm test
 

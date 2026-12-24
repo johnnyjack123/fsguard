@@ -1,7 +1,7 @@
 # fsguard for Node.js
 
 Deny-by-default file access for Node.js ≥ 20, written in TypeScript, without runtime dependencies.
-Behaviour, error codes and the policy format are shared with the Rust, Python and C++ versions; see
+Behaviour, error codes and the policy format are shared with the other implementations (specification 1.0); see
 the [main README](https://github.com/johnnyjack123/fsguard#readme) and the
 [specification](https://github.com/johnnyjack123/fsguard/blob/main/spec/SPEC.md).
 
@@ -35,9 +35,16 @@ try {
 Every operation exists as `async` (returning promises, `open` gives a `FileHandle`) and as `…Sync`
 (`openSync` gives a file descriptor): `read`, `readText`, `write`, `append`, `createDir`, `listDir`,
 `metadata`, `exists`, `copy`, `rename`, `deleteFile`, `deleteDir`, `deleteTree`, `open`, `tempFile`,
-`tempDir`. Further: `explain`/`check`, `safeJoin`/`guard.join`, `grant` (works with `using`),
-`enableTemp`/`close`, `onEvent`, `setTrashDir`, `refreshUsage`, `Guard.fromPolicy` and
+`tempDir`. Further: `explain`/`check`, `canonical`/`canonicalSync` (the resolved path, no event),
+`describe()` (roots and options as plain data), `safeJoin`/`guard.join`, `grant` (works with
+`using`), `enableTemp`/`close`, `onEvent`, `setTrashDir`, `refreshUsage`, `Guard.fromPolicy` and
 `Guard.fromPolicyFile`.
+
+**Audit hook.** `onEvent(hook)` runs after each decision and before the file system is touched. A
+hook that throws, or returns exactly `false`, vetoes the operation (`vetoed`). The promise API
+awaits a hook that returns a promise; a rejection or a resolved `false` is a veto. The `…Sync`
+methods cannot wait, so a hook that returns a promise vetoes them without touching anything; use
+the promise API with asynchronous hooks.
 
 ## Policy file
 
@@ -68,26 +75,78 @@ const flags = guard.nodePermissionFlags({ extraRead: [appDir] });
 // ['--permission', '--allow-fs-read=…', '--allow-fs-write=…']
 ```
 
-One flag per path needs Node 22 or later; Node 20 expects comma-separated lists.
+The flags are coarse on purpose (spec 11): every root becomes a whole directory or file with read
+or write access. Deny patterns, nested read-only roots, quotas and the marker rules are enforced by
+the guard only, and Node's permission model compares path strings, so it does not stop links. One
+flag per path needs Node 22 or later; Node 20 expects comma-separated lists.
 
 ## Guarantees
 
-Node.js has no `openat`, `O_PATH` or handle-relative deletes, so this implementation checks the
-resolved path and then verifies what it opened:
+Node.js has no `openat`, `unlinkat` or `renameat`. How close this package gets to them depends on
+the platform (spec 8):
 
-- Content operations (`read`, `write`, `append`, `copy`, `open`, `tempFile`) open with `O_NOFOLLOW`
-  on POSIX, compare the opened handle (device and inode) with the checked entry and re-resolve the
-  parent afterwards. A swapped file or a parent replaced by a link is reported as `race-detected`,
-  and the handle is closed before any byte is read or written; the window between the last check
-  and a rename of an atomic temp file remains.
-- Namespace operations (`createDir`, `rename`, `deleteFile`, `deleteDir`, `deleteTree`, `listDir`)
-  re-check the entry and its parent right before the system call. A swap in the remaining window
-  of a few microseconds is not detected. `deleteTree` never follows links: a directory replaced by
-  a link after the scan is removed as a link.
+| Platform | Content operations (`read`, `write`, `append`, `copy`, `open`, temp files) | Namespace operations (`createDir`, `rename`, `deleteFile`, `deleteDir`, `deleteTree`, the final rename of an atomic write, copy or backup) |
+|---|---|---|
+| Linux (with `/proc`) | race-free | race-free |
+| macOS 11 and later | race-free (`O_NOFOLLOW_ANY`) | checked (narrowed by `/.vol`) |
+| macOS 10.15 | verified | checked (narrowed by `/.vol`) |
+| Linux without `/proc` | verified | checked |
+| Windows | verified (new files: pinned) | pinned |
 
-Use the Rust or C++ version where an attacker controls parts of the directory tree at the same time.
+- **race-free**: on Linux every directory is opened component by component from the root, never
+  following a link, and checked against the root's identity; operations act on names inside that
+  directory through `/proc/self/fd/<fd>/<name>`, so a directory swapped for a link afterwards
+  cannot redirect them. On macOS every open carries `O_NOFOLLOW_ANY`, so the kernel refuses a link
+  anywhere in the path.
+- **narrowed by `/.vol`** (macOS): namespace calls address directories as
+  `/.vol/<device>/<inode>/<name>`. The kernel translates that into the directory's current path and
+  looks it up, so a directory that moved is still found, but a link swapped in during that lookup
+  is followed: the window shrinks to the kernel's path lookup, and the level stays **checked**.
+  `FSGUARD_NODE_NO_VOLFS=1` turns the volfs path off.
+- **verified**: the opened handle (device and inode) is compared with the checked entry, and the
+  parent directories are checked against their recorded identities before and after. A swap is
+  reported as `race-detected` before a byte is read or written, and the handle is closed. Files the
+  operation created are removed when they can still be found.
+- **pinned** (Windows): before the system call the guard creates a pin file
+  `.fsguard-pin-<random>.tmp` in each directory involved, opened unshared and delete-on-close, and
+  checks that it sits in the checked directory. While a file below a directory is open, NTFS
+  refuses to rename that directory or any of its ancestors, and nobody else can open or move the
+  pin, so no junction can be swapped in. The pin disappears when it is closed, also after a crash
+  of the process. Where no pin can be created (no right to create files in the directory, a
+  read-only volume), the operation falls back to **checked**.
+- **checked** (D12): the parent directory's identity is re-verified right before and after each
+  system call, and the operation's own artifacts are removed on `race-detected`. A process that
+  swaps a directory inside a root for a link or junction at exactly the right moment can still
+  redirect a namespace operation. If untrusted processes can write to your roots and the guard
+  runs at this level, use the Rust or C++ version there.
+
+Every platform checks type and link count on the opened handle (`special-file`, `hard-link`) and
+opens without blocking, so a FIFO cannot hang the program. Volume mount points and every other
+name-surrogate reparse point count as links. `deleteTree` never follows links.
+
+## Testing your configuration
+
+`fsguard/testing` attacks a copy of your guard's configuration with the confinement catalogue of
+the specification (spec 13): traversal, links, junctions, deny-pattern variants, case and Unicode
+spellings, 8.3 names, streams, hard links, nested roots, quotas, trash and more. It builds a mirror
+in a temporary directory and never touches your roots; it uses only `guard.describe()`.
+
+```ts
+import { test } from 'node:test';
+import { assertConfined } from 'fsguard/testing';
+
+test('the file guard is confined', async () => {
+  await assertConfined(createAppGuard()); // throws ConfinementError listing every failing probe
+});
+```
+
+`checkConfinement(guard, options)` returns the report instead (`report.toJSON()` gives the
+language-neutral form). Options: `classes`, `skip` (probe id or class → reason), `workDir` (must not
+lie inside a root), `keep` (keep the mirrors for inspection) and `maxTreeFiles` (default 2000).
 
 ## Development
 
 From the repository root: `npm install`, `npm run typecheck`, `npm test` (builds, then runs the
 conformance vectors through the sync and the async API plus the unit tests).
+`node node/scripts/catalogue.mjs` copies `conformance/confinement/catalogue.json` into
+`node/src/testing/catalogue.ts`; CI checks the copy with `--check`.

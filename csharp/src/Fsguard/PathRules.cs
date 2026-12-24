@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Fsguard;
 
@@ -30,9 +29,16 @@ internal static class PathRules
         return names;
     }
 
+    /// <summary>Case-folds for Windows path-string comparisons (drive letters, UNC prefixes, 8.3 lookups).</summary>
+    public static string Fold(string s) => UnicodeFold.Fold(s);
+
     /// <summary>Checks one name against the Windows rules (spec 4.1 rule 2.6).</summary>
     public static ErrorCode? ComponentCode(string comp)
     {
+        if (comp.Length > 255)
+        {
+            return ErrorCode.InvalidPath;
+        }
         foreach (var ch in comp)
         {
             if (ch < 0x20 || ch is '<' or '>' or '"' or '|' or '?' or '*')
@@ -53,10 +59,20 @@ internal static class PathRules
         return DeviceNames.Contains(stem) ? ErrorCode.DeviceName : null;
     }
 
-    /// <summary>Case-folds for Windows comparisons; the length stays the same.</summary>
-    public static string Fold(string s) => s.ToLowerInvariant();
+    /// <summary>Whether a POSIX component is longer than 255 bytes in UTF-8.</summary>
+    private static bool TooLongUtf8(string comp) => comp.Length > 85 && Encoding.UTF8.GetByteCount(comp) > 255;
 
     private static bool IsDrive(string p) => p.Length >= 2 && p[1] == ':' && char.IsAsciiLetter(p[0]);
+
+    private static bool IsSep(char c) => c is '\\' or '/';
+
+    /// <summary>
+    /// A device prefix (spec 4.1 rule 2.1): two separators in any mix followed by <c>.</c> or
+    /// <c>?</c> and a separator, or <c>\??\</c>.
+    /// </summary>
+    private static bool HasDevicePrefix(string p) =>
+        (p.Length >= 4 && IsSep(p[0]) && IsSep(p[1]) && p[2] is '.' or '?' && IsSep(p[3]))
+        || (p.Length >= 4 && IsSep(p[0]) && p[1] == '?' && p[2] == '?' && IsSep(p[3]));
 
     private static (string Prefix, string[] Parts)? SplitWindows(string p)
     {
@@ -78,18 +94,14 @@ internal static class PathRules
 
     private static string NormalizeWindows(string path)
     {
-        var p = path.Replace('/', '\\');
-        if (p == @"\\." || p.StartsWith(@"\\.\", StringComparison.Ordinal) || p.StartsWith(@"\??\", StringComparison.Ordinal)
-            || p.StartsWith(@"\\?\GLOBALROOT", StringComparison.OrdinalIgnoreCase))
+        var p = path;
+        if (p.StartsWith(@"\\?\", StringComparison.Ordinal))
         {
-            throw new RejectedException(ErrorCode.DeviceNamespace);
-        }
-        if (p == @"\\?" || p.StartsWith(@"\\?\", StringComparison.Ordinal))
-        {
-            var rest = p.Length > 4 ? p[4..] : "";
-            if (IsDrive(rest) && (rest.Length == 2 || rest[2] == '\\'))
+            // Only the exact verbatim prefix is unwrapped, and only once.
+            var rest = p[4..];
+            if (IsDrive(rest) && rest.Length >= 3 && rest[2] == '\\')
             {
-                p = rest.Length > 2 ? rest : rest + "\\";
+                p = rest;
             }
             else if (rest.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
             {
@@ -99,6 +111,19 @@ internal static class PathRules
             {
                 throw new RejectedException(ErrorCode.DeviceNamespace);
             }
+            if (HasDevicePrefix(p))
+            {
+                throw new RejectedException(ErrorCode.DeviceNamespace);
+            }
+        }
+        else if (HasDevicePrefix(p))
+        {
+            throw new RejectedException(ErrorCode.DeviceNamespace);
+        }
+        p = p.Replace('/', '\\');
+        if (p.StartsWith(@"\??\", StringComparison.Ordinal))
+        {
+            throw new RejectedException(ErrorCode.DeviceNamespace);
         }
         string prefix;
         string[] user;
@@ -114,6 +139,11 @@ internal static class PathRules
         }
         else if (p.StartsWith(@"\\", StringComparison.Ordinal))
         {
+            var server = p[2..].Split('\\')[0];
+            if (server is "." or "?")
+            {
+                throw new RejectedException(ErrorCode.DeviceNamespace);
+            }
             var split = SplitWindows(p) ?? throw new RejectedException(ErrorCode.InvalidPath, "a UNC path needs a server and a share");
             (prefix, user) = split;
             baseParts = [];
@@ -137,10 +167,16 @@ internal static class PathRules
             }
             if (ComponentCode(comp) is { } code)
             {
-                throw new RejectedException(code, $"component '{comp}'");
+                throw new RejectedException(code, $"component '{(comp.Length > 40 ? comp[..40] + "..." : comp)}'");
             }
         }
-        return JoinParts(prefix, Collapse(baseParts.Concat(user)));
+        var normalized = JoinParts(prefix, Collapse(baseParts.Concat(user)));
+        var verbatim = normalized.StartsWith(@"\\", StringComparison.Ordinal) ? 8 + normalized.Length - 2 : 4 + normalized.Length;
+        if (verbatim > 32767)
+        {
+            throw new RejectedException(ErrorCode.InvalidPath, "the path is longer than 32767 UTF-16 code units");
+        }
+        return normalized;
     }
 
     private static List<string> Collapse(IEnumerable<string> comps)
@@ -167,11 +203,23 @@ internal static class PathRules
 
     private static string NormalizePosix(string path)
     {
+        foreach (var comp in path.Split('/'))
+        {
+            if (TooLongUtf8(comp))
+            {
+                throw new RejectedException(ErrorCode.InvalidPath, "a component is longer than 255 bytes");
+            }
+        }
         if (!path.StartsWith('/'))
         {
             path = Environment.CurrentDirectory + "/" + path;
         }
-        return "/" + string.Join('/', Collapse(path.Split('/')));
+        var normalized = "/" + string.Join('/', Collapse(path.Split('/')));
+        if (normalized.Length > 1365 && Encoding.UTF8.GetByteCount(normalized) > 4095)
+        {
+            throw new RejectedException(ErrorCode.InvalidPath, "the path is longer than 4095 bytes");
+        }
+        return normalized;
     }
 
     /// <summary>Validates the shape of a path and returns its lexically normalized absolute form.</summary>
@@ -193,6 +241,36 @@ internal static class PathRules
         var joined = string.Join(Sep, parts);
         return prefix.EndsWith(Sep) ? prefix + joined : prefix + Sep + joined;
     }
+
+    /// <summary>Splits a normalized absolute path into its prefix (<c>/</c>, <c>C:\</c>, <c>\\server\share</c>) and components.</summary>
+    public static (string Prefix, string[] Comps) SplitComponents(string path)
+    {
+        if (!IsWindows)
+        {
+            return ("/", path.Split('/', StringSplitOptions.RemoveEmptyEntries));
+        }
+        if (path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            var segs = path[2..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+            if (segs.Length >= 2)
+            {
+                return (@"\\" + segs[0] + "\\" + segs[1], segs[2..]);
+            }
+            return (path, []);
+        }
+        if (path.Length >= 2 && path[1] == ':')
+        {
+            return (char.ToUpperInvariant(path[0]) + ":\\", path[2..].Split('\\', StringSplitOptions.RemoveEmptyEntries));
+        }
+        return ("", path.Split('\\', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>Compares two path prefixes; drive letters, servers and shares are case-insensitive on Windows.</summary>
+    public static bool PrefixEquals(string a, string b) =>
+        string.Equals(a, b, StringComparison.Ordinal) || (IsWindows && UnicodeFold.Fold(a) == UnicodeFold.Fold(b));
+
+    /// <summary>Whether a normalized path names a file-system root (<c>/</c>, <c>X:\</c>, a UNC share).</summary>
+    public static bool IsFilesystemRoot(string path) => SplitComponents(path).Comps.Length == 0;
 
     /// <summary>Joins a canonical directory path with plain names.</summary>
     public static string Join(string basePath, params string[] names)
@@ -311,6 +389,10 @@ internal static class PathRules
                     {
                         throw new RejectedException(code, $"'{part}'");
                     }
+                    if (Encoding.UTF8.GetByteCount(comp) > 255)
+                    {
+                        throw new RejectedException(ErrorCode.InvalidPath, "a component is longer than 255 bytes in UTF-8");
+                    }
                     comps.Add(comp);
                 }
             }
@@ -324,107 +406,5 @@ internal static class PathRules
             throw new FsGuardException(rej.Code, "safe_join", basePath, null, rej.Detail);
         }
         return System.IO.Path.Join([basePath, .. comps]);
-    }
-}
-
-/// <summary>A compiled deny pattern (spec section 5): a gitignore subset, case-insensitive everywhere.</summary>
-internal sealed class DenyPattern
-{
-    private readonly Regex?[] segments; // null marks "**"
-
-    public DenyPattern(string pattern)
-    {
-        if (string.IsNullOrEmpty(pattern))
-        {
-            throw new ArgumentException("deny patterns must be non-empty strings");
-        }
-        Source = pattern;
-        var p = pattern.Replace('\\', '/');
-        var anchored = p.StartsWith('/');
-        p = p.Trim('/');
-        if (p.Contains('/', StringComparison.Ordinal))
-        {
-            anchored = true;
-        }
-        var raw = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (raw.Length == 0)
-        {
-            throw new ArgumentException($"deny pattern '{pattern}' matches nothing");
-        }
-        Anchored = anchored;
-        segments = raw.Select(s => s == "**" ? null : SegmentRegex(s)).ToArray();
-    }
-
-    public string Source { get; }
-
-    public bool Anchored { get; }
-
-    private static Regex SegmentRegex(string seg)
-    {
-        var sb = new StringBuilder("^");
-        foreach (var ch in seg)
-        {
-            sb.Append(ch switch
-            {
-                '*' => ".*",
-                '?' => ".",
-                _ => Regex.Escape(ch.ToString()),
-            });
-        }
-        sb.Append('$');
-        return new Regex(sb.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
-    }
-
-    public bool Matches(IReadOnlyList<string> rel)
-    {
-        if (rel.Count == 0)
-        {
-            return false;
-        }
-        if (!Anchored)
-        {
-            var seg = segments[0];
-            return seg is null || rel.Any(c => seg.IsMatch(c));
-        }
-        for (var k = 1; k <= rel.Count; k++)
-        {
-            if (Full(rel, k))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private bool Full(IReadOnlyList<string> comps, int count)
-    {
-        var memo = new Dictionary<(int, int), bool>();
-        bool M(int i, int j)
-        {
-            if (memo.TryGetValue((i, j), out var cached))
-            {
-                return cached;
-            }
-            bool res;
-            if (i == segments.Length)
-            {
-                res = j == count;
-            }
-            else if (segments[i] is not { } seg)
-            {
-                res = false;
-                for (var k = j; k <= count && !res; k++)
-                {
-                    res = M(i + 1, k);
-                }
-            }
-            else
-            {
-                res = j < count && seg.IsMatch(comps[j]) && M(i + 1, j + 1);
-            }
-            memo[(i, j)] = res;
-            return res;
-        }
-        return M(0, 0);
     }
 }

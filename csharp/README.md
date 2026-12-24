@@ -99,7 +99,7 @@ try
 }
 catch (FsGuardException e) when (e.Code == ErrorCode.PermissionMissing)
 {
-    // e.CodeName == "permission-missing", e.Op == "delete_file", e.Path is the resolved path
+    // e.CodeName == "permission-missing", e.Op == "delete_file", e.Path is the normalized path
 }
 ```
 
@@ -115,50 +115,63 @@ using var guard = Guard.FromPolicyFile("fsguard.json", new Dictionary<string, st
 
 | area | members |
 |---|---|
-| roots | `AddRoot(path, Perms, RootOptions { Name, Deny, QuotaBytes, Create, Backup })`, `RemoveRoot`, `Roots`, `Grant(path, Perms)` → `Grant` (`IDisposable`, `Revoke()`), `AddRootFromPolicy` |
+| roots | `AddRoot(path, Perms, RootOptions { Name, Deny, QuotaBytes, Create, Backup, AllowFilesystemRoot })`, `RemoveRoot`, `Roots`, `Grant(path, Perms)` → `Grant` (`IDisposable`, `Revoke()`), `AddRootFromPolicy`, `Describe()` → `GuardDescription` (roots with name, canonical path, kind, permissions, deny patterns, quota, backup; top-level options) |
 | permissions | `[Flags] enum Perms { Read, Create, Modify, Delete, Rename, ReadOnly, ReadWrite }`, `PermNames.Parse("read-write")`, `PermNames.Of(perms)` |
-| reading | `Read`, `ReadText`, `ListDir` → `DirEntry(Name, Path, Kind)`, `Metadata` → `FileMetadata(Kind, Size, Modified, ReadOnly)`, `Exists` |
+| reading | `Read`, `ReadText`, `ListDir` → `DirEntry(Name, Path, Kind)` (`Path` is your argument joined with the stored name), `Metadata` → `FileMetadata(Kind, Size, Modified, ReadOnly)`, `Exists` |
 | writing | `Write`/`WriteText` (atomic by default; `WriteOptions { Atomic, Overwrite, CreateParents, Backup, Fsync }`), `Append`/`AppendText`, `CreateDir(CreateDirOptions { Parents, ExistOk, Marker })`, `Copy`, `Rename` (`MoveOptions { Overwrite }`) |
 | deleting | `DeleteFile`, `DeleteDir` (`DeleteOptions { Permanent }`), `DeleteTree(DeleteTreeOptions { MaxFiles, MaxBytes, RequireMarker, ContentsOnly, MissingOk, Permanent })` → `DeleteStats(Files, Dirs, Bytes)` |
 | streams | `Open(path, OpenMode.Read/Write/Append/CreateNew/ReadWrite)` or `Open(path, "r"/"w"/"a"/"x"/"r+")` → `FileStream` |
-| async | `ReadAsync`, `ReadTextAsync`, `WriteAsync`, `WriteTextAsync`, `AppendAsync`, `AppendTextAsync`, `CreateDirAsync`, `CopyAsync`, `RenameAsync`, `DeleteFileAsync`, `DeleteDirAsync`, `DeleteTreeAsync`, `ListDirAsync`, `MetadataAsync`, `OpenAsync` |
-| temp | `EnableTemp()` (private root `temp`), `TempFile(prefix, suffix)`, `TempDir(prefix)`; `Close()`/`Dispose()` deletes it |
-| paths | `Guard.SafeJoin(basePath, parts…)`, `guard.Join(rootName, parts…)` |
+| async | `ReadAsync`, `ReadTextAsync`, `WriteAsync`, `WriteTextAsync`, `AppendAsync`, `AppendTextAsync`, `CreateDirAsync`, `CopyAsync`, `RenameAsync`, `DeleteFileAsync`, `DeleteDirAsync`, `DeleteTreeAsync`, `ListDirAsync`, `MetadataAsync`, `ExistsAsync`, `OpenAsync`, `TempFileAsync`, `TempDirAsync` |
+| temp | `EnableTemp()` (private root `temp`, mode `0700`), `TempFile(prefix, suffix)` (`0600`), `TempDir(prefix)` (`0700`); a prefix or suffix with a separator, `.` or `..` is `invalid-path`; `Close()`/`Dispose()` deletes it |
+| paths | `Guard.SafeJoin(basePath, parts…)`, `guard.Join(rootName, parts…)`, `guard.Canonical(path)` (the resolved path the guard decides on: links above the root, 8.3 names, `subst` drives and the stored case resolved) |
 | decisions | `Explain(op, path, target)` → `Decision(Allowed, Code, Root, Required, Granted, Message …)`, `Check(op, path, target)` |
-| extras | `EventHook` (`Action<GuardEvent>`), `DryRun`, `TrashDir`, `RequireMarker`, `MaxDeleteFiles`, `MaxDeleteBytes`, `RefreshUsage(rootName)`, `ApplyKernelSandbox(restrictReads, required)` |
-| policy | `Guard.FromPolicy(json or JsonElement, variables, baseDirectory)`, `Guard.FromPolicyFile(path, variables)` |
+| hooks | `OnEvent(Action<GuardEvent>)` (also the `EventHook` property), `OnEventAsync(Func<GuardEvent, Task>)` |
+| extras | `DryRun`, `TrashDir`, `RequireMarker`, `MarkerId` (marker line `fsguard-owned:<id>\n`), `MaxDeleteFiles`, `MaxDeleteBytes`, `RefreshUsage(rootName)`, `ApplyKernelSandbox(restrictReads, required)` |
+| policy | `Guard.FromPolicy(json or JsonElement, variables, baseDirectory)`, `Guard.FromPolicyFile(path, variables)`; strict JSON (no duplicate keys, no byte-order mark, integers only); without `baseDirectory` every root path must be absolute |
+| testing | `Fsguard.Testing.Confinement.Check(guard, options)` → `ConfinementReport`, `Confinement.Assert(guard, options)` (throws `ConfinementException`), see below |
 
 Every error is an `FsGuardException` (an `IOException`) with `Code` (`ErrorCode` enum), `CodeName`
-(the spec string such as `outside-roots`), `Category`, `Op`, `Path`, `Target` and `Detail`.
+(the spec string such as `outside-roots`), `Category`, `Op`, `Path`, `Target` and `Detail`. `Path`
+and `Target` are the normalized paths as given, never the stored spelling of a denied entry.
 Wrong arguments (an unknown operation name for `Explain`, an unknown mode string) throw
 `ArgumentException`. Every `Guard` member is safe to call from several threads.
 
 Notes specific to .NET:
 
-- **Audit hook and veto.** `EventHook` is called once per operation after the decision and before
-  the file system is touched, also for denied operations. An exception thrown by the hook aborts
-  the operation and propagates unchanged, so a hook vetoes with its own exception type; the code
-  `vetoed` of the other languages is therefore never raised.
-- **Async variants** run the synchronous operation on the thread pool: the handle-relative system
-  calls fsguard relies on (`NtCreateFile`, `openat`) have no asynchronous form. They keep UI threads
-  responsive; cancellation is honoured before an operation starts, never halfway through. The
-  stream returned by `Open`/`OpenAsync` supports the usual async reads and writes.
+- **Audit hook and veto.** `OnEvent` installs a hook that is called once per operation after the
+  decision and before the file system is touched, also for denied operations. An exception thrown
+  by the hook aborts the operation and propagates unchanged, so a hook vetoes with its own
+  exception type. An `async` lambda passed to `OnEvent` (or `EventHook`, or
+  `GuardOptions.EventHook`) is rejected with `ArgumentException`: as an `async void` delegate it
+  returns before it has decided, and its exceptions would be lost. Install asynchronous hooks with
+  `OnEventAsync`: the `…Async` methods await the task before touching the file system and a
+  faulted task vetoes with its exception; the synchronous methods cannot await it and fail with
+  `vetoed` without touching the file system while it is installed.
+- **Async variants** decide on the thread pool, await an asynchronous hook, then act on the thread
+  pool: the handle-relative system calls fsguard relies on (`NtCreateFile`, `openat`) have no
+  asynchronous form. They keep UI threads responsive; cancellation is honoured before an operation
+  starts, never halfway through. The stream returned by `Open`/`OpenAsync` supports the usual async
+  reads and writes.
 - **Dry run.** Operations that would change the file system report success as soon as the decision
   allows them; `Open` in a writing mode returns a stream on the null device; `DeleteTree` returns
   what it would delete.
-- **Grants** end with `Revoke()` or `Dispose()`. A grant nobody references any more is revoked when
-  the garbage collector finalizes it, at an unpredictable time, so keep it in a `using` or a field for
-  as long as the access is needed. Likewise a guard that is never disposed deletes its temp root
-  only when it is finalized.
+- **Grants** end with `Revoke()`, `Dispose()` or when the guard is closed, never through the
+  garbage collector: a grant you drop stays in force until then, so put it in a `using`. fsguard
+  has no finalizers at all.
+- **Temp root.** `Close()`/`Dispose()` deletes it. A guard that is never disposed deletes it when
+  the process exits normally (`AppDomain.ProcessExit`); after a crash or a kill it stays in the
+  system temp directory as `fsguard-<random>`.
+- **Special files.** FIFOs, sockets and device files are opened non-blocking and refused with
+  `special-file` after a type check on the handle; they are never read, written or replaced.
 - **Text** is UTF-8 without a byte-order mark; line endings are not changed.
 
 ## Guarantees
 
 | platform | level (spec section 8) |
 |---|---|
-| Windows | **verified**: every component is opened with `NtCreateFile` relative to the handle of its verified parent (`FILE_OPEN_REPARSE_POINT`, so no link is followed), checked against `GetFinalPathNameByHandleW` and the reparse tag; deletes use `SetFileInformationByHandle(FileDispositionInfoEx)` and renames `FileRenameInformationEx` relative to the verified destination directory handle; new entries are verified and removed again on a mismatch. As in Python, directory handles allow delete sharing, so a directory that another process moves away after its verification is not prevented (Rust holds parents open without delete sharing). 8.3 names are expanded, paths longer than 260 characters work |
-| Linux | **race-free**: libc `openat` walk from the root's descriptor with `O_NOFOLLOW \| O_DIRECTORY`, then `openat`, `mkdirat`, `unlinkat`, `renameat`/`renameat2(RENAME_NOREPLACE)` relative to the verified parent; `statx` for metadata; `/proc` refused unless registered |
-| macOS | **race-free**: the same walk, `renameatx_np(RENAME_EXCL)`, stored-name case via `getattrlist` |
+| Windows | **verified**: the root handle is checked against the root's file identity (`FILE_ID_INFO`) on every walk; every component is opened with `NtCreateFile` relative to the handle of its verified parent (`FILE_OPEN_REPARSE_POINT`, so no link is followed), checked against `GetFinalPathNameByHandleW` and the reparse tag; the link count of a file is checked on the opened handle before the first byte changes; deletes use `SetFileInformationByHandle(FileDispositionInfoEx)` and renames `FileRenameInformationEx` relative to the verified destination directory handle; new entries are verified and removed again on a mismatch. As in Python, directory handles allow delete sharing, so a directory that another process moves away after its verification is not prevented (Rust holds parents open without delete sharing). 8.3 names are expanded, paths longer than 260 characters work |
+| Linux | **race-free**: libc `openat` walk from the root's descriptor (checked against the root's device and inode) with `O_NOFOLLOW \| O_DIRECTORY \| O_NONBLOCK`, then `openat`, `mkdirat`, `unlinkat`, `renameat`/`renameat2(RENAME_NOREPLACE)` relative to the verified parent; `statx` for metadata and mount points (`DeleteTree` never crosses into a bind mount); case-insensitive folders (casefold, vfat, SMB) are matched by file identity; `/proc` refused unless registered |
+| macOS | **race-free**: the same walk, `renameatx_np(RENAME_EXCL)`, canonical paths via `fcntl(F_GETPATH)` (firmlinks such as `/Users` → `/System/Volumes/Data/Users`), stored-name case and normalization via `getattrlist` |
 
 All system calls go through `LibraryImport` P/Invoke; nothing in the guard calls `System.IO.File`
 or `Directory` on a checked path. `Exists` answers from the resolution itself and has nothing to
@@ -171,7 +184,34 @@ act on.
 restricts **the calling thread** and threads it starts afterwards. A .NET process already runs other
 threads (thread pool, finalizer, timers), and those keep their rights; the `Async` variants run on
 the thread pool and are therefore not covered. Call it at the start of a dedicated thread that does
-the file work, and treat it as defence in depth for that thread, not for the whole process.
+the file work, and treat it as defence in depth for that thread, not for the whole process. The
+sandbox grants whole roots: deny patterns, nested read-only roots and quotas are enforced by the
+guard only (spec section 11).
+
+## Testing your configuration
+
+`Fsguard.Testing` (in the same package) attacks a **mirror** of a guard's configuration with the
+probe catalogue of the specification (spec section 13): traversal, links, junctions, case and
+Unicode variants, 8.3 names, alternate data streams, hard links, special files, deny patterns,
+nested roots, trash, temp, markers, quotas. It never touches the guard's own roots; each probe runs
+on a freshly built mirror in the system temp directory (or `WorkDir`). The catalogue ships inside
+the package, so updating fsguard brings new attack classes to every test suite.
+
+```csharp
+using Fsguard.Testing;
+
+[Fact]
+public void File_access_is_confined()
+{
+    using var guard = MyApp.BuildGuard();   // the same configuration the program uses
+    Confinement.Assert(guard);              // throws ConfinementException listing every escape
+}
+```
+
+`Confinement.Check(guard, new ConfinementOptions { Classes, Skip, WorkDir, Keep, MaxTreeFiles })`
+returns the `ConfinementReport` instead (`Summary`, `Results`, `Notes`, `ToJson()` in the format
+shared by every language). Skipped probes (no symlink privilege, no 8.3 names) never fail
+`Assert`; they are written to standard error.
 
 ## Enforcement
 
@@ -191,8 +231,10 @@ dotnet pack src/Fsguard/Fsguard.csproj -c Release -o out
 ```
 
 `global.json` selects the Microsoft.Testing.Platform runner (xUnit v3). The tests run the shared
-conformance vectors straight from `../conformance/vectors`, unit tests, race tests that swap a
-checked directory for a link between decision and action, Windows path-rule tests and, on Linux,
-the Landlock test on a dedicated thread.
+conformance vectors straight from `../conformance/vectors`, the folding cases of
+`../tools/unicode/fold-tests.json`, unit tests, race tests that swap a checked directory for a link
+between decision and action, Windows path-rule tests and, on Linux, the Landlock test on a
+dedicated thread. `src/Fsguard/Testing/catalogue.json` is a copy of
+`../conformance/confinement/catalogue.json`; CI fails if they differ.
 
 Licence: MIT OR Apache-2.0.

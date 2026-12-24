@@ -79,8 +79,11 @@ public static class OpenModes
 }
 
 /// <summary>One entry of <see cref="Guard.ListDir"/>.</summary>
-/// <param name="Name">The entry's name.</param>
-/// <param name="Path">The entry's full (canonical) path.</param>
+/// <param name="Name">The name stored in the directory.</param>
+/// <param name="Path">
+/// The path argument of <see cref="Guard.ListDir"/> exactly as the caller passed it, joined with
+/// <paramref name="Name"/>; <see cref="Guard.Canonical"/> gives the resolved spelling.
+/// </param>
 /// <param name="Kind">What the entry is; links are not followed.</param>
 public sealed record DirEntry(string Name, string Path, EntryKind Kind);
 
@@ -101,9 +104,12 @@ public readonly record struct DeleteStats(long Files, long Dirs, long Bytes);
 /// <param name="Allowed">Whether the operation would be allowed.</param>
 /// <param name="Code"><see cref="ErrorCode.Allowed"/> or the error code.</param>
 /// <param name="Op">The operation as asked (<c>write</c>, <c>open:r</c> …).</param>
-/// <param name="Path">The resolved path, or the path as given when it was rejected before resolution.</param>
-/// <param name="Target">The resolved second path of copy and rename.</param>
-/// <param name="Root">Name of the matching root.</param>
+/// <param name="Path">
+/// The resolved path; the normalized path when it was rejected before resolution or denied by a
+/// pattern, so a denied entry's stored spelling is never revealed.
+/// </param>
+/// <param name="Target">The second path of copy and rename, reported the same way.</param>
+/// <param name="Root">Name of the governing root.</param>
 /// <param name="Required">Permission names the operation needs.</param>
 /// <param name="Granted">Permission names the matching root grants.</param>
 /// <param name="Message">A readable explanation.</param>
@@ -124,8 +130,8 @@ public sealed record Decision(
 
 /// <summary>Passed to the audit hook once per operation, after the decision and before any change.</summary>
 /// <param name="Op">The spec name of the operation.</param>
-/// <param name="Path">The resolved path, or the path as given when it was rejected before resolution.</param>
-/// <param name="Target">The second path of copy and rename.</param>
+/// <param name="Path">The resolved path, or the normalized path when the call was rejected before resolution or denied by a pattern.</param>
+/// <param name="Target">The second path of copy and rename, reported the same way.</param>
 /// <param name="Allowed">Whether the policy allows the operation.</param>
 /// <param name="Code"><see cref="ErrorCode.Allowed"/> or the reason for the denial.</param>
 /// <param name="Root">Name of the matching root, if any.</param>
@@ -141,6 +147,48 @@ public sealed record GuardEvent(string Op, string? Path, string? Target, bool Al
 /// <param name="Abi">The Landlock ABI version, 0 if not applied.</param>
 /// <param name="Reason">Why it was not applied, or a caveat when it was.</param>
 public sealed record SandboxStatus(bool Applied, int Abi, string Reason);
+
+/// <summary>One root as reported by <see cref="Guard.Describe"/>.</summary>
+/// <param name="Name">The root's unique name.</param>
+/// <param name="Path">Its canonical path.</param>
+/// <param name="Kind"><c>dir</c> or <c>file</c>.</param>
+/// <param name="Perms">The permissions it grants.</param>
+/// <param name="Deny">Its own deny patterns as registered (without the guard-wide ones).</param>
+/// <param name="QuotaBytes">Its quota, if any.</param>
+/// <param name="Backup">Whether writes keep a <c>.bak</c> copy by default.</param>
+/// <param name="IsGrant">Whether it was registered with <see cref="Guard.Grant"/>.</param>
+/// <param name="IsTemp">Whether it is the guard-owned temp root of <see cref="Guard.EnableTemp"/>.</param>
+public sealed record RootDescription(
+    string Name,
+    string Path,
+    string Kind,
+    Perms Perms,
+    IReadOnlyList<string> Deny,
+    long? QuotaBytes,
+    bool Backup,
+    bool IsGrant,
+    bool IsTemp);
+
+/// <summary>The configuration of a guard (spec section 2, <c>describe()</c>).</summary>
+/// <param name="Roots">The roots in registration order.</param>
+/// <param name="DryRun">Whether operations are only checked and reported.</param>
+/// <param name="MarkerId">The id written into and expected in ownership markers.</param>
+/// <param name="RequireMarker">Whether <see cref="Guard.DeleteTree"/> requires a valid marker by default.</param>
+/// <param name="MaxDeleteFiles">The guard's circuit breaker for files.</param>
+/// <param name="MaxDeleteBytes">The guard's circuit breaker for bytes.</param>
+/// <param name="TrashDir">The trash directory, if any.</param>
+/// <param name="Temp">Whether the temp root is enabled.</param>
+/// <param name="Deny">The guard-wide deny patterns.</param>
+public sealed record GuardDescription(
+    IReadOnlyList<RootDescription> Roots,
+    bool DryRun,
+    string MarkerId,
+    bool RequireMarker,
+    long MaxDeleteFiles,
+    long MaxDeleteBytes,
+    string? TrashDir,
+    bool Temp,
+    IReadOnlyList<string> Deny);
 
 /// <summary>A registered root as reported by <see cref="Guard.Roots"/>.</summary>
 /// <param name="Name">The root's unique name.</param>
@@ -166,6 +214,12 @@ public sealed class RootOptions
 
     /// <summary>Keep a <c>.bak</c> copy of a file before <c>Write</c> overwrites it.</summary>
     public bool Backup { get; init; }
+
+    /// <summary>
+    /// Allow the root to be a file-system root (<c>/</c>, <c>C:\</c>). Off by default, which catches
+    /// empty path variables such as <c>"${BASE}/"</c>.
+    /// </summary>
+    public bool AllowFilesystemRoot { get; init; }
 }
 
 /// <summary>Guard-wide options.</summary>
@@ -186,8 +240,23 @@ public sealed class GuardOptions
     /// <summary>Deny patterns added to every root.</summary>
     public IReadOnlyList<string> Deny { get; init; } = [];
 
-    /// <summary>The audit hook (spec 9.1); throwing from it vetoes the operation.</summary>
+    /// <summary>
+    /// The id written into ownership markers and expected in them (spec 10.2): 1 to 64 characters
+    /// from <c>A–Z a–z 0–9 . _ -</c>. Set your own, for example a reverse domain name.
+    /// </summary>
+    public string MarkerId { get; init; } = Guard.DefaultMarkerId;
+
+    /// <summary>
+    /// The audit hook (spec 9.1); throwing from it vetoes the operation. An <c>async</c> lambda is
+    /// rejected with <see cref="ArgumentException"/>; use <see cref="AsyncEventHook"/> instead.
+    /// </summary>
     public Action<GuardEvent>? EventHook { get; init; }
+
+    /// <summary>
+    /// An asynchronous audit hook, awaited by the <c>…Async</c> methods; a faulted task vetoes.
+    /// Synchronous methods fail with <c>vetoed</c> while it is installed.
+    /// </summary>
+    public Func<GuardEvent, Task>? AsyncEventHook { get; init; }
 }
 
 /// <summary>Options of <see cref="Guard.Write(string, ReadOnlySpan{byte}, WriteOptions?)"/> (spec 6.2).</summary>

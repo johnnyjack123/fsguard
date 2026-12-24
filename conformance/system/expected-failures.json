@@ -2,333 +2,64 @@
   "$comment": "Vectors of the tier-2 suite known to fail per language and platform (same rules as conformance/expected-failures.json; see conformance/system/README.md). The first version was predicted from the findings of the file-system audit of fsguard 0.1.0; regenerate it from CI logs with python conformance/system/run.py --xfail-from-logs LOG... --write.",
   "rust": {},
   "node": {
-    "system/casefold-vfat/nested-root-itself": [
-      "linux"
-    ],
-    "system/casefold-vfat/nested-root-protection": [
-      "linux"
-    ],
-    "system/casefold-vfat/nested-root-write": [
-      "linux"
-    ],
-    "system/casefold-vfat/nfd-deny": [
-      "linux"
-    ],
-    "system/casefold-vfat/nfd-existing-deny": [
-      "linux"
-    ],
-    "system/casefold-vfat/protected-root-delete": [
-      "linux"
-    ],
-    "system/casefold-vfat/root-and-sibling": [
-      "linux"
-    ],
-    "system/casefold/deny-stored-name": [
-      "linux"
-    ],
-    "system/casefold/nested-root-itself": [
-      "linux"
-    ],
-    "system/casefold/nested-root-protection": [
-      "linux"
-    ],
-    "system/casefold/nested-root-write": [
-      "linux"
-    ],
-    "system/casefold/nfd-deny": [
-      "linux"
-    ],
-    "system/casefold/nfd-existing-deny": [
-      "linux"
-    ],
-    "system/casefold/protected-root-delete": [
-      "linux"
-    ],
-    "system/casefold/root-and-sibling": [
-      "linux"
-    ],
-    "system/linux/bind-mount-in-tree": [
-      "linux"
-    ],
-    "system/posix/chardev-append": [
-      "linux"
-    ],
-    "system/posix/chardev-copy-src": [
-      "linux"
-    ],
-    "system/posix/chardev-open-r": [
-      "linux"
-    ],
-    "system/posix/chardev-read": [
-      "linux"
-    ],
-    "system/posix/chardev-write-atomic": [
-      "linux"
-    ],
-    "system/posix/chardev-write-nonatomic": [
-      "linux"
-    ],
-    "system/posix/fifo-append": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-copy-dst": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-copy-src": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-r": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-w": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-write-modes": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-read": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-write-atomic-replaces": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-write-nonatomic": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/socket-content": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/temp-modes": [
-      "linux",
-      "macos"
-    ],
     "system/race-extra/dst-symlink/copy": [
-      "linux",
+      "macos"
+    ],
+    "system/race-extra/dst-symlink/rename-new": [
       "macos"
     ],
     "system/race-extra/dst-symlink/rename-overwrite": [
-      "linux",
       "macos"
     ],
-    "system/race-extra/trash-junction/delete-file": [
-      "windows"
-    ],
     "system/race-extra/trash-symlink/delete-file": [
-      "linux",
       "macos"
     ],
     "system/race-extra/trash-symlink/delete-tree": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/copy-dst": [
-      "linux",
+      "macos"
+    ],
+    "system/race/dir-symlink/create-dir": [
       "macos"
     ],
     "system/race/dir-symlink/create-dir-marker": [
-      "linux"
+      "macos"
     ],
     "system/race/dir-symlink/delete-dir": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/delete-file": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/delete-file-trash": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/delete-tree-parent": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/delete-tree-sub": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/delete-tree-trash": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/rename-dst": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/rename-src": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/write-atomic": [
-      "linux",
       "macos"
     ],
     "system/race/dir-symlink/write-backup": [
-      "linux",
       "macos"
     ],
-    "system/win/case-sensitive-sibling-delete": [
-      "windows"
-    ],
-    "system/win/case-sensitive-sibling-of-root": [
-      "windows"
-    ],
-    "system/win/unc-wrapped-volume-guid": [
-      "windows"
-    ],
-    "system/win/volume-guid-junction-contents-only": [
-      "windows"
-    ],
-    "system/win/volume-guid-junction-in-tree": [
-      "windows"
+    "system/race/dir-symlink/write-create-parents": [
+      "macos"
     ]
   },
   "cpp": {},
-  "csharp": {
-    "system/casefold-vfat/nested-root-itself": [
-      "linux"
-    ],
-    "system/casefold-vfat/nested-root-protection": [
-      "linux"
-    ],
-    "system/casefold-vfat/nested-root-write": [
-      "linux"
-    ],
-    "system/casefold-vfat/nfd-deny": [
-      "linux"
-    ],
-    "system/casefold-vfat/nfd-existing-deny": [
-      "linux"
-    ],
-    "system/casefold-vfat/protected-root-delete": [
-      "linux"
-    ],
-    "system/casefold-vfat/root-and-sibling": [
-      "linux"
-    ],
-    "system/casefold/deny-stored-name": [
-      "linux"
-    ],
-    "system/casefold/nested-root-itself": [
-      "linux"
-    ],
-    "system/casefold/nested-root-protection": [
-      "linux"
-    ],
-    "system/casefold/nested-root-write": [
-      "linux"
-    ],
-    "system/casefold/nfd-deny": [
-      "linux"
-    ],
-    "system/casefold/nfd-existing-deny": [
-      "linux"
-    ],
-    "system/casefold/protected-root-delete": [
-      "linux"
-    ],
-    "system/casefold/root-and-sibling": [
-      "linux"
-    ],
-    "system/linux/bind-mount-in-tree": [
-      "linux"
-    ],
-    "system/posix/chardev-append": [
-      "linux"
-    ],
-    "system/posix/chardev-copy-src": [
-      "linux"
-    ],
-    "system/posix/chardev-open-r": [
-      "linux"
-    ],
-    "system/posix/chardev-read": [
-      "linux"
-    ],
-    "system/posix/chardev-write-atomic": [
-      "linux"
-    ],
-    "system/posix/chardev-write-nonatomic": [
-      "linux"
-    ],
-    "system/posix/fifo-append": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-copy-dst": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-copy-src": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-r": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-w": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-open-write-modes": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-read": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-write-atomic-replaces": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/fifo-write-nonatomic": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/socket-content": [
-      "linux",
-      "macos"
-    ],
-    "system/posix/temp-modes": [
-      "linux",
-      "macos"
-    ],
-    "system/race/file-hardlink/append": [
-      "linux",
-      "macos",
-      "windows"
-    ],
-    "system/race/file-hardlink/open-rplus": [
-      "linux",
-      "macos",
-      "windows"
-    ],
-    "system/race/file-hardlink/write-nonatomic": [
-      "linux",
-      "macos",
-      "windows"
-    ],
-    "system/win/case-sensitive-sibling-delete": [
-      "windows"
-    ],
-    "system/win/case-sensitive-sibling-of-root": [
-      "windows"
-    ],
-    "system/win/unc-wrapped-volume-guid": [
-      "windows"
-    ]
-  }
+  "csharp": {}
 }
