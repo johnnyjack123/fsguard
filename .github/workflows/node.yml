@@ -20,6 +20,12 @@ concurrency:
   group: node-${{ github.ref }}
   cancel-in-progress: true
 
+# A missing capability that conformance/capabilities.json expects on the runner's platform fails
+# the conformance suite instead of skipping its vectors (conformance/README.md, runner rule 3).
+# npm test prints one FSGUARD-CONFORMANCE line per vector to the log of its step.
+env:
+  FSGUARD_CONFORMANCE_STRICT: "1"
+
 jobs:
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})

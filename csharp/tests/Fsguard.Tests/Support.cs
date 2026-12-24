@@ -18,6 +18,31 @@ internal static unsafe partial class Support
 
     public static string MakeSandbox(string prefix = "fsguard-conf-") => Directory.CreateTempSubdirectory(prefix).FullName;
 
+    /// <summary>
+    /// A sandbox for a conformance vector, spelled with the temp directory exactly as the environment
+    /// gives it. On Windows <see cref="Path.GetTempPath"/> and <see cref="Path.GetFullPath(string)"/>
+    /// expand 8.3 names, but <c>${S}</c> must keep aliases such as <c>C:\Users\RUNNER~1</c> so that
+    /// the vectors exercise them (conformance/README.md, "Variables").
+    /// </summary>
+    public static string MakeConformanceSandbox()
+    {
+        var created = MakeSandbox();
+        if (!IsWindows)
+        {
+            return created;
+        }
+        // GetTempPath2W takes TMP first, then TEMP.
+        var raw = Environment.GetEnvironmentVariable("TMP") is { Length: > 0 } tmp ? tmp : Environment.GetEnvironmentVariable("TEMP");
+        if (string.IsNullOrEmpty(raw) || !Path.IsPathFullyQualified(raw))
+        {
+            return created;
+        }
+        // The name check keeps the temp directory itself from ever becoming the sandbox (and being deleted).
+        var name = Path.GetFileName(created);
+        var spelled = Path.Join(raw, name);
+        return name.StartsWith("fsguard-conf-", StringComparison.Ordinal) && Directory.Exists(spelled) ? spelled : created;
+    }
+
     public static string Native(string sandbox, string rel) => Path.Join([sandbox, .. rel.Split('/')]);
 
     public static void WriteFile(string path, string content)
@@ -38,6 +63,98 @@ internal static unsafe partial class Support
         else
         {
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+    }
+
+    /// <summary>Sets the POSIX permission bits (Linux, macOS).</summary>
+    public static void SetMode(string path, int mode)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("POSIX modes exist only on Linux and macOS");
+        }
+        File.SetUnixFileMode(path, (UnixFileMode)mode);
+    }
+
+    /// <summary>The POSIX permission bits, <c>st_mode &amp; 0o777</c> (Linux, macOS).</summary>
+    public static int GetMode(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("POSIX modes exist only on Linux and macOS");
+        }
+        return (int)File.GetUnixFileMode(path) & 0x1FF;
+    }
+
+    /// <summary>
+    /// POSIX: gives every directory at or below <paramref name="path"/> mode 0700 again, without
+    /// following links, so that <see cref="RemoveTree"/> can delete what a test made unreadable.
+    /// </summary>
+    public static void RestoreDirectoryModes(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        var attrs = File.GetAttributes(path);
+        if ((attrs & FileAttributes.ReparsePoint) != 0 || (attrs & FileAttributes.Directory) == 0)
+        {
+            return;
+        }
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        foreach (var entry in Directory.GetFileSystemEntries(path))
+        {
+            RestoreDirectoryModes(entry);
+        }
+    }
+
+    /// <summary>
+    /// The canonical form of an existing path: every link resolved, 8.3 names expanded and the stored
+    /// letter case (Windows: <c>GetFinalPathNameByHandleW</c> without the <c>\\?\</c> prefix; POSIX:
+    /// <c>realpath</c>). This is the variable <c>${S_REAL}</c> of the conformance vectors.
+    /// </summary>
+    public static string RealPath(string path)
+    {
+        if (IsWindows)
+        {
+            // FILE_FLAG_BACKUP_SEMANTICS opens directories; no access rights are needed for the name.
+            using var handle = CreateFileW(path, 0, 7, 0, 3, 0x02000000, 0);
+            if (handle.IsInvalid)
+            {
+                throw new IOException($"cannot open {path}", Marshal.GetLastPInvokeError());
+            }
+            var buffer = new char[32768];
+            uint length;
+            fixed (char* p = buffer)
+            {
+                length = GetFinalPathNameByHandleW(handle, p, (uint)buffer.Length, 0);
+            }
+            if (length == 0 || length >= buffer.Length)
+            {
+                throw new IOException($"cannot resolve {path}", Marshal.GetLastPInvokeError());
+            }
+            var final = new string(buffer, 0, (int)length);
+            if (final.StartsWith(@"\\?\UNC\", StringComparison.Ordinal))
+            {
+                return @"\\" + final[8..];
+            }
+            return final.StartsWith(@"\\?\", StringComparison.Ordinal) ? final[4..] : final;
+        }
+        fixed (byte* p = Libc.Z(path))
+        {
+            var resolved = Libc.realpath(p, null);
+            if (resolved == null)
+            {
+                throw new IOException($"cannot resolve {path}: errno {Marshal.GetLastPInvokeError()}");
+            }
+            try
+            {
+                return Libc.FromZ(resolved);
+            }
+            finally
+            {
+                Libc.free(resolved);
+            }
         }
     }
 
@@ -227,6 +344,21 @@ internal static unsafe partial class Support
             }
             Directory.CreateDirectory(Path.Join(probe, "CaseProbe"));
             caps.Add(Directory.Exists(Path.Join(probe, "caseprobe")) ? "case-insensitive-fs" : "case-sensitive-fs");
+            if (!OperatingSystem.IsWindows())
+            {
+                const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+                try
+                {
+                    File.SetUnixFileMode(Path.Join(probe, "f"), mode);
+                    if ((File.GetUnixFileMode(Path.Join(probe, "f")) & (UnixFileMode)0x1FF) == mode)
+                    {
+                        caps.Add("posix-modes");
+                    }
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
         }
         finally
         {
@@ -245,6 +377,9 @@ internal static unsafe partial class Support
     [LibraryImport("kernel32.dll", EntryPoint = "CreateHardLinkW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CreateHardLinkW(string link, string existing, nint security);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
+    private static partial uint GetFinalPathNameByHandleW(SafeFileHandle handle, char* buffer, uint length, uint flags);
 }
 
 /// <summary>A temporary directory with a <c>root</c> subdirectory, removed without following links.</summary>
