@@ -233,6 +233,34 @@
         }
       ],
       "after": [{ "missing": "root/new.txt" }, { "exists": "root/a.txt" }]
+    },
+    {
+      "id": "extras/audit-hook-dry-run-every-event",
+      "description": "dry_run in an event is the guard's option: a dry-run guard marks every event, also reads, listings, metadata and denied operations (spec 9.1).",
+      "setup": [{ "file": "root/a.txt", "content": "a" }, { "file": "outside/s.txt", "content": "s" }],
+      "policy": { "version": 1, "dry_run": true, "roots": [{ "name": "data", "path": "${S}/root", "perms": "read-only" }] },
+      "hook": {},
+      "steps": [
+        { "op": "read", "path": "${S}/root/a.txt", "expect": { "ok": true, "content": "a" } },
+        { "op": "list_dir", "path": "${S}/root", "expect": { "ok": true, "entries": ["a.txt"] } },
+        { "op": "metadata", "path": "${S}/root/a.txt", "expect": { "ok": true, "kind": "file", "size": 1 } },
+        { "op": "read", "path": "${S}/outside/s.txt", "expect": { "error": "outside-roots" } },
+        { "op": "write", "path": "${S}/root/b.txt", "content": "b", "expect": { "error": "permission-missing" } },
+        {
+          "op": "events",
+          "expect": {
+            "ok": true,
+            "events": [
+              { "op": "read", "allowed": true, "code": "allowed", "root": "data", "dry_run": true, "path_end": "root/a.txt" },
+              { "op": "list_dir", "allowed": true, "code": "allowed", "dry_run": true, "path_end": "root" },
+              { "op": "metadata", "allowed": true, "code": "allowed", "dry_run": true, "path_end": "root/a.txt" },
+              { "op": "read", "allowed": false, "code": "outside-roots", "dry_run": true, "path_end": "outside/s.txt" },
+              { "op": "write", "allowed": false, "code": "permission-missing", "dry_run": true, "path_end": "root/b.txt" }
+            ]
+          }
+        }
+      ],
+      "after": [{ "missing": "root/b.txt" }]
     }
   ]
 }

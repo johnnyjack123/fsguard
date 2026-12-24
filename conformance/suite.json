@@ -8,7 +8,7 @@
     "confinement.json": 3,
     "delete.json": 13,
     "deny.json": 11,
-    "extras.json": 9,
+    "extras.json": 10,
     "links.json": 14,
     "matrix.json": 1440,
     "paths-posix.json": 5,
@@ -18,5 +18,5 @@
     "safe-join.json": 2,
     "v1.json": 35
   },
-  "total": 1692
+  "total": 1693
 }
