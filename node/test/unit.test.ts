@@ -375,7 +375,9 @@ test('errors carry code, op, paths, errno and a readable message', () => {
       assert.equal(error.name, 'FsGuardError');
       assert.equal(error.code, 'not-found');
       assert.equal(error.op, 'read');
-      assert.equal(error.path, path.join(fs.realpathSync.native(dir), 'missing.txt'));
+      // Errors carry the normalized input N, not the resolved path (spec 7); the runner's temp
+      // directory can be an 8.3 spelling (RUNNER~1) that resolution would expand.
+      assert.equal(error.path, path.resolve(missing));
       assert.match(error.message, /^fsguard: read .*missing\.txt: not found$/);
     }
     fs.writeFileSync(path.join(dir, 'a'), 'a');
