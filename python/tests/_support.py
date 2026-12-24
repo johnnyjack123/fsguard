@@ -101,6 +101,9 @@ def capabilities() -> frozenset[str]:
             caps.add("case-insensitive-fs")
         else:
             caps.add("case-sensitive-fs")
+        # Set by the CI workflows for audit-v1/env-variable-empty; Windows may drop it.
+        if os.environ.get("FSGUARD_CONFORMANCE_EMPTY") == "":
+            caps.add("env-empty")
         if not IS_WINDOWS:
             # On Windows os.chmod only toggles the read-only attribute.
             mode_probe = os.path.join(probe, "f")

@@ -220,6 +220,7 @@ def to_stat(st: os.stat_result) -> Stat:
         mtime=st.st_mtime,
         readonly=bool(attrs & ATTR_READONLY),
         mode=0,
+        ident=(st.st_dev, st.st_ino),
     )
 
 
@@ -623,15 +624,26 @@ class Dir:
         # Volume mount points are name-surrogate reparse points: links, never descended into.
         return False
 
-    def open(self, name: str, flags: int, mode: int = 0o666, *, check_links: bool = False) -> int:
+    def open(
+        self,
+        name: str,
+        flags: int,
+        mode: int = 0o666,
+        *,
+        check_links: bool = False,
+        expect: Identity | None = None,
+    ) -> int:
         """Open a regular file relative to this directory; a final link is never followed.
 
-        With ``check_links`` the link count is checked on the handle (``hard-link``). O_TRUNC is
-        not allowed here: callers truncate after the checks.
+        With ``check_links`` the link count is checked on the handle (``hard-link``); with
+        ``expect`` (in-place modifications of an existing file) the handle must have that identity
+        as ``os.stat`` reports it (``race-detected``, spec 8). O_TRUNC is not allowed here:
+        callers truncate after the checks.
         """
         import msvcrt
 
         assert not flags & os.O_TRUNC
+        assert expect is None or (check_links and not flags & os.O_CREAT)
 
         path = join(self.path, name)
         accmode = flags & (os.O_RDONLY | os.O_WRONLY | os.O_RDWR)
@@ -680,6 +692,16 @@ class Dir:
                 _delete_handle(h)
             _close(h)
             raise
+        if expect is not None:
+            # os.fstat, like the decision's os.lstat: Python before 3.12 reports the 32-bit volume
+            # serial, so handle_identity would never match.
+            try:
+                st = os.fstat(fd)
+                if (st.st_dev, st.st_ino) != expect:
+                    raise _Rejected("race-detected", "another file than the one checked")
+            except BaseException:
+                os.close(fd)
+                raise
         return fd
 
     def mkdir(self, name: str, mode: int = 0o777) -> None:

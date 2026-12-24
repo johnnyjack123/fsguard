@@ -8,6 +8,7 @@ import ctypes
 import ctypes.util
 import errno
 import os
+import secrets
 import stat
 import sys
 from typing import Any
@@ -69,6 +70,7 @@ def to_stat(st: os.stat_result) -> Stat:
         mtime=st.st_mtime,
         readonly=not st.st_mode & stat.S_IWUSR,
         mode=stat.S_IMODE(st.st_mode),
+        ident=(st.st_dev, st.st_ino),
     )
 
 
@@ -99,15 +101,71 @@ def identity(path: str) -> Identity | None:
     return (st.st_dev, st.st_ino)
 
 
-def _getpath(fd: int) -> str | None:
+def _getpath_raw(fd: int) -> bytes | None:
     import fcntl
 
     try:
         buf = fcntl.fcntl(fd, getattr(fcntl, "F_GETPATH", _F_GETPATH), b"\0" * 1024)
     except OSError:
         return None
-    value = os.fsdecode(buf.split(b"\0", 1)[0])
-    return value or None
+    return buf.split(b"\0", 1)[0] or None
+
+
+def _getpath(fd: int) -> str | None:
+    raw = _getpath_raw(fd)
+    return None if raw is None else os.fsdecode(raw)
+
+
+def _lock_dir(dir_fd: int) -> None:
+    """Wait until no removal of a name in the directory is in progress (Linux, spec 8).
+
+    Removing a name that does not exist takes the directory's lock like any removal; the kernel
+    holds that lock while it drops a removed name from its cache, after it lowered the link count.
+    """
+    probe = ".fsguard-lock-" + secrets.token_hex(16)
+    try:
+        os.unlink(probe, dir_fd=dir_fd)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise _Rejected("race-detected", f"cannot lock the directory: {exc}") from None
+    raise _Rejected("race-detected", f"removed an unexpected entry {probe!r}")
+
+
+def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
+    """The file opened as ``name`` below ``dir_fd`` still has that name there (spec 8).
+
+    A process could have linked an outside file into the directory and removed the link again
+    after the open, so the link count read 1 while the file lies outside the roots.
+    """
+    if IS_LINUX:
+        _lock_dir(dir_fd)
+        try:
+            parent = os.readlink(b"/proc/self/fd/%d" % dir_fd)
+        except OSError:
+            # Without /proc the name cannot be checked: a documented residual window.
+            return
+        try:
+            actual = os.readlink(b"/proc/self/fd/%d" % fd)
+        except OSError:
+            raise _Rejected("race-detected", "the opened file has no name") from None
+        # One component below the parent, not compared otherwise: a case-insensitive directory
+        # may report another spelling. A removed name carries the suffix " (deleted)".
+        prefix = (b"" if parent == b"/" else parent) + b"/"
+        rest = actual[len(prefix) :] if actual.startswith(prefix) else b""
+        removed = rest.endswith(b" (deleted)") and rest != os.fsencode(name)
+        if not rest or b"/" in rest or removed:
+            raise _Rejected("race-detected", "the opened name was removed or moved")
+    elif IS_MACOS:
+        # F_GETPATH fails with ENOENT once the name the file was opened through is removed. Only
+        # the directory part is compared: APFS may report the name in another case or form.
+        opened = _getpath_raw(fd)
+        where = _getpath_raw(dir_fd)
+        if opened is None or where is None or b"/" not in opened:
+            raise _Rejected("race-detected", "the opened name was removed")
+        cut = opened.rindex(b"/")
+        if (opened[:cut] or b"/") != where:
+            raise _Rejected("race-detected", "the opened name was moved")
 
 
 def _case_insensitive(fd: int) -> bool:
@@ -372,14 +430,25 @@ class Dir:
             return True
         return _statx_mount_root(self.fd, name)
 
-    def open(self, name: str, flags: int, mode: int = 0o666, *, check_links: bool = False) -> int:
+    def open(
+        self,
+        name: str,
+        flags: int,
+        mode: int = 0o666,
+        *,
+        check_links: bool = False,
+        expect: Identity | None = None,
+    ) -> int:
         """Open a regular file below this directory; the last component is never followed.
 
         The file is opened without blocking and its type (``special-file``) and, with
-        ``check_links``, its link count (``hard-link``) are checked on the descriptor. O_TRUNC is
-        not allowed here: callers truncate after the checks.
+        ``check_links``, its link count (``hard-link``) are checked on the descriptor. With
+        ``expect`` (in-place modifications of an existing file) the descriptor must have that
+        identity and its name must still be in place (``race-detected``, spec 8). O_TRUNC is not
+        allowed here: callers truncate after the checks.
         """
         assert not flags & os.O_TRUNC
+        assert expect is None or (check_links and not flags & os.O_CREAT)
         try:
             fd = os.open(name, flags | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK, mode, dir_fd=self.fd)
         except OSError as exc:
@@ -400,6 +469,10 @@ class Dir:
                 raise _Rejected("special-file")
             if check_links and st.st_nlink > 1:
                 raise _Rejected("hard-link", f"{st.st_nlink} links")
+            if expect is not None:
+                if (st.st_dev, st.st_ino) != expect:
+                    raise _Rejected("race-detected", "another file than the one checked")
+                _check_name_in_place(self.fd, fd, name)
             if _O_NONBLOCK:
                 os.set_blocking(fd, True)
         except BaseException:

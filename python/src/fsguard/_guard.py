@@ -1001,9 +1001,16 @@ class Guard:
                 raise _Rejected("link-in-path")
             if src.kind == "other" and (content_op or replaces_src):
                 raise _Rejected("special-file")
+            # A backup copies the old content into a new file, so it also needs read (10.3).
+            use_backup = bool(
+                op == "write"
+                and (src.root.backup if backup is None else backup)
+                and overwrite
+                and src.kind == "file"
+            )
             # 8. permission-missing
             plan.required = required = self._required(op, src, mode, overwrite)
-            if trash is not None:
+            if trash is not None or use_backup:
                 plan.required = required = required | Perm.READ
             if required & ~src.root.perms:
                 raise _Rejected("permission-missing")
@@ -1018,15 +1025,9 @@ class Guard:
                     raise _Rejected("hard-link", f"{src.st.nlink} links")
             # 10. quota-exceeded
             deltas: dict[int, tuple[_Root, int]] = {}
-            use_backup = False
             if op == "write":
                 replaced = src.size if overwrite and src.kind == "file" else 0
                 self._add_delta(deltas, self._quota_roots(src), size - replaced)
-                use_backup = (
-                    (src.root.backup if backup is None else backup)
-                    and overwrite
-                    and src.kind == "file"
-                )
             elif op == "append":
                 self._add_delta(deltas, self._quota_roots(src), size)
             elif op == "open" and mode in ("w", "a", "x", "r+"):
@@ -1038,7 +1039,9 @@ class Guard:
             # The backup target of a write (spec 10.3).
             if use_backup:
                 side = "bak"
-                bak = plan.backup = self._resolve_norm(plan.src_norm + ".bak", roots, cache)
+                # The derived name gets the shape checks of 4.1 (an overlong .bak name).
+                bak_norm = P.normalize(plan.src_norm + ".bak")
+                bak = plan.backup = self._resolve_norm(bak_norm, roots, cache)
                 self._deny_check(bak)
                 side = ""
                 if bak.kind == "link":
@@ -1051,6 +1054,14 @@ class Guard:
                     plan.required = need
                     plan.granted = bak.root.perms
                     raise _Rejected("permission-missing", "the backup target")
+                # A backup onto a file root is written in place (10.3, 4.5 step 9).
+                if (
+                    bak.root.is_file
+                    and bak.kind == "file"
+                    and bak.st is not None
+                    and bak.st.nlink > 1
+                ):
+                    raise _Rejected("hard-link", f"the backup target has {bak.st.nlink} links")
                 self._add_delta(deltas, self._quota_roots(bak), src.size - bak.size)
                 self._check_quota(plan, deltas, explain)
             # The trash target of a delete (spec 10.5).
@@ -1135,7 +1146,7 @@ class Guard:
 
     def _trash_name(self, name: str) -> str:
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        return f"{stamp}-{secrets.token_hex(3)}-{name}"
+        return P.trash_name(f"{stamp}-{secrets.token_hex(3)}-", name)
 
     def _check_trash(
         self,
@@ -1362,16 +1373,28 @@ class Guard:
             d.fsync()
         return written
 
+    @staticmethod
+    def _open_in_place(d: Any, name: str, flags: int, expected: Stat | None) -> int:
+        """Open the entry the decision saw (``expected``) for an in-place modification (spec 8).
+
+        An existing file is opened without O_CREAT and must still be that file under that name
+        (gone by then: ``not-found``, nothing is created); a missing one is only created
+        exclusively, never by opening what appeared meanwhile.
+        """
+        if expected is None:
+            try:
+                return int(d.open(name, flags | os.O_CREAT | os.O_EXCL, 0o666))
+            except FileExistsError:
+                raise _Rejected("race-detected", f"{name!r} appeared after the check") from None
+        return int(d.open(name, flags, check_links=True, expect=expected.ident))
+
     def _write_in_place(
-        self, d: Any, name: str, chunks: Iterable[bytes], exists: bool, fsync: bool
+        self, d: Any, name: str, chunks: Iterable[bytes], expected: Stat | None, fsync: bool
     ) -> None:
-        # Opened without O_TRUNC; the link count and type are checked on the descriptor first.
-        if exists:
-            fd = d.open(name, os.O_WRONLY | _O_BINARY, 0o666, check_links=True)
-        else:
-            fd = d.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_BINARY, 0o666)
+        # Opened without O_TRUNC: type, link count and identity are checked before truncating.
+        fd = self._open_in_place(d, name, os.O_WRONLY | _O_BINARY, expected)
         with os.fdopen(fd, "wb") as f:
-            if exists:
+            if expected is not None:
                 f.truncate(0)
             for chunk in chunks:
                 f.write(chunk)
@@ -1379,12 +1402,19 @@ class Guard:
             if fsync:
                 os.fsync(f.fileno())
 
-    def _valid_marker(self, d: Any) -> bool:
-        """Whether the open directory holds a valid ownership marker of this guard (10.2)."""
+    def _valid_marker(self, d: Any, *, listed: bool = False) -> bool:
+        """Whether the open directory holds a valid ownership marker of this guard (10.2).
+
+        ``listed`` says the caller found the name ``.fsguard-owned`` in a listing of ``d``.
+        """
         line = _marker_line(self.marker_id)
         try:
             st = d.stat(MARKER_NAME)
             if st is None or st.kind != "file" or st.nlink != 1 or st.size != len(line):
+                return False
+            # A case-insensitive volume also finds .FSGUARD-OWNED under the marker's name; only
+            # the exact stored name counts, which a listing shows.
+            if not listed and not any(n == MARKER_NAME for n, _k, _s in d.entries()):
                 return False
             fd = d.open(MARKER_NAME, os.O_RDONLY | _O_BINARY, check_links=True)
         except (OSError, _Rejected):
@@ -1526,7 +1556,7 @@ class Guard:
                 if plan.backup is not None and current is not None:
                     self._write_backup(d, name, plan.backup)
                 if t.root.is_file or not atomic:
-                    self._write_in_place(d, name, [payload], current is not None, fsync)
+                    self._write_in_place(d, name, [payload], t.st, fsync)
                 else:
                     # Replacing needs modify: a file that appeared after a create-only
                     # decision is not replaced.
@@ -1550,7 +1580,7 @@ class Guard:
             bd, bname = self._open_parent(bak)
             with bd:
                 if bak.root.is_file:
-                    self._write_in_place(bd, bname, chunks, bd.stat(bname) is not None, True)
+                    self._write_in_place(bd, bname, chunks, bak.st, True)
                 else:
                     self._atomic_write(bd, bname, chunks, replace=True, fsync=True, mode=mode)
 
@@ -1571,11 +1601,7 @@ class Guard:
                 raise FileNotFoundError(2, "not found")
             d, name = self._open_parent(t)
             with d:
-                if t.exists:
-                    fd = d.open(name, os.O_WRONLY | os.O_APPEND | _O_BINARY, check_links=True)
-                else:
-                    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_EXCL | _O_BINARY
-                    fd = d.open(name, flags, 0o666)
+                fd = self._open_in_place(d, name, os.O_WRONLY | os.O_APPEND | _O_BINARY, t.st)
             with os.fdopen(fd, "ab") as f:
                 f.write(payload)
         self._apply_quota(plan)
@@ -1650,7 +1676,7 @@ class Guard:
                         if current.kind == "other":
                             raise _Rejected("special-file")
                     if t.root.is_file:
-                        self._write_in_place(dd, dname, chunks, current is not None, True)
+                        self._write_in_place(dd, dname, chunks, t.st, True)
                     else:
                         replace = overwrite and bool(t.root.perms & Perm.MODIFY)
                         self._atomic_write(
@@ -1741,7 +1767,9 @@ class Guard:
             with self._open_as_dir(t) as sub:
                 entries = sub.entries()
                 if entries and not (
-                    len(entries) == 1 and entries[0][0] == MARKER_NAME and self._valid_marker(sub)
+                    len(entries) == 1
+                    and entries[0][0] == MARKER_NAME
+                    and self._valid_marker(sub, listed=True)
                 ):
                     raise OSError(errno.ENOTEMPTY, "directory not empty")
                 if entries and plan.trash is None:
@@ -1809,7 +1837,8 @@ class Guard:
             def check(rel: tuple[str, ...], kind: Kind, d: Any) -> None:
                 name = rel[-1]
                 if is_marker_name(name):
-                    if name == MARKER_NAME and kind == "file" and self._valid_marker(d):
+                    valid = name == MARKER_NAME and kind == "file"
+                    if valid and self._valid_marker(d, listed=True):
                         return
                     raise _Rejected("denied-by-pattern", "an entry named like the marker")
                 if self._denied_rel(t.containing, rel):
@@ -1907,7 +1936,8 @@ class Guard:
         """Open a file through the guard (spec 6.5); binary unless ``mode`` lacks ``b``.
 
         The file is opened without blocking and without truncation; its type and, for writing
-        modes, its link count are checked on the descriptor before mode ``w`` truncates. On
+        modes, its link count and that it is the file the decision saw are checked on the
+        descriptor before mode ``w`` truncates. A missing file is created exclusively. On
         Windows a file opened in a writing mode cannot be deleted or renamed, by this guard or
         any other program, until the returned stream is closed (spec 8).
         """
@@ -1938,13 +1968,14 @@ class Guard:
                 "x": os.O_WRONLY,
                 "r+": os.O_RDWR,
             }[base] | _O_BINARY
-            create = base == "x" or (base in ("w", "a") and not exists)
-            if create:
-                flags |= os.O_CREAT | os.O_EXCL
             d, name = self._open_parent(t)
             with d:
-                fd = d.open(name, flags, 0o666, check_links=base != "r" and not create)
-            if base == "w" and not create:
+                if base == "r":
+                    fd = d.open(name, flags)
+                else:
+                    # Writing modes: the decision's entry, or a file created exclusively.
+                    fd = self._open_in_place(d, name, flags, t.st)
+            if base == "w" and exists:
                 try:
                     os.ftruncate(fd, 0)
                 except BaseException:

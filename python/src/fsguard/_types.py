@@ -79,6 +79,9 @@ class Stat:
     mtime: float
     readonly: bool
     mode: int
+    # Device and inode as ``os.stat`` reports them (on Windows volume serial and file id); empty
+    # where unknown, which never equals an opened file's identity (spec 8).
+    ident: Identity = ()
 
 
 @dataclass(frozen=True)

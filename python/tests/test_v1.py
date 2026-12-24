@@ -5,13 +5,16 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
+from collections.abc import Callable
 from importlib import resources
 from typing import Any
 
 import pytest
 
-from fsguard import Event, FsGuardError, Guard
+from fsguard import READ_WRITE, Event, FsGuardError, Guard
 from fsguard._fold import fold, loose_fold
+from fsguard._paths import trash_name
 from fsguard.testing import (
     ConfinementError,
     ConfinementReport,
@@ -242,3 +245,213 @@ def test_confinement_error_lists_failures() -> None:
     error = ConfinementError(report)
     assert isinstance(error, AssertionError)
     assert "outside/x" in str(error) and error.report is report
+
+
+# Re-verification of the release candidate (V1-01 to V1-05).
+
+_STAMP = "20261224T120000Z-abcdef-"
+
+
+def test_trash_name_unchanged_when_it_fits() -> None:
+    assert trash_name(_STAMP, "a.txt", windows=False) == _STAMP + "a.txt"
+    fits = "n" * (255 - len(_STAMP))
+    assert trash_name(_STAMP, fits, windows=True) == _STAMP + fits
+
+
+def test_trash_name_keeps_a_short_extension() -> None:
+    got = trash_name(_STAMP, "t" * 244 + ".txt", windows=False)
+    assert got == _STAMP + "t" * 227 + ".txt"
+
+
+def test_trash_name_drops_a_long_extension_and_a_leading_dot() -> None:
+    long_ext = "t" * 200 + "." + "x" * 40
+    assert trash_name(_STAMP, long_ext, windows=True) == _STAMP + "t" * 200 + "." + "x" * 30
+    dotted = "." + "h" * 240
+    assert trash_name(_STAMP, dotted, windows=True) == _STAMP + "." + "h" * 230
+
+
+def test_trash_name_never_splits_a_character() -> None:
+    # POSIX counts UTF-8 bytes: 227 bytes leave room for 113 two-byte characters.
+    got = trash_name(_STAMP, "\u00e9" * 120 + ".txt", windows=False)
+    assert got == _STAMP + "\u00e9" * 113 + ".txt"
+    # Windows counts UTF-16 units: a surrogate pair stays whole.
+    got = trash_name(_STAMP, "\U0001f600" * 122 + ".txt", windows=True)
+    assert got == _STAMP + "\U0001f600" * 113 + ".txt"
+    # surrogateescape: an invalid byte counts as one character of one byte.
+    got = trash_name(_STAMP, "\udcff" * 240, windows=False)
+    assert got == _STAMP + "\udcff" * 231
+
+
+def test_unknown_options_fail_at_the_call(sandbox: str) -> None:
+    with pytest.raises(TypeError, match="dryrun"):
+        Guard(dryrun=True)  # type: ignore[call-arg]
+    with pytest.raises(TypeError, match="trash_dir"):
+        Guard(trash_dir=sandbox)  # type: ignore[call-arg]
+    guard = Guard()
+    guard.add_root(sandbox, "read-write")
+    path = _file(os.path.join(sandbox, "a.txt"))
+    with pytest.raises(TypeError, match="bakup"):
+        guard.write(path, "new", bakup=True)  # type: ignore[call-arg]
+    with pytest.raises(TypeError, match="skips"):
+        check_confinement(guard, skips={})  # type: ignore[call-arg]
+    with pytest.raises(FsGuardError) as info:
+        guard.add_root_from_policy({"path": sandbox, "perms": "read-only", "dry_run": True})
+    assert info.value.code == "invalid-policy"
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == "x"
+
+
+def test_backup_needs_read_also_in_explain_and_dry_run(sandbox: str) -> None:
+    path = _file(os.path.join(sandbox, "w", "x.txt"), "old")
+    guard = Guard(dry_run=True)
+    guard.add_root(os.path.join(sandbox, "w"), ["create", "modify"], backup=True)
+    decision = guard.explain("write", path)
+    assert decision.code == "permission-missing" and "read" in decision.required
+    with pytest.raises(FsGuardError) as info:
+        guard.write(path, "new")
+    assert info.value.code == "permission-missing"
+    guard.write(path, "new", backup=False)
+    assert not os.path.exists(path + ".bak")
+
+
+# In-place modifications act only on the entry the decision saw (spec 8). The audit hook runs
+# after the decision and before the file system is touched; it stands in for another process.
+
+_EXISTING: dict[str, Callable[[Guard, str], object]] = {
+    "append": lambda g, p: g.append(p, "evil"),
+    "write-not-atomic": lambda g, p: g.write(p, "evil", atomic=False),
+    "open-r+": lambda g, p: g.open(p, "r+b").close(),
+    "open-w": lambda g, p: g.open(p, "wb").close(),
+    "open-a": lambda g, p: g.open(p, "ab").close(),
+}
+
+_MISSING: dict[str, Callable[[Guard, str], object]] = {
+    "append": lambda g, p: g.append(p, "evil"),
+    "write-not-atomic": lambda g, p: g.write(p, "evil", atomic=False),
+    "open-w": lambda g, p: g.open(p, "wb").close(),
+    "open-a": lambda g, p: g.open(p, "ab").close(),
+    "open-x": lambda g, p: g.open(p, "xb").close(),
+}
+
+
+def _read(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _replace_with(path: str, text: str) -> None:
+    """Put another file at ``path`` through plain file APIs, as another process would."""
+    fresh = _file(path + ".fresh", text)
+    os.replace(fresh, path)
+
+
+def _after_decision(guard: Guard, action: Callable[[], object]) -> None:
+    def hook(event: Event) -> None:
+        if event.allowed:
+            action()
+
+    guard.on_event(hook)
+
+
+@pytest.mark.parametrize("op", sorted(_EXISTING))
+def test_in_place_modification_refuses_a_replaced_file(sandbox: str, op: str) -> None:
+    target = _file(os.path.join(sandbox, "w", "a.txt"), "checked")
+    guard = Guard()
+    guard.add_root(os.path.join(sandbox, "w"), READ_WRITE)
+    _after_decision(guard, lambda: _replace_with(target, "replacement"))
+    with pytest.raises(FsGuardError) as info:
+        _EXISTING[op](guard, target)
+    assert info.value.code == "race-detected"
+    assert _read(target) == "replacement"
+
+
+@pytest.mark.parametrize("op", sorted(_EXISTING))
+def test_in_place_modification_does_not_recreate_a_removed_file(sandbox: str, op: str) -> None:
+    target = _file(os.path.join(sandbox, "w", "a.txt"), "checked")
+    guard = Guard()
+    guard.add_root(os.path.join(sandbox, "w"), READ_WRITE)
+    _after_decision(guard, lambda: os.remove(target))
+    with pytest.raises(FsGuardError) as info:
+        _EXISTING[op](guard, target)
+    assert info.value.code == "not-found"
+    assert not os.path.exists(target)
+
+
+@pytest.mark.parametrize("op", sorted(_MISSING))
+def test_in_place_creation_refuses_a_file_that_appeared(sandbox: str, op: str) -> None:
+    os.mkdir(os.path.join(sandbox, "w"))
+    target = os.path.join(sandbox, "w", "new.txt")
+    guard = Guard()
+    guard.add_root(os.path.join(sandbox, "w"), READ_WRITE)
+    _after_decision(guard, lambda: _file(target, "appeared"))
+    with pytest.raises(FsGuardError) as info:
+        _MISSING[op](guard, target)
+    assert info.value.code == "race-detected"
+    assert _read(target) == "appeared"
+
+
+def test_file_root_modifications_refuse_a_replaced_file(sandbox: str) -> None:
+    target = _file(os.path.join(sandbox, "f", "a.txt"), "checked")
+    source = _file(os.path.join(sandbox, "s", "s.txt"), "source")
+    guard = Guard()
+    guard.add_root(target, READ_WRITE)
+    guard.add_root(os.path.dirname(source), "read-only")
+    _after_decision(guard, lambda: _replace_with(target, "replacement"))
+    acts: list[tuple[str, Callable[[], object]]] = [
+        ("write", lambda: guard.write(target, "evil")),
+        ("copy", lambda: guard.copy(source, target, overwrite=True)),
+    ]
+    for name, act in acts:
+        _replace_with(target, "checked")
+        with pytest.raises(FsGuardError) as info:
+            act()
+        assert info.value.code == "race-detected", name
+        assert _read(target) == "replacement", name
+
+
+def test_backup_onto_a_file_root_refuses_a_replaced_file(sandbox: str) -> None:
+    target = _file(os.path.join(sandbox, "w", "a.txt"), "current")
+    bak = _file(target + ".bak", "old backup")
+    guard = Guard()
+    guard.add_root(target, READ_WRITE, backup=True)
+    guard.add_root(bak, READ_WRITE)
+    _after_decision(guard, lambda: _replace_with(bak, "replacement"))
+    with pytest.raises(FsGuardError) as info:
+        guard.write(target, "new")
+    assert info.value.code == "race-detected"
+    assert _read(bak) == "replacement"
+    assert _read(target) == "current"
+
+
+def test_name_check_sees_a_removed_or_moved_name(sandbox: str) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Windows keeps the opened name in place instead (no delete sharing)")
+    else:
+        from fsguard._errors import _Rejected
+        from fsguard._posix import _check_name_in_place
+
+        folder = os.path.join(sandbox, "d")
+        path = _file(os.path.join(folder, "a.txt"))
+        os.mkdir(os.path.join(folder, "sub"))
+        dir_fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        fd = os.open(path, os.O_WRONLY)
+        try:
+            _check_name_in_place(dir_fd, fd, "a.txt")
+            # Another name in the same directory passes: only the directory is compared.
+            renamed = os.path.join(folder, "A-other.txt")
+            os.rename(path, renamed)
+            _check_name_in_place(dir_fd, fd, "a.txt")
+            moved = os.path.join(folder, "sub", "a.txt")
+            os.rename(renamed, moved)
+            with pytest.raises(_Rejected) as info:
+                _check_name_in_place(dir_fd, fd, "a.txt")
+            assert info.value.code == "race-detected"
+            os.rename(moved, path)
+            _check_name_in_place(dir_fd, fd, "a.txt")
+            os.remove(path)
+            with pytest.raises(_Rejected) as info:
+                _check_name_in_place(dir_fd, fd, "a.txt")
+            assert info.value.code == "race-detected"
+        finally:
+            os.close(fd)
+            os.close(dir_fd)

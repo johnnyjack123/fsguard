@@ -70,6 +70,44 @@ def component_code(comp: str, *, utf8_limit: bool = False) -> str | None:
     return None
 
 
+_MAX_TRASH_EXTENSION = 16
+
+
+def _name_units(ch: str, windows: bool) -> int:
+    """Length of one character in the platform's name units (UTF-16 or UTF-8 bytes)."""
+    code = ord(ch)
+    if windows:
+        return 2 if code > 0xFFFF else 1
+    if 0xDC80 <= code <= 0xDCFF:
+        # surrogateescape: a byte that is not valid UTF-8 stands for itself.
+        return 1
+    return len(ch.encode("utf-8", "surrogatepass"))
+
+
+def trash_name(prefix: str, name: str, *, windows: bool = IS_WINDOWS) -> str:
+    """``prefix + name``, with ``name`` shortened to fit one component (spec 10.5).
+
+    The extension (from the last dot that is not the first character, at most 16 units) is
+    kept and the rest is cut at a character boundary.
+    """
+    units = [_name_units(ch, windows) for ch in name]
+    budget = MAX_COMPONENT - sum(_name_units(ch, windows) for ch in prefix)
+    if sum(units) <= budget:
+        return prefix + name
+    dot = name.rfind(".")
+    ext = ""
+    if dot > 0 and sum(units[dot:]) <= _MAX_TRASH_EXTENSION:
+        ext = name[dot:]
+    head_len = len(name) - len(ext)
+    budget -= sum(units[head_len:])
+    used = 0
+    cut = 0
+    while cut < head_len and used + units[cut] <= budget:
+        used += units[cut]
+        cut += 1
+    return prefix + name[:cut] + ext
+
+
 def is_marker_name(name: str) -> bool:
     """Whether ``name`` is the reserved ownership-marker name under the folding (spec 10.2)."""
     return fold(name) == MARKER_FOLDED

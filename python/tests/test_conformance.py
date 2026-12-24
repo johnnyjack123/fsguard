@@ -61,6 +61,7 @@ AFTER_KINDS: dict[str, frozenset[str]] = {
     "content": frozenset({"content", "equals"}),
     "count": frozenset({"count", "equals"}),
     "mode": frozenset({"mode", "equals"}),
+    "names": frozenset({"names", "like"}),
 }
 COMMON_STEP = frozenset({"op", "path", "expect"})
 STEP_FIELDS: dict[str, frozenset[str]] = {
@@ -579,10 +580,24 @@ def _check_after(sandbox: str, checks: list[dict[str, Any]]) -> None:
                 raise VectorFailure(
                     f"after: {check['count']} has {count} entries, expected {check}"
                 )
+        elif "names" in check:
+            names = os.listdir(_native(sandbox, check["names"]))
+            pattern = _like(check["like"])
+            wrong = [n for n in names if not pattern.fullmatch(n)]
+            if not names or wrong:
+                raise VectorFailure(
+                    f"after: {check['names']} has {names!r}, expected names like {check['like']!r}"
+                )
         else:
             mode = stat.S_IMODE(os.lstat(_native(sandbox, check["mode"])).st_mode)
             if mode != int(check["equals"], 8):
                 raise VectorFailure(f"after: {check['mode']} has mode {mode:o}, expected {check}")
+
+
+def _like(pattern: str) -> re.Pattern[str]:
+    """``?`` is one character (one code point of the str), ``*`` any run, the rest literal."""
+    parts = [{"?": ".", "*": ".*"}.get(ch, re.escape(ch)) for ch in pattern]
+    return re.compile("".join(parts), re.DOTALL)
 
 
 class _Context:
