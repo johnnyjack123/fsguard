@@ -157,8 +157,9 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
         if not rest or b"/" in rest or removed:
             raise _Rejected("race-detected", "the opened name was removed or moved")
     elif IS_MACOS:
-        # F_GETPATH fails with ENOENT once the name the file was opened through is removed. Only
-        # the directory part is compared: APFS may report the name in another case or form.
+        # F_GETPATH sees a name moved to another directory, but keeps reporting the last path of
+        # an open file after its name was removed: the name is also looked up again. Only the
+        # directory part of F_GETPATH is compared: APFS may report the name in another case or form.
         opened = _getpath_raw(fd)
         where = _getpath_raw(dir_fd)
         if opened is None or where is None or b"/" not in opened:
@@ -166,6 +167,13 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
         cut = opened.rindex(b"/")
         if (opened[:cut] or b"/") != where:
             raise _Rejected("race-detected", "the opened name was moved")
+        try:
+            named = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+            handle = os.fstat(fd)
+        except OSError:
+            raise _Rejected("race-detected", "the opened name was removed") from None
+        if (named.st_dev, named.st_ino) != (handle.st_dev, handle.st_ino):
+            raise _Rejected("race-detected", "the opened name now names another entry")
 
 
 def _case_insensitive(fd: int) -> bool:

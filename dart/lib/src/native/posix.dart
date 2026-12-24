@@ -528,9 +528,10 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
       throw _nameMoved(full);
     }
   } else if (_apple) {
-    // F_GETPATH fails with ENOENT once the name the file was opened through is removed. Only
-    // the directory part is compared: APFS may report the last component in another case or
-    // normalization.
+    // F_GETPATH sees a name moved to another directory but keeps reporting the last path of an
+    // open file after its name was removed, so the name is also looked up again. Only the
+    // directory part of F_GETPATH is compared: APFS may report the last component in another
+    // case or normalization.
     final got = _fcntlPath(fd);
     final dir = _fcntlPath(dirFd);
     if (got == null || dir == null) throw _nameMoved(full);
@@ -538,6 +539,11 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
     if (slash < 0) throw _nameMoved(full);
     final parent = slash == 0 ? const [0x2F] : got.sublist(0, slash);
     if (!_bytesEqual(parent, dir)) throw _nameMoved(full);
+    final named = _statAt(dirFd, name);
+    final opened = _statAt(fd, '');
+    if (named?.id == null || named!.id != opened?.id) {
+      throw _nameMoved(full);
+    }
   }
 }
 

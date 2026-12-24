@@ -626,11 +626,12 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> 
     }
 }
 
-/// See the Linux variant. `F_GETPATH` fails with `ENOENT` once the name the file was opened
-/// through is removed; the last component is not compared, because APFS may report it in another
-/// case or normalization.
+/// See the Linux variant. `F_GETPATH` sees a name moved to another directory but keeps reporting
+/// the last path of an open file after its name was removed, so the opened name is also looked
+/// up again and must still lead to the file. The last component of `F_GETPATH` is not compared,
+/// because APFS may report it in another case or normalization.
 #[cfg(target_os = "macos")]
-fn still_at_name(dir: &OwnedFd, file: &OwnedFd, _name: &OsStr) -> io::Result<()> {
+fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> {
     fn get_path(fd: RawFd) -> Option<Vec<u8>> {
         let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
         // SAFETY: F_GETPATH writes at most PATH_MAX bytes and a NUL into the buffer.
@@ -646,7 +647,12 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, _name: &OsStr) -> io::Result<()>
     let parent = get_path(dir.as_raw_fd()).ok_or_else(gone)?;
     let cut = path.iter().rposition(|&b| b == b'/').ok_or_else(gone)?;
     let dir_part = if cut == 0 { &path[..1] } else { &path[..cut] };
-    if dir_part == parent.as_slice() {
+    if dir_part != parent.as_slice() {
+        return Err(gone());
+    }
+    let named = fstatat(dir, name).map_err(|_| gone())?;
+    let opened = fstat(file.as_raw_fd()).map_err(|_| gone())?;
+    if named.id == Some((opened.dev, u128::from(opened.ino))) {
         Ok(())
     } else {
         Err(gone())

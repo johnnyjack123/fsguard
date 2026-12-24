@@ -369,8 +369,8 @@ modification opens only the entry the decision saw (same identity, or created ex
 file cannot be swapped for a hard link between the check and the write. On Linux and macOS a
 process could still put a hard link in and remove it again right after the open; there the opened
 name is checked once more after the link count: on Linux under the folder's lock through
-`/proc/self/fd`, which closes the window, on macOS with `fcntl(F_GETPATH)`, which leaves a narrow
-window (specification section 8, "Hard links on POSIX").
+`/proc/self/fd`, which closes the window, on macOS with `fcntl(F_GETPATH)` and a second lookup
+of the name, which leaves a narrow window (specification section 8, "Hard links on POSIX").
 
 On Windows, in-place modifications (`append`, `open` in a writing mode, `write` with
 `atomic: false`, and writes, copies and backups onto a file root) open the file without delete

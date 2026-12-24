@@ -41,8 +41,8 @@ can remove the opened hard link before its link count is read; a stream from `op
 mode keeps its file from being deleted or renamed until it is closed. Linux and macOS cannot keep
 the name in place, so there the opened handle must be the entry the decision saw, and after the link
 count the opened name is checked again: on Linux under the directory's lock through `/proc/self/fd`,
-which closes the window, on macOS with `fcntl(F_GETPATH)`, which leaves a narrow documented window
-(specification section 8, "Hard links on POSIX").
+which closes the window, on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which
+leaves a narrow documented window (specification section 8, "Hard links on POSIX").
 
 On Windows, directory handles allow delete sharing: another process can move a directory away
 after it was verified. The operation still acts through the verified handles, and entries it

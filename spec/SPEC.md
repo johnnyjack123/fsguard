@@ -651,10 +651,12 @@ byte changes:
   component is not compared otherwise: on a case-insensitive directory the kernel may report
   another spelling of the same name. Without the lock the check is not enough: the kernel lowers
   the link count before it drops the name. Without `/proc` the check is skipped.
-- **macOS**: `fcntl(F_GETPATH)` on the file's handle MUST succeed (it fails with `ENOENT` once
-  the name the file was opened through is removed) and name an entry of the parent directory, as
-  `fcntl(F_GETPATH)` on the parent's handle reports it. Node.js, which has no `fcntl`, looks the
-  name up again instead and compares its identity with the handle.
+- **macOS**: `fcntl(F_GETPATH)` on the file's handle MUST succeed and name an entry of the
+  parent directory, as `fcntl(F_GETPATH)` on the parent's handle reports it, which sees a name
+  moved to another directory. Then the opened name, looked up in the parent's handle without
+  following a link, MUST name the file of the handle (same device and inode): `F_GETPATH` keeps
+  reporting the last path of an open file after its name was removed. Node.js, which has no
+  `fcntl`, only looks the name up again.
 
 Otherwise the handle is closed before a byte changes and the operation fails with `race-detected`.
 On Linux with `/proc` this closes the window. On macOS, on Linux without `/proc` and on other
@@ -674,7 +676,8 @@ the following:
   `atomic: false` or on a file root, and backups and copies onto a file root;
 - the process wins two races: its link must already be gone when the decision reads the entry's
   attributes (a removal between the name lookup and the attribute read shows the outside file with
-  a count of 1), and again between the guard's checks on the handle and the first write.
+  a count of 1), and again between the guard's checks on the handle and the first write; on macOS
+  the link must also be back in place while the opened name is looked up again.
 
 The default atomic `write` into a directory root creates a new file and renames it over the
 entry, so it never writes through an existing file. Programs whose roots are writable by untrusted

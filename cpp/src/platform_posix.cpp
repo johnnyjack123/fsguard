@@ -363,11 +363,11 @@ void check_name_in_place(int dir, int fd, const NString& name) {
         race("the opened name was removed or moved");
     }
 #elif defined(__APPLE__)
-    (void)name;
     char file[MAXPATHLEN];
     char parent[MAXPATHLEN];
-    // F_GETPATH fails with ENOENT once the name the file was opened through is gone. The last
-    // component is not compared: APFS may report another case or normalization of it.
+    // F_GETPATH sees a name moved to another directory but keeps reporting the last path of an
+    // open file after its name was removed, so the name is also looked up again. The last
+    // component of F_GETPATH is not compared: APFS may report another case or normalization.
     if (::fcntl(fd, F_GETPATH, file) == -1 || ::fcntl(dir, F_GETPATH, parent) == -1) {
         race("the opened name was removed");
     }
@@ -375,6 +375,12 @@ void check_name_in_place(int dir, int fd, const NString& name) {
     const std::size_t slash = path.rfind('/');
     if (slash == std::string::npos || (slash == 0 ? std::string("/") : path.substr(0, slash)) != parent) {
         race("the opened name was moved");
+    }
+    struct stat named;
+    struct stat opened;
+    if (::fstatat(dir, name.c_str(), &named, AT_SYMLINK_NOFOLLOW) != 0 || ::fstat(fd, &opened) != 0 ||
+        named.st_dev != opened.st_dev || named.st_ino != opened.st_ino) {
+        race("the opened name was removed or replaced");
     }
 #else
     (void)dir;

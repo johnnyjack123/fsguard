@@ -180,8 +180,8 @@ a writing mode keeps its file from being deleted or renamed, by this guard or an
 until it is disposed. Linux and macOS cannot keep the name in place, so there the opened handle must
 be the entry the decision saw, and after the link count the opened name is checked again: on Linux
 under the directory's lock through `/proc/self/fd`, which closes the window, on macOS with
-`fcntl(F_GETPATH)`, which leaves a narrow documented window (specification section 8, "Hard links on
-POSIX").
+`fcntl(F_GETPATH)` and a second lookup of the name, which leaves a narrow documented window
+(specification section 8, "Hard links on POSIX").
 
 All system calls go through `LibraryImport` P/Invoke; nothing in the guard calls `System.IO.File`
 or `Directory` on a checked path. `Exists` answers from the resolution itself and has nothing to

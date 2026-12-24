@@ -812,11 +812,13 @@ internal sealed unsafe class PosixBackend : IBackend
     }
 
     /// <summary>
-    /// macOS: whether <paramref name="filefd"/> still has a name in <paramref name="dirfd"/>.
-    /// <c>F_GETPATH</c> fails with <c>ENOENT</c> once the name the file was opened through is
-    /// removed; the last component is not compared, as APFS may report another spelling of it.
+    /// macOS: whether <paramref name="filefd"/> still has the name <paramref name="name"/> in
+    /// <paramref name="dirfd"/>. <c>F_GETPATH</c> sees a name moved to another directory but keeps
+    /// reporting the last path of an open file after its name was removed, so the name is also
+    /// looked up again. The last component of <c>F_GETPATH</c> is not compared, as APFS may report
+    /// another spelling of it.
     /// </summary>
-    private static bool NamedOnMac(int dirfd, int filefd)
+    private static bool NamedOnMac(int dirfd, int filefd, string name)
     {
         if (FdPath(filefd) is not { } file || FdPath(dirfd) is not { } dir)
         {
@@ -828,7 +830,9 @@ internal sealed unsafe class PosixBackend : IBackend
             return false;
         }
         var parent = new ReadOnlySpan<byte>(file, 0, slash == 0 ? 1 : slash);
-        return parent.SequenceEqual(new ReadOnlySpan<byte>(dir));
+        return parent.SequenceEqual(new ReadOnlySpan<byte>(dir))
+            && StatAt(dirfd, name, follow: false) is { } named
+            && named.SameObject(StatFd(filefd));
     }
 
     /// <summary>The target of a link as raw bytes; null if it cannot be read in full.</summary>
@@ -1077,7 +1081,7 @@ internal sealed unsafe class PosixBackend : IBackend
                 {
                     return NamedOnLinux(fd, filefd, name);
                 }
-                return !OperatingSystem.IsMacOS() || NamedOnMac(fd, filefd);
+                return !OperatingSystem.IsMacOS() || NamedOnMac(fd, filefd, name);
             }
             finally
             {

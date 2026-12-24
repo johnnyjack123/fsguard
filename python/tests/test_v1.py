@@ -437,8 +437,9 @@ def test_name_check_sees_a_removed_or_moved_name(sandbox: str) -> None:
         fd = os.open(path, os.O_WRONLY)
         try:
             _check_name_in_place(dir_fd, fd, "a.txt")
-            # Another name in the same directory passes: only the directory is compared.
-            renamed = os.path.join(folder, "A-other.txt")
+            # Another spelling passes: Linux compares only the directory, and the macOS runners'
+            # case-insensitive APFS finds the file under the opened name.
+            renamed = os.path.join(folder, "A.TXT")
             os.rename(path, renamed)
             _check_name_in_place(dir_fd, fd, "a.txt")
             moved = os.path.join(folder, "sub", "a.txt")
@@ -448,7 +449,12 @@ def test_name_check_sees_a_removed_or_moved_name(sandbox: str) -> None:
             assert info.value.code == "race-detected"
             os.rename(moved, path)
             _check_name_in_place(dir_fd, fd, "a.txt")
+            # macOS keeps reporting the removed name through F_GETPATH.
             os.remove(path)
+            with pytest.raises(_Rejected) as info:
+                _check_name_in_place(dir_fd, fd, "a.txt")
+            assert info.value.code == "race-detected"
+            _file(path)
             with pytest.raises(_Rejected) as info:
                 _check_name_in_place(dir_fd, fd, "a.txt")
             assert info.value.code == "race-detected"

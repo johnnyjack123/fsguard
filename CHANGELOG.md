@@ -68,8 +68,9 @@ system-level suite lists only the documented Node.js namespace races on macOS (D
 - Hard links on Linux and macOS (N-01, all six languages): in-place modifications open only the
   entry the decision saw (same identity, or created exclusively) and check the opened name again
   after the link count, on Linux under the directory's lock through `/proc/self/fd`, on macOS with
-  `fcntl(F_GETPATH)`. This closes the window on Linux with `/proc`; on macOS and other POSIX
-  systems a narrow window remains, documented in specification section 8 with its preconditions.
+  `fcntl(F_GETPATH)` and a second lookup of the name. This closes the window on Linux with
+  `/proc`; on macOS and other POSIX systems a narrow window remains, documented in specification
+  section 8 with its preconditions.
 - Copies and backups onto a file root no longer create a temporary file or a pin next to it, which
   wrote a full copy of the content into a folder the program never registered and failed in
   folders without write access (V1-01, N-03, Node.js).

@@ -87,8 +87,8 @@ while it runs (tested on NTFS). In-place writes (`append`, `open` in a writing m
 dropped. Linux and macOS act relative to directory descriptors. Linux and macOS cannot keep the name
 in place, so there the opened handle must be the entry the decision saw, and after the link count
 the opened name is checked again: on Linux under the directory's lock through `/proc/self/fd`, which
-closes the window, on macOS with `fcntl(F_GETPATH)`, which leaves a narrow documented window
-(specification section 8, "Hard links on POSIX").
+closes the window, on macOS with `fcntl(F_GETPATH)` and a second lookup of the name, which leaves
+a narrow documented window (specification section 8, "Hard links on POSIX").
 
 ## Rust specifics
 
