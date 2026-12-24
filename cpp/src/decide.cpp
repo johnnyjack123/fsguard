@@ -405,10 +405,6 @@ Checked GuardImpl::check_one(const Policy& p, Op op, Role role, const std::files
     return out;
 }
 
-namespace {
-bool mutating(Op op);
-} // namespace
-
 void GuardImpl::audit(const Policy& p, Op op, const std::filesystem::path& path,
                       const std::optional<std::filesystem::path>& target, const std::string* root, Code code) const {
     if (!p.hook || !*p.hook) {
@@ -424,7 +420,8 @@ void GuardImpl::audit(const Policy& p, Op op, const std::filesystem::path& path,
     if (root != nullptr) {
         ev.root = *root;
     }
-    ev.dry_run = p.opts.dry_run && mutating(op);
+    // The guard's option on every event, reads and denials included (9.1).
+    ev.dry_run = p.opts.dry_run;
     // A hook that throws vetoes; its exception propagates unchanged.
     (*p.hook)(ev);
 }
@@ -532,25 +529,6 @@ Ctx query_ctx(const Policy& p, Op op) {
     ctx.to_trash = p.opts.trash_dir.has_value() &&
                    (op == OpKind::delete_file || op == OpKind::delete_dir || op == OpKind::delete_tree);
     return ctx;
-}
-
-// Whether the operation would change the file system (what a dry run skips, 9.2).
-bool mutating(Op op) {
-    switch (op.kind) {
-    case OpKind::write:
-    case OpKind::append:
-    case OpKind::create_dir:
-    case OpKind::copy:
-    case OpKind::rename:
-    case OpKind::delete_file:
-    case OpKind::delete_dir:
-    case OpKind::delete_tree:
-        return true;
-    case OpKind::open:
-        return mode_writes(op.mode);
-    default:
-        return false;
-    }
 }
 
 Ctx dest_ctx(const Ctx& base, const Checked& a) {

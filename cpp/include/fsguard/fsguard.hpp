@@ -235,6 +235,7 @@ struct Event {
     bool allowed = false;
     Code code = Code::allowed;
     std::string root;
+    // The guard's dry_run option, on every event (reads and denied operations included).
     bool dry_run = false;
 };
 

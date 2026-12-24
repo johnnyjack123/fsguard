@@ -1156,7 +1156,7 @@ NPath temp_base(GuardImpl& g) {
     if (auto t = g.temp_path()) {
         return *t;
     }
-    // The temp root is created on first use (enable_temp is optional in C++).
+    // temp_file and temp_dir enable the temp root on first use (10.6).
     g.enable_temp_in(parse_trusted(plat::temp_dir()));
     if (auto t = g.temp_path()) {
         return *t;

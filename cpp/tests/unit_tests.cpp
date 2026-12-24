@@ -387,8 +387,13 @@ TEST(dry_run_changes_nothing) {
     REQUIRE(events.size() == 8);
     CHECK(events[0].dry_run);
     CHECK(events[6].dry_run);
+    // dry_run is the guard's option on every event, also for reads (spec 9.1).
     CHECK_EQ(events[7].op, std::string("read"));
-    CHECK(!events[7].dry_run);
+    CHECK(events[7].dry_run);
+    CHECK_CODE(g.read(sb / "../outside.txt"), "outside-roots");
+    REQUIRE(events.size() == 9);
+    CHECK(!events[8].allowed);
+    CHECK(events[8].dry_run);
     // Errors that only performing would reveal are not reported (spec 9.2).
     g.delete_file(sb / "missing.txt");
     g.create_dir(sb / "tree");
@@ -437,6 +442,16 @@ TEST(temp_root_lifecycle) {
     CHECK(!support::entry_exists(root));
     Guard g;
     CHECK_CODE(g.temp_file("a/b"), "invalid-path");
+    auto has_temp = [&g] {
+        auto n = g.root_names();
+        return std::find(n.begin(), n.end(), "temp") != n.end();
+    };
+    CHECK(!has_temp());
+    // temp_file and temp_dir enable the temp root on first use (spec 10.6).
+    fs::path first = g.temp_file("first-");
+    CHECK(has_temp());
+    CHECK(first.parent_path() == g.enable_temp());
+    CHECK(support::entry_exists(first));
     g.close();
 }
 
