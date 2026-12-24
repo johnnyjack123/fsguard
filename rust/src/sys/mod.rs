@@ -57,6 +57,8 @@ pub(crate) struct Info {
     pub dev: u64,
     /// Linux `STATX_ATTR_MOUNT_ROOT`.
     pub mount_root: bool,
+    /// The identity (spec 4.4): always on POSIX; on Windows from `lstat` and in-place opens only.
+    pub id: Option<Id>,
 }
 
 /// A location: `base` is trusted (a root or a root's parent), `rel` is walked without links.
@@ -99,7 +101,7 @@ impl Loc {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Create {
     No,
-    IfMissing,
+    /// Exclusively (`O_EXCL`, `CREATE_NEW`): an entry that exists by then is never opened.
     New,
 }
 
@@ -112,6 +114,10 @@ pub(crate) struct OpenSpec {
     /// Mode of a created file on POSIX (reduced by the umask).
     #[cfg_attr(windows, allow(dead_code))]
     pub mode: u32,
+    /// For an in-place modification of an existing file: the identity the decision saw. The
+    /// opened file must have it and, once its link count is read, still be at the opened name
+    /// (spec 8); otherwise the open fails with a race before a byte changes.
+    pub expect: Option<Id>,
 }
 
 /// Permission bits of a file written atomically (spec 6.2, 6.3, 10.3).

@@ -34,6 +34,7 @@ const AFTER_KINDS: &[(&str, &[&str])] = &[
     ("content", &["content", "equals"]),
     ("count", &["count", "equals"]),
     ("mode", &["mode", "equals"]),
+    ("names", &["names", "like"]),
 ];
 
 const COMMON_STEP: &[&str] = &["op", "path", "expect"];
@@ -312,6 +313,9 @@ impl Checker {
         };
         let what = format!("after {kind}");
         self.string(a, kind, &what);
+        if keys.contains(&"like") {
+            self.string(a, "like", &what);
+        }
         if keys.contains(&"equals") {
             match *kind {
                 "content" => self.string(a, "equals", &what),

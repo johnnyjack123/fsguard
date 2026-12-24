@@ -59,6 +59,18 @@ pub(super) struct Ctx {
     pub exempt: Vec<Arc<Root>>,
     /// Entries that arrive below the target (a directory moved by `rename` or into the trash).
     pub subtree: Option<Arc<Vec<Vec<Vec<u32>>>>>,
+    /// Whether a `write` keeps a backup of the target it replaces (10.3).
+    pub backup: Backup,
+}
+
+/// The backup choice of a `write` (10.3); every other operation makes none.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) enum Backup {
+    #[default]
+    No,
+    /// The governing root's `backup` setting decides.
+    RootSetting,
+    Yes,
 }
 
 /// Identities of the leading parts of a path, looked up once each.
@@ -143,8 +155,29 @@ fn query_ctx(pol: &Policy, op: Op) -> Ctx {
         add_bytes: Some(0),
         to_trash: pol.opts.trash_dir.is_some()
             && matches!(op, Op::DeleteFile | Op::DeleteDir | Op::DeleteTree),
+        // Default options: a write keeps a backup if its root says so (6.7).
+        backup: if matches!(op, Op::Write) {
+            Backup::RootSetting
+        } else {
+            Backup::No
+        },
         ..Ctx::default()
     }
+}
+
+/// Whether a `write` replaces a regular file and keeps a backup of it, which needs `read` on the
+/// target: the backup copies the old content into a new file that may be readable elsewhere (10.3).
+fn makes_backup(op: Op, role: Role, ctx: &Ctx, root_backup: bool, info: Option<&Info>) -> bool {
+    let wanted = match ctx.backup {
+        Backup::No => false,
+        Backup::RootSetting => root_backup,
+        Backup::Yes => true,
+    };
+    op == Op::Write
+        && role == Role::Only
+        && ctx.overwrite
+        && wanted
+        && info.is_some_and(|i| i.kind == Kind::File)
 }
 
 pub(super) fn requirement(op: Op, role: Role, exists: bool, ctx: &Ctx) -> Perms {
@@ -416,7 +449,10 @@ impl Guard {
         }
 
         // 8. permission-missing
-        let required = requirement(op, role, info.is_some(), ctx);
+        let mut required = requirement(op, role, info.is_some(), ctx);
+        if makes_backup(op, role, ctx, t.root.backup, info.as_ref()) {
+            required |= Perms::READ;
+        }
         if !t.root.perms.contains(required) {
             return Err(fail(Code::PermissionMissing).with_detail(format!(
                 "needs {}, root '{}' grants {}",
@@ -431,7 +467,8 @@ impl Guard {
             let in_place = match (op, role) {
                 (Op::Append, _) => true,
                 (Op::Write, Role::Only) => !ctx.atomic || t.root.is_file,
-                (Op::Copy, Role::Dest) => t.root.is_file,
+                // A file root has no siblings, so copies and backups onto it are in place (6.2).
+                (Op::Copy, Role::Dest) | (_, Role::Backup) => t.root.is_file,
                 (Op::Open(m), _) => {
                     matches!(m, OpenMode::Write | OpenMode::Append | OpenMode::ReadWrite)
                 }
@@ -655,7 +692,7 @@ impl Guard {
         };
         let (root, required, granted) = match self.resolve(&pol, op, main_raw) {
             Ok(t) => {
-                let exists = sys::lstat(&loc_of(&t)).ok().flatten().is_some();
+                let info = sys::lstat(&loc_of(&t)).ok().flatten();
                 let rctx = if role == Role::Dest {
                     Ctx {
                         overwrite: false,
@@ -664,9 +701,13 @@ impl Guard {
                 } else {
                     ctx.clone()
                 };
+                let mut required = requirement(op, role, info.is_some(), &rctx);
+                if makes_backup(op, role, &rctx, t.root.backup, info.as_ref()) {
+                    required |= Perms::READ;
+                }
                 (
                     Some(t.root.name.clone()),
-                    requirement(op, role, exists, &rctx).names(),
+                    required.names(),
                     t.root.perms.names(),
                 )
             }

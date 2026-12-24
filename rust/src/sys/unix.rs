@@ -197,6 +197,7 @@ fn stat_from(st: &libc::stat) -> Stat {
             mode: (st.st_mode & 0o7777) as u32,
             dev: st.st_dev as u64,
             mount_root: false,
+            id: Some((st.st_dev as u64, u128::from(st.st_ino as u64))),
         },
         ino: st.st_ino as u64,
     }
@@ -230,6 +231,7 @@ fn fstatat_full(dir: &OwnedFd, name: &OsStr) -> io::Result<Stat> {
     let modified = (sx.stx_mtime.tv_sec >= 0)
         .then(|| UNIX_EPOCH + Duration::new(sx.stx_mtime.tv_sec as u64, sx.stx_mtime.tv_nsec));
     let mount_attr = libc::STATX_ATTR_MOUNT_ROOT as u64;
+    let dev = libc::makedev(sx.stx_dev_major, sx.stx_dev_minor) as u64;
     Ok(Stat {
         info: Info {
             kind,
@@ -238,9 +240,10 @@ fn fstatat_full(dir: &OwnedFd, name: &OsStr) -> io::Result<Stat> {
             modified,
             readonly: mode & 0o222 == 0,
             mode: mode & 0o7777,
-            dev: libc::makedev(sx.stx_dev_major, sx.stx_dev_minor) as u64,
+            dev,
             mount_root: sx.stx_attributes_mask & mount_attr != 0
                 && sx.stx_attributes & mount_attr != 0,
+            id: Some((dev, u128::from(sx.stx_ino))),
         },
         ino: sx.stx_ino,
     })
@@ -553,23 +556,20 @@ fn open_in(dir: &OwnedFd, name_os: &OsStr, spec: &OpenSpec) -> io::Result<(File,
     let (fd, created) = match spec.create {
         Create::No => (open(0)?, false),
         Create::New => (open(libc::O_CREAT | libc::O_EXCL)?, true),
-        Create::IfMissing => loop {
-            match open(0) {
-                Ok(fd) => break (fd, false),
-                Err(e) if e.raw_os_error() == Some(libc::ENOENT) => {
-                    match open(libc::O_CREAT | libc::O_EXCL) {
-                        Ok(fd) => break (fd, true),
-                        Err(e) if e.raw_os_error() == Some(libc::EEXIST) => continue,
-                        Err(e) => return Err(e),
-                    }
-                }
-                Err(e) => return Err(e),
-            }
-        },
     };
     let inf = fstat_full(fd.as_raw_fd())?.info;
     if inf.kind == Kind::Other {
         return Err(special());
+    }
+    if let Some(want) = spec.expect {
+        if inf.id != Some(want) {
+            return Err(race("the opened file is not the one that was checked"));
+        }
+        // With more than one link the caller refuses the file anyway (hard-link). The name
+        // check must follow the count: a name removed after it was checked lowers the count.
+        if inf.nlink <= 1 {
+            still_at_name(dir, &fd, name_os)?;
+        }
     }
     // SAFETY: valid descriptor; clears O_NONBLOCK again for normal I/O.
     unsafe {
@@ -579,6 +579,84 @@ fn open_in(dir: &OwnedFd, name_os: &OsStr, spec: &OpenSpec) -> io::Result<(File,
         }
     }
     Ok((File::from(fd), inf, created))
+}
+
+/// Whether `file`, opened through `name` in `dir`, still has that name (spec 8, "Hard links on
+/// POSIX"). A process could link a file from outside the roots in at `name` and remove the link
+/// right after the open: the count read on the handle is then 1 while the write would land in
+/// the outside file.
+#[cfg(target_os = "linux")]
+fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> {
+    // Removing a name that does not exist takes the directory's lock, which an unlink holds until
+    // the removed name has left the dentry cache; it lowers the link count before that, so without
+    // the lock /proc could still show a name whose removal the count already reflects. No LSM
+    // hook runs for a missing name.
+    let probe = cstr(OsStr::new(&format!(
+        ".fsguard-lock-{}",
+        crate::guard::random_hex(32)
+    )))?;
+    // SAFETY: valid descriptor and C string.
+    let r = unsafe { libc::unlinkat(dir.as_raw_fd(), probe.as_ptr(), 0) };
+    if r == 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ENOENT) {
+        return Err(race("the directory of the opened file could not be locked"));
+    }
+    let Ok(parent) = std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd())) else {
+        // Without /proc the check is skipped, a documented limit (spec 8).
+        return Ok(());
+    };
+    let mut dir_path = parent.into_os_string().into_vec();
+    if dir_path != b"/" {
+        dir_path.push(b'/');
+    }
+    let Ok(path) = std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())) else {
+        return Err(race("the opened name could not be read"));
+    };
+    let path = path.into_os_string().into_vec();
+    // A renamed name reads with its new path, a removed one with " (deleted)" appended. The name
+    // itself is not compared: a case-insensitive directory may report another spelling of it.
+    let in_place = path.strip_prefix(dir_path.as_slice()).is_some_and(|rest| {
+        !rest.is_empty()
+            && !rest.contains(&b'/')
+            && (!rest.ends_with(b" (deleted)") || rest == name.as_bytes())
+    });
+    if in_place {
+        Ok(())
+    } else {
+        Err(race("the opened name was removed or renamed"))
+    }
+}
+
+/// See the Linux variant. `F_GETPATH` fails with `ENOENT` once the name the file was opened
+/// through is removed; the last component is not compared, because APFS may report it in another
+/// case or normalization.
+#[cfg(target_os = "macos")]
+fn still_at_name(dir: &OwnedFd, file: &OwnedFd, _name: &OsStr) -> io::Result<()> {
+    fn get_path(fd: RawFd) -> Option<Vec<u8>> {
+        let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
+        // SAFETY: F_GETPATH writes at most PATH_MAX bytes and a NUL into the buffer.
+        if unsafe { libc::fcntl(fd, libc::F_GETPATH, buf.as_mut_ptr()) } < 0 {
+            return None;
+        }
+        let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+        buf.truncate(len);
+        Some(buf)
+    }
+    let gone = || race("the opened name was removed or renamed");
+    let path = get_path(file.as_raw_fd()).ok_or_else(gone)?;
+    let parent = get_path(dir.as_raw_fd()).ok_or_else(gone)?;
+    let cut = path.iter().rposition(|&b| b == b'/').ok_or_else(gone)?;
+    let dir_part = if cut == 0 { &path[..1] } else { &path[..cut] };
+    if dir_part == parent.as_slice() {
+        Ok(())
+    } else {
+        Err(gone())
+    }
+}
+
+/// Other POSIX systems have no way to ask; the remaining window is a documented limit (spec 8).
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn still_at_name(_dir: &OwnedFd, _file: &OwnedFd, _name: &OsStr) -> io::Result<()> {
+    Ok(())
 }
 
 pub(crate) fn mkdir(loc: &Loc, mode: u32) -> io::Result<()> {
@@ -717,6 +795,7 @@ impl Dir {
             append: false,
             create: Create::No,
             mode: 0o666,
+            expect: None,
         };
         open_in(&self.fd, name, &spec).map(|(f, i, _)| (f, i))
     }

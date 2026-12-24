@@ -394,7 +394,9 @@ pub(crate) fn lstat(loc: &Loc) -> io::Result<Option<Info>> {
     match create(&full, FILE_READ_ATTRIBUTES | SYNCHRONIZE, OPEN_EXISTING) {
         Ok(h) => {
             verify(&h, &full)?;
-            Ok(Some(info(&h)?))
+            let mut i = info(&h)?;
+            i.id = Some(id_of(&h)?);
+            Ok(Some(i))
         }
         Err(e) if not_found_like(&e) => Ok(None),
         Err(e) => Err(e),
@@ -412,9 +414,10 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
     } else if spec.write {
         access |= GENERIC_WRITE;
     }
-    let _pin = match spec.create {
-        Create::No => None,
-        _ => Some(pin_parent(&full)?),
+    let _pin = if spec.create == Create::New || spec.expect.is_some() {
+        Some(pin_parent(&full)?)
+    } else {
+        None
     };
     // Without delete sharing nobody can remove or rename the opened name while it is held: removing
     // a hard link right after the open would otherwise lower the link count read below to 1 while
@@ -432,17 +435,6 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
     let (h, created) = match spec.create {
         Create::No => (open(OPEN_EXISTING)?, false),
         Create::New => (open(CREATE_NEW)?, true),
-        Create::IfMissing => loop {
-            match open(OPEN_EXISTING) {
-                Ok(h) => break (h, false),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => match open(CREATE_NEW) {
-                    Ok(h) => break (h, true),
-                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-                    Err(e) => return Err(e),
-                },
-                Err(e) => return Err(e),
-            }
-        },
     };
     if let Err(e) = verify(&h, &full) {
         if created {
@@ -450,12 +442,19 @@ pub(crate) fn open_file(loc: &Loc, spec: &OpenSpec) -> io::Result<(File, Info, b
         }
         return Err(e);
     }
-    let inf = info(&h)?;
+    let mut inf = info(&h)?;
     if inf.kind == Kind::Link {
         return Err(race("a link appeared at the checked path"));
     }
     if inf.kind == Kind::Other {
         return Err(special());
+    }
+    if let Some(want) = spec.expect {
+        let id = id_of(&h)?;
+        if id != want {
+            return Err(race("the opened file is not the one that was checked"));
+        }
+        inf.id = Some(id);
     }
     Ok((File::from(h), inf, created))
 }
@@ -634,6 +633,7 @@ impl Dir {
             append: false,
             create: Create::No,
             mode: 0o666,
+            expect: None,
         };
         open_file(&loc, &spec).map(|(f, i, _)| (f, i))
     }

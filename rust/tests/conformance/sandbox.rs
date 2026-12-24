@@ -275,6 +275,21 @@ pub fn after(sandbox: &Path, checks: &[Value]) -> Result<(), String> {
                     a["equals"]
                 ));
             }
+        } else if let Some(r) = r("names") {
+            let like = a["like"].as_str().unwrap_or_default();
+            let p = rel(sandbox, r);
+            let mut names = Vec::new();
+            for e in fs::read_dir(&p).map_err(|e| format!("after: {r}: {e}"))? {
+                names.push(e.map_err(|e| format!("after: {r}: {e}"))?.file_name());
+            }
+            if names.is_empty() {
+                return Err(format!("after: {r} is empty"));
+            }
+            for n in &names {
+                if !matches_like(&chars_of(n), &like.chars().collect::<Vec<_>>()) {
+                    return Err(format!("after: {r}: {n:?} does not match {like:?}"));
+                }
+            }
         } else if let Some(r) = r("mode") {
             let want = a["equals"].as_str().and_then(parse_mode).unwrap_or(0);
             let got = mode_bits(&rel(sandbox, r)).map_err(|e| format!("after: {r}: {e}"))?;
@@ -286,6 +301,37 @@ pub fn after(sandbox: &Path, checks: &[Value]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The characters of a name; `None` stands for a unit that is not valid Unicode (README, "names").
+fn chars_of(name: &std::ffi::OsStr) -> Vec<Option<char>> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        char::decode_utf16(name.encode_wide())
+            .map(Result::ok)
+            .collect()
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let mut out = Vec::new();
+        for chunk in name.as_bytes().utf8_chunks() {
+            out.extend(chunk.valid().chars().map(Some));
+            out.extend(chunk.invalid().iter().map(|_| None));
+        }
+        out
+    }
+}
+
+/// `?` matches one character, `*` any run, everything else only itself.
+fn matches_like(name: &[Option<char>], pattern: &[char]) -> bool {
+    match pattern.split_first() {
+        None => name.is_empty(),
+        Some((&'*', rest)) => (0..=name.len()).any(|i| matches_like(&name[i..], rest)),
+        Some((&'?', rest)) => !name.is_empty() && matches_like(&name[1..], rest),
+        Some((c, rest)) => name.first() == Some(&Some(*c)) && matches_like(&name[1..], rest),
+    }
 }
 
 /// The capabilities of `conformance/capabilities.json` that the sandbox's file system offers.
@@ -329,5 +375,8 @@ pub fn capabilities() -> Vec<&'static str> {
         }
     }
     remove_tree(&probe);
+    if std::env::var_os("FSGUARD_CONFORMANCE_EMPTY").is_some_and(|v| v.is_empty()) {
+        caps.push("env-empty");
+    }
     caps
 }

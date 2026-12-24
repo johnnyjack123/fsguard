@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use fsguard::{
     Code, DirOptions, Event, Guard, Kind, Op, OpenMode, Perms, RootOptions, TreeOptions,
+    WriteOptions,
 };
 
 /// A fresh directory below the system temp directory, removed (without following links) on drop.
@@ -655,6 +656,103 @@ fn directory_swapped_for_a_link_after_the_check() {
         g.rename(sub.join("a.txt"), root.join("moved.txt"))
     });
     assert_eq!(fs::read_to_string(parked.join("a.txt")).unwrap(), "inner");
+}
+
+/// A guarded call that returns nothing of interest, for the tables of the tests below.
+type Call<'a> = (&'a str, &'a dyn Fn() -> Result<(), fsguard::Error>);
+
+/// Spec 8: an in-place modification opens the file the decision saw. The audit hook runs between
+/// the decision and the action and changes the file system there with plain file APIs: a file
+/// put at the checked name is another file and stays untouched, and so does a file that appears
+/// where the decision saw none. A checked file that is gone is not created again.
+#[test]
+fn in_place_modifications_open_the_checked_file() {
+    let sb = Sandbox::new("in-place");
+    let (g, root) = rw_guard(&sb);
+    let target = root.join("f.txt");
+    let parked = root.join("parked.txt");
+    type Action = Box<dyn FnOnce() + Send>;
+    let action: Arc<Mutex<Option<Action>>> = Arc::new(Mutex::new(None));
+    {
+        let action = action.clone();
+        g.on_event(move |_| {
+            if let Some(f) = action.lock().unwrap().take() {
+                f();
+            }
+            Ok(())
+        });
+    }
+    let arm = |f: Action| *action.lock().unwrap() = Some(f);
+    let in_place = WriteOptions {
+        atomic: false,
+        ..WriteOptions::default()
+    };
+    let run = |name: &str, f: &dyn Fn() -> Result<(), fsguard::Error>, want: Code| {
+        let r = f();
+        assert!(
+            action.lock().unwrap().is_none(),
+            "{name}: the hook did not run"
+        );
+        let code = r.as_ref().err().map(|e| e.code());
+        assert_eq!(code, Some(want), "{name}: {r:?}");
+    };
+
+    let replaced: [Call; 5] = [
+        ("append", &|| g.append(&target, "pwned")),
+        ("write", &|| g.write_with(&target, "pwned", in_place)),
+        ("open r+", &|| {
+            g.open(&target, OpenMode::ReadWrite).map(drop)
+        }),
+        ("open w", &|| g.open(&target, OpenMode::Write).map(drop)),
+        ("open a", &|| g.open(&target, OpenMode::Append).map(drop)),
+    ];
+    for (name, f) in replaced {
+        let _ = fs::remove_file(&parked);
+        fs::write(&target, "checked").unwrap();
+        // The checked file stays alive under another name, so the two cannot share an identity.
+        let (t, p) = (target.clone(), parked.clone());
+        arm(Box::new(move || {
+            fs::rename(&t, &p).unwrap();
+            fs::write(&t, "replacement").unwrap();
+        }));
+        run(name, f, Code::RaceDetected);
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "replacement",
+            "{name}"
+        );
+        assert_eq!(fs::read_to_string(&parked).unwrap(), "checked", "{name}");
+        fs::write(&target, "checked").unwrap();
+        let t = target.clone();
+        arm(Box::new(move || fs::remove_file(&t).unwrap()));
+        run(name, f, Code::NotFound);
+        assert!(!target.exists(), "{name} created the removed file again");
+    }
+
+    let appeared: [Call; 5] = [
+        ("append", &|| g.append(&target, "pwned")),
+        ("write", &|| g.write_with(&target, "pwned", in_place)),
+        ("open w", &|| g.open(&target, OpenMode::Write).map(drop)),
+        ("open a", &|| g.open(&target, OpenMode::Append).map(drop)),
+        ("open x", &|| g.open(&target, OpenMode::CreateNew).map(drop)),
+    ];
+    for (name, f) in appeared {
+        let _ = fs::remove_file(&target);
+        let t = target.clone();
+        arm(Box::new(move || fs::write(&t, "appeared").unwrap()));
+        run(name, f, Code::RaceDetected);
+        assert_eq!(fs::read_to_string(&target).unwrap(), "appeared", "{name}");
+    }
+
+    // Undisturbed, the same calls work.
+    fs::remove_file(&target).unwrap();
+    g.append(&target, "a").unwrap();
+    g.write_with(&target, "b", in_place).unwrap();
+    g.open(&target, OpenMode::Append)
+        .unwrap()
+        .write_all(b"c")
+        .unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "bc");
 }
 
 #[cfg(target_os = "linux")]

@@ -3,10 +3,10 @@
 use std::fs::File;
 use std::io::{Read, Write};
 
-use super::decide::{collect_subtree, Checked, Ctx, Role};
+use super::decide::{collect_subtree, Backup, Checked, Ctx, Role};
 use super::*;
 use crate::error::OpenMode;
-use crate::sys::{Create, Mode, OpenSpec};
+use crate::sys::{Create, Info, Mode, OpenSpec};
 
 fn read_spec() -> OpenSpec {
     OpenSpec {
@@ -15,6 +15,7 @@ fn read_spec() -> OpenSpec {
         append: false,
         create: Create::No,
         mode: 0o666,
+        expect: None,
     }
 }
 
@@ -25,6 +26,39 @@ fn write_spec(create: Create, append: bool, mode: u32) -> OpenSpec {
         append,
         create,
         mode,
+        expect: None,
+    }
+}
+
+/// Opens the target of an in-place modification as the decision saw it (spec 8): an existing
+/// file without creating one (gone by now: not-found) and only while it is still the checked file
+/// at the checked name, a missing one only exclusively, so that nothing that appears meanwhile is
+/// taken over.
+fn open_in_place(
+    loc: &Loc,
+    seen: Option<&Info>,
+    read: bool,
+    append: bool,
+) -> io::Result<(File, Info, bool)> {
+    let expect = match seen {
+        Some(i) => Some(i.id.ok_or_else(|| sys::race("the checked file has no identity"))?),
+        None => None,
+    };
+    let create = if seen.is_some() {
+        Create::No
+    } else {
+        Create::New
+    };
+    let spec = OpenSpec {
+        read,
+        expect,
+        ..write_spec(create, append, 0o666)
+    };
+    match sys::open_file(loc, &spec) {
+        Err(e) if seen.is_none() && e.kind() == io::ErrorKind::AlreadyExists => {
+            Err(sys::race("an entry appeared at the checked path"))
+        }
+        r => r,
     }
 }
 
@@ -111,6 +145,107 @@ fn join_caller(raw: &Path, name: &OsStr) -> PathBuf {
     }
     s.push(name);
     PathBuf::from(s)
+}
+
+/// The longest name a component may have: UTF-16 units on Windows, bytes on POSIX (spec 4.1).
+const NAME_MAX: usize = 255;
+/// The longest extension a shortened trash name keeps, with its dot (spec 10.5).
+const EXT_MAX: usize = 16;
+
+/// Where to cut a name of `len` units so that it fits into `room` (spec 10.5): the length of the
+/// kept head and the start of the kept extension, or `None` if the name fits unchanged. `dot` is
+/// the position of the last `.`, `starts` the positions where characters start (and `len`).
+fn trash_cut(
+    room: usize,
+    len: usize,
+    dot: Option<usize>,
+    starts: &[usize],
+) -> Option<(usize, usize)> {
+    if len <= room {
+        return None;
+    }
+    let ext = match dot {
+        Some(i) if i > 0 && len - i <= EXT_MAX => i,
+        _ => len,
+    };
+    let budget = room.saturating_sub(len - ext);
+    let keep = starts
+        .iter()
+        .copied()
+        .filter(|&b| b <= budget && b <= ext)
+        .max()
+        .unwrap_or(0);
+    Some((keep, ext))
+}
+
+/// The name of an entry in the trash, `prefix` followed by `name` (spec 10.5); a name that would
+/// make it longer than a component may be keeps its extension and is cut at a character boundary.
+pub(crate) fn trash_entry_name(prefix: &str, name: &OsStr) -> OsString {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        let units: Vec<u16> = name.encode_wide().collect();
+        let mut starts = Vec::with_capacity(units.len() + 1);
+        let mut i = 0;
+        while i < units.len() {
+            starts.push(i);
+            let pair = (0xD800..0xDC00).contains(&units[i])
+                && units
+                    .get(i + 1)
+                    .is_some_and(|u| (0xDC00..0xE000).contains(u));
+            i += if pair { 2 } else { 1 };
+        }
+        starts.push(units.len());
+        let dot = units.iter().rposition(|&u| u == u16::from(b'.'));
+        let mut out: Vec<u16> = prefix.encode_utf16().collect();
+        match trash_cut(
+            NAME_MAX.saturating_sub(out.len()),
+            units.len(),
+            dot,
+            &starts,
+        ) {
+            None => out.extend_from_slice(&units),
+            Some((keep, ext)) => {
+                out.extend_from_slice(&units[..keep]);
+                out.extend_from_slice(&units[ext..]);
+            }
+        }
+        OsString::from_wide(&out)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::{OsStrExt, OsStringExt};
+        let bytes = name.as_bytes();
+        let mut starts = Vec::with_capacity(bytes.len() + 1);
+        let mut at = 0;
+        for chunk in bytes.utf8_chunks() {
+            for c in chunk.valid().chars() {
+                starts.push(at);
+                at += c.len_utf8();
+            }
+            // Every byte that is not valid UTF-8 counts as one character.
+            for _ in chunk.invalid() {
+                starts.push(at);
+                at += 1;
+            }
+        }
+        starts.push(bytes.len());
+        let dot = bytes.iter().rposition(|&b| b == b'.');
+        let mut out = prefix.as_bytes().to_vec();
+        match trash_cut(
+            NAME_MAX.saturating_sub(out.len()),
+            bytes.len(),
+            dot,
+            &starts,
+        ) {
+            None => out.extend_from_slice(bytes),
+            Some((keep, ext)) => {
+                out.extend_from_slice(&bytes[..keep]);
+                out.extend_from_slice(&bytes[ext..]);
+            }
+        }
+        OsString::from_vec(out)
+    }
 }
 
 /// Whether `name` in `dir` is a valid marker of this guard (spec 10.2).
@@ -265,8 +400,7 @@ impl Guard {
         subtree: Option<Arc<Vec<Vec<Vec<u32>>>>>,
     ) -> Result<Checked, Error> {
         let trash = pol.opts.trash_dir.as_ref().expect("trash configured");
-        let mut entry = OsString::from(format!("{}-{}-", utc_stamp(), random_hex(6)));
-        entry.push(name);
+        let entry = trash_entry_name(&format!("{}-{}-", utc_stamp(), random_hex(6)), name);
         let ctx = Ctx {
             add_bytes: Some(add),
             exempt: src.root_list(),
@@ -411,9 +545,15 @@ impl Guard {
             overwrite: opts.overwrite,
             atomic: opts.atomic,
             add_bytes: Some(data.len() as u64),
+            backup: match opts.backup {
+                None => Backup::RootSetting,
+                Some(true) => Backup::Yes,
+                Some(false) => Backup::No,
+            },
             ..Ctx::default()
         };
-        // The target, then the backup target (10.3), all before anything changes.
+        // The target (with `read` when it is backed up), then the backup target (10.3), all
+        // before anything changes.
         let decided = self
             .check_one(&pol, op, Role::Only, path.as_ref(), &ctx)
             .and_then(|c| {
@@ -455,13 +595,15 @@ impl Guard {
             let old_bak = b.info.as_ref().map_or(0, |i| i.size);
             if b.t.root.is_file {
                 // A backup that is itself a file root has no siblings for a temporary file.
-                let (mut out, info, created) =
-                    sys::open_file(&b.loc, &write_spec(Create::IfMissing, false, 0o666))
-                        .map_err(|e| b.io(op, e))?;
+                let (mut out, info, created) = open_in_place(&b.loc, b.info.as_ref(), false, false)
+                    .map_err(|e| b.io(op, e))?;
                 if !created && info.nlink > 1 {
                     return Err(b.fail(Code::HardLink, op));
                 }
-                out.set_len(0).map_err(|e| b.io(op, e))?;
+                // A new file is empty; truncating it would need Landlock's TRUNCATE right.
+                if !created {
+                    out.set_len(0).map_err(|e| b.io(op, e))?;
+                }
                 io::copy(&mut src, &mut out).map_err(|e| b.io(op, e))?;
             } else {
                 sys::write_atomic(&b.loc, &mut src, true, opts.fsync, Mode::Exact(sinfo.mode))
@@ -470,13 +612,8 @@ impl Guard {
             Guard::adjust_all(&b.t.roots, &[], sinfo.size as i128 - old_bak as i128);
         }
         if c.t.root.is_file || !opts.atomic {
-            let create = match (old.is_some(), opts.overwrite) {
-                (true, _) => Create::No,
-                (false, true) => Create::IfMissing,
-                (false, false) => Create::New,
-            };
-            let (mut f, info, created) = sys::open_file(&c.loc, &write_spec(create, false, 0o666))
-                .map_err(|e| c.io(op, e))?;
+            let (mut f, info, created) =
+                open_in_place(&c.loc, c.info.as_ref(), false, false).map_err(|e| c.io(op, e))?;
             if !created && info.nlink > 1 {
                 return Err(c.fail(Code::HardLink, op));
             }
@@ -536,13 +673,8 @@ impl Guard {
             None if !opts.create => return Err(c.fail(Code::NotFound, op)),
             _ => {}
         }
-        let create = if opts.create {
-            Create::IfMissing
-        } else {
-            Create::No
-        };
         let (mut f, info, created) =
-            sys::open_file(&c.loc, &write_spec(create, true, 0o666)).map_err(|e| c.io(op, e))?;
+            open_in_place(&c.loc, c.info.as_ref(), false, true).map_err(|e| c.io(op, e))?;
         if info.kind == Kind::Dir {
             return Err(c.fail(Code::IsADirectory, op));
         }
@@ -637,9 +769,8 @@ impl Guard {
         };
         let (mut f, sinfo) = open_regular(op, &a).map_err(|e| e.with_target(Some(&b.t.r.n)))?;
         if b.t.root.is_file {
-            let (mut out, info, created) =
-                sys::open_file(&b.loc, &write_spec(Create::IfMissing, false, 0o666))
-                    .map_err(|e| pair_io(op, &a, &b, e))?;
+            let (mut out, info, created) = open_in_place(&b.loc, b.info.as_ref(), false, false)
+                .map_err(|e| pair_io(op, &a, &b, e))?;
             if !created && info.nlink > 1 {
                 return Err(pair_fail(op, &a, &b, Code::HardLink));
             }
@@ -1055,17 +1186,15 @@ impl Guard {
             (Some(i), _) if i.kind == Kind::Dir => return Err(c.fail(Code::IsADirectory, op)),
             _ => {}
         }
-        let spec = match mode {
-            OpenMode::Read => read_spec(),
-            OpenMode::Write => write_spec(Create::IfMissing, false, 0o666),
-            OpenMode::Append => write_spec(Create::IfMissing, true, 0o666),
-            OpenMode::CreateNew => write_spec(Create::New, false, 0o666),
-            OpenMode::ReadWrite => OpenSpec {
-                read: true,
-                ..write_spec(Create::No, false, 0o666)
-            },
+        let opened = match mode {
+            OpenMode::Read => sys::open_file(&c.loc, &read_spec()),
+            OpenMode::Write | OpenMode::CreateNew => {
+                open_in_place(&c.loc, c.info.as_ref(), false, false)
+            }
+            OpenMode::Append => open_in_place(&c.loc, c.info.as_ref(), false, true),
+            OpenMode::ReadWrite => open_in_place(&c.loc, c.info.as_ref(), true, false),
         };
-        let (f, info, created) = sys::open_file(&c.loc, &spec).map_err(|e| c.io(op, e))?;
+        let (f, info, created) = opened.map_err(|e| c.io(op, e))?;
         if info.kind == Kind::Dir {
             return Err(c.fail(Code::IsADirectory, op));
         }
@@ -1134,5 +1263,88 @@ impl Guard {
             }
         }
         Err(Error::new(Code::AlreadyExists, op, base))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PREFIX: &str = "20261224T120000Z-abcdef-";
+
+    fn units(s: &OsStr) -> usize {
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            s.encode_wide().count()
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            s.as_bytes().len()
+        }
+    }
+
+    fn trash(name: &str) -> String {
+        let out = trash_entry_name(PREFIX, OsStr::new(name));
+        assert!(units(&out) <= NAME_MAX, "{} units", units(&out));
+        out.into_string().expect("valid Unicode")
+    }
+
+    #[test]
+    fn trash_names_that_fit_stay() {
+        assert_eq!(trash("a.txt"), format!("{PREFIX}a.txt"));
+        let fits = "f".repeat(NAME_MAX - PREFIX.len());
+        assert_eq!(trash(&fits), format!("{PREFIX}{fits}"));
+    }
+
+    #[test]
+    fn trash_names_keep_a_short_extension() {
+        let name = format!("{}.txt", "t".repeat(244));
+        assert_eq!(trash(&name), format!("{PREFIX}{}.txt", "t".repeat(227)));
+    }
+
+    #[test]
+    fn trash_names_drop_a_long_extension_and_a_leading_dot() {
+        let name = format!("{}.{}", "t".repeat(200), "x".repeat(40));
+        assert_eq!(
+            trash(&name),
+            format!("{PREFIX}{}.{}", "t".repeat(200), "x".repeat(30))
+        );
+        let dotted = format!(".{}", "h".repeat(240));
+        assert_eq!(trash(&dotted), format!("{PREFIX}.{}", "h".repeat(230)));
+        let no_ext = "d".repeat(240);
+        assert_eq!(trash(&no_ext), format!("{PREFIX}{}", "d".repeat(231)));
+    }
+
+    #[test]
+    fn trash_names_never_split_a_character() {
+        #[cfg(windows)]
+        {
+            let name = format!("{}.txt", "\u{1F600}".repeat(122));
+            assert_eq!(
+                trash(&name),
+                format!("{PREFIX}{}.txt", "\u{1F600}".repeat(113))
+            );
+        }
+        #[cfg(unix)]
+        {
+            let name = format!("{}.txt", "\u{e9}".repeat(120));
+            assert_eq!(
+                trash(&name),
+                format!("{PREFIX}{}.txt", "\u{e9}".repeat(113))
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn trash_names_count_invalid_bytes_as_characters() {
+        use std::os::unix::ffi::{OsStrExt, OsStringExt};
+        let mut name = vec![0xFFu8; 240];
+        name.extend_from_slice(b".bin");
+        let out = trash_entry_name(PREFIX, OsStr::from_bytes(&name)).into_vec();
+        assert_eq!(out.len(), NAME_MAX);
+        assert!(out.ends_with(b".bin"));
     }
 }
