@@ -17,7 +17,7 @@ FetchContent_MakeAvailable(fsguard)
 target_link_libraries(my_app PRIVATE fsguard::fsguard)
 ```
 
-After `cmake --install`, `find_package(fsguard 0.1 REQUIRED)` provides the same target.
+After `cmake --install`, `find_package(fsguard 1.0 REQUIRED)` provides the same target.
 
 ```cpp
 #include <fsguard/fsguard.hpp>

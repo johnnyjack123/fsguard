@@ -4,7 +4,7 @@ project(fsguard_consumer LANGUAGES CXX)
 set(FSGUARD_CONSUMER_MODE "package" CACHE STRING "package or subdirectory")
 
 if(FSGUARD_CONSUMER_MODE STREQUAL "package")
-  find_package(fsguard 0.1 REQUIRED)
+  find_package(fsguard 1.0 REQUIRED)
 else()
   add_subdirectory(${FSGUARD_SOURCE_DIR} fsguard)
   if(TARGET fsguard_unit_tests)
