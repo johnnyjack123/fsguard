@@ -2,42 +2,65 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/johnnyjack123/fsguard/blob/main/spec/policy.schema.json",
   "title": "fsguard policy",
-  "description": "Roots and options for an fsguard Guard. See spec/SPEC.md section 10.7.",
+  "description": "Roots and options for an fsguard Guard. See spec/SPEC.md section 10.7 for the parsing rules (no duplicate keys, integers without sign, fraction or exponent, variables that must not be empty).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "roots"],
+  "required": [
+    "version",
+    "roots"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
-    "version": { "const": 1 },
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
     "roots": {
       "type": "array",
-      "items": { "$ref": "#/$defs/root" }
+      "items": {
+        "$ref": "#/$defs/root"
+      }
     },
     "deny": {
       "description": "Deny patterns added to every root.",
       "type": "array",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "pattern": "[\\[\\]{}]|^!"
+        }
+      }
     },
     "max_delete_files": {
       "description": "Circuit breaker: most non-directory entries one delete_tree call may delete.",
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "max_delete_bytes": {
       "description": "Circuit breaker: most bytes of regular files one delete_tree call may delete.",
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "require_marker": {
       "description": "delete_tree deletes only directories containing the .fsguard-owned marker.",
       "type": "boolean"
+    },
+    "marker_id": {
+      "description": "Owner id written into and expected in ownership markers (spec section 10.2). Set your own, for example a reverse domain name.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$",
+      "default": "fsguard"
     },
     "dry_run": {
       "description": "Check and report operations without changing the file system.",
       "type": "boolean"
     },
     "trash_dir": {
-      "description": "Deletes move entries here unless permanent is requested. Must lie inside a root with create.",
+      "description": "Deletes move entries here unless permanent is requested. Must lie inside a root with create; moving into it needs read and delete on the source.",
       "type": "string",
       "minLength": 1
     },
@@ -48,38 +71,75 @@
   },
   "$defs": {
     "perm": {
-      "enum": ["read", "create", "modify", "delete", "rename"]
+      "enum": [
+        "read",
+        "create",
+        "modify",
+        "delete",
+        "rename"
+      ]
     },
     "root": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path"],
+      "required": [
+        "path"
+      ],
       "properties": {
         "path": {
           "description": "Directory or file. ${VAR} and ${env:VAR} are expanded; relative paths are resolved against the policy file's directory.",
           "type": "string",
           "minLength": 1
         },
-        "name": { "type": "string", "minLength": 1 },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
         "perms": {
           "description": "Least privilege: grant only what the program needs.",
           "default": "read-only",
           "oneOf": [
-            { "enum": ["read-only", "read-write"] },
+            {
+              "enum": [
+                "read-only",
+                "read-write"
+              ]
+            },
             {
               "type": "array",
-              "items": { "$ref": "#/$defs/perm" },
+              "items": {
+                "$ref": "#/$defs/perm"
+              },
               "uniqueItems": true
             }
           ]
         },
         "deny": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "not": {
+              "pattern": "[\\[\\]{}]|^!"
+            }
+          }
         },
-        "quota_bytes": { "type": "integer", "minimum": 0 },
-        "create": { "type": "boolean" },
-        "backup": { "type": "boolean" }
+        "quota_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "create": {
+          "type": "boolean"
+        },
+        "backup": {
+          "type": "boolean"
+        },
+        "allow_filesystem_root": {
+          "description": "Allow the root to be a file-system root such as / or C:\\ (spec section 2). Without it such a root is rejected, which catches empty path variables.",
+          "type": "boolean",
+          "default": false
+        }
       }
     }
   }
