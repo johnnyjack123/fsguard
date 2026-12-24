@@ -2244,6 +2244,9 @@ final class Guard {
   /// missing), `x` (create, must not exist) or `r+` (read and write, must exist); a `b` is
   /// accepted and ignored. The file is opened without blocking and without truncation; its type
   /// and, for writing modes, its link count are checked on the handle before `w` truncates.
+  ///
+  /// On Windows a file opened in a writing mode cannot be deleted or renamed, by this guard or
+  /// any other program, until the returned file is closed (spec 8).
   GuardFile open(String path, [String mode = 'r']) {
     final base = _parseMode(mode);
     final plan = _authorize('open', path, mode: base);

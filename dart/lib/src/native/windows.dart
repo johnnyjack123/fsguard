@@ -34,6 +34,8 @@ const int _fileWriteAttributes = 0x100;
 const int _fileListDirectory = 0x1;
 const int _fileAppendData = 0x4;
 const int _shareAll = 0x7;
+// Read and write sharing only: nobody can remove or rename the opened name while it is held.
+const int _shareKeepName = 0x3;
 const int _attrReadonly = 0x1;
 const int _attrDirectory = 0x10;
 const int _attrReparsePoint = 0x400;
@@ -374,9 +376,11 @@ void _deleteHandle(int h, String? path) => scoped((s) {
 
 /// Opens [name] inside the directory [parent] without following a reparse point.
 (int, bool) _ntOpen(
-    int parent, String name, int access, int disposition, int options) {
-  final (status, h, created) =
-      _ntCreate(parent, name, access, disposition, options, follow: false);
+    int parent, String name, int access, int disposition, int options,
+    {int share = _shareAll}) {
+  final (status, h, created) = _ntCreate(
+      parent, name, access, disposition, options,
+      follow: false, share: share);
   if (status < 0) throw _ntError(status, name);
   return (h, created);
 }
@@ -386,7 +390,7 @@ void _deleteHandle(int h, String? path) => scoped((s) {
 /// Returns the status, the handle and whether the entry was created.
 (int, int, bool) _ntCreate(
         int root, String name, int access, int disposition, int options,
-        {required bool follow}) =>
+        {required bool follow, int share = _shareAll}) =>
     scoped((s) {
       final units = name.codeUnits;
       if (units.isEmpty || units.length > maxWindowsPath) {
@@ -412,7 +416,7 @@ void _deleteHandle(int h, String? path) => scoped((s) {
         iosb,
         nullptr,
         _ntAttributeNormal,
-        _shareAll,
+        share,
         disposition,
         options |
             _ntSynchronousIo |
@@ -657,8 +661,9 @@ final class _WinDir implements NativeDir {
 
   /// Opens a child relative to this handle; returns handle, created, attributes and tag.
   (int, bool, int, int) _child(String name, int access,
-      [int disposition = _ntFileOpen, int options = 0]) {
-    final (h, created) = _ntOpen(_h, name, access, disposition, options);
+      [int disposition = _ntFileOpen, int options = 0, int share = _shareAll]) {
+    final (h, created) =
+        _ntOpen(_h, name, access, disposition, options, share: share);
     try {
       final (attrs, tag) = _tag(h, name);
       if (!_isSurrogate(attrs, tag)) _verify(h, join(path, [name]));
@@ -748,7 +753,14 @@ final class _WinDir implements NativeDir {
     }
     // Lets a file created here be removed again through its handle if it turns out wrong.
     if (flags.create) access |= _deleteAccess;
-    final (h, created, attrs, tag) = _child(name, access, disposition);
+    // Without delete sharing nobody can remove or rename the opened name while it is held:
+    // removing a hard link right after the open would otherwise lower the link count read below
+    // to 1 while the file keeps its name outside the root (spec 8). NTFS checks delete sharing
+    // per name, so other names of the file stay removable; that only leaves the file with this
+    // name.
+    final share = flags.write || flags.append ? _shareKeepName : _shareAll;
+    final (h, created, attrs, tag) =
+        _child(name, access, disposition, 0, share);
     try {
       if (_isSurrogate(attrs, tag)) {
         throw Rejected('link-in-path', '"$name" is a link', full);

@@ -604,5 +604,51 @@ void main() {
       expect(Directory(tree).existsSync(), isFalse);
       expect(readFile(victim), 'keep');
     }, skip: linkSkip);
+
+    // Spec 8: an in-place modification holds its file without delete sharing on Windows, so the
+    // opened hard link cannot be removed between the open and the link-count check. Delete
+    // sharing is checked per name: the outside name stays removable, which only leaves the file
+    // inside the root.
+    test('writing streams keep their name on Windows', () {
+      final path = file(at(root, 'a.txt'), 'inside');
+      final outside = at(sandbox, 'outside.txt');
+      final guard = Guard()..addRoot(root, perms: Perms.readWrite);
+      makeHardlink(outside, path);
+      for (final mode in ['r+', 'w', 'a']) {
+        expect(() => guard.open(path, mode), throwsCode('hard-link'),
+            reason: mode);
+      }
+      File(outside).deleteSync();
+      final fresh = at(root, 'fresh.txt');
+      for (final (mode, target) in [
+        ('r+', path),
+        ('w', path),
+        ('a', path),
+        ('x', fresh)
+      ]) {
+        final f = guard.open(target, mode);
+        try {
+          expect(
+              () => File(target).deleteSync(),
+              throwsA(isA<FileSystemException>()
+                  .having((e) => e.osError?.errorCode, 'error code', 32)),
+              reason: '$mode: sharing violation');
+          expect(() => File(target).renameSync(at(root, 'b.txt')),
+              throwsA(isA<FileSystemException>()),
+              reason: mode);
+          expect(() => guard.deleteFile(target), throwsCode('io-error'),
+              reason: "$mode: the guard's own delete waits too");
+        } finally {
+          f.close();
+        }
+        expect(File(target).existsSync(), isTrue, reason: mode);
+      }
+      makeHardlink(outside, path);
+      final r = guard.open(path);
+      File(outside).deleteSync();
+      File(path).deleteSync();
+      r.close();
+      expect(File(path).existsSync(), isFalse);
+    }, skip: isWindows ? null : 'delete sharing exists only on Windows');
   });
 }
