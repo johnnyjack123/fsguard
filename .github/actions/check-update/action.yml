@@ -1,7 +1,10 @@
+# Reference this action by commit, with the release tag as a comment, so that a moved tag cannot
+# change the code it runs (it runs tools/check_update.py from the same commit):
+#   - uses: johnnyjack123/fsguard/.github/actions/check-update@<commit sha> # vX.Y.Z
 name: fsguard update check
 description: >-
-  Warn when a newer fsguard release exists for the versions this repository pins, and fail when a
-  newer release is marked as a security fix.
+  Warn when a newer fsguard release exists for the versions this repository pins, fail when a
+  newer release is marked as a security fix, and fail when the releases cannot be fetched.
 inputs:
   path:
     description: Directory to scan for pinned fsguard versions.
@@ -12,6 +15,11 @@ inputs:
   fail-on-security:
     description: Fail when a newer release is a security fix.
     default: "true"
+  allow-network-errors:
+    description: >-
+      Only warn when the releases cannot be fetched (network error, rate limit, API error)
+      instead of failing.
+    default: "false"
   token:
     description: >-
       Token that can read the fsguard releases. The default workflow token only works while
@@ -26,8 +34,10 @@ runs:
         INPUT_PATH: ${{ inputs.path }}
         INPUT_FAIL_ON_ANY: ${{ inputs.fail-on-any }}
         INPUT_FAIL_ON_SECURITY: ${{ inputs.fail-on-security }}
+        INPUT_ALLOW_NETWORK_ERRORS: ${{ inputs.allow-network-errors }}
       run: |
         args=(--path "$INPUT_PATH" --format github)
         if [ "$INPUT_FAIL_ON_ANY" = "true" ]; then args+=(--fail-on-any); fi
         if [ "$INPUT_FAIL_ON_SECURITY" != "true" ]; then args+=(--no-fail-on-security); fi
+        if [ "$INPUT_ALLOW_NETWORK_ERRORS" = "true" ]; then args+=(--allow-network-errors); fi
         python "$GITHUB_ACTION_PATH/../../../tools/check_update.py" "${args[@]}"

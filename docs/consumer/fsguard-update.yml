@@ -1,6 +1,7 @@
 # Copy to .github/workflows/fsguard-update.yml in a project that uses fsguard.
 # Warns on every newer fsguard release and fails when a newer release is a security fix, so a
-# security release cannot be missed even when nobody merges the Renovate PR.
+# security release cannot be missed even when nobody merges the Renovate PR. It also fails when the
+# releases cannot be fetched, so a broken check does not look like "up to date".
 name: fsguard update check
 
 on:
@@ -17,14 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The checker is downloaded by commit, not by tag, so a moved tag cannot change the code this
+      # job runs; Renovate updates the commit and the tag comment together (renovate.json).
       # The default token is enough for the public fsguard repository; for a private fork store a
       # fine-grained token with read access to it as FSGUARD_TOKEN.
       - name: check for newer fsguard releases
         env:
           FSGUARD_TOKEN: ${{ secrets.FSGUARD_TOKEN || github.token }}
-          FSGUARD_TAG: v0.1.0 # the tag of the checker itself; Renovate keeps it current
+          FSGUARD_REF: fa0b3d8f64e6ca93a31a24cd3d695e9a3ef9ac39 # v0.1.0
         run: |
-          curl -fsSL -H "Authorization: Bearer $FSGUARD_TOKEN" -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/johnnyjack123/fsguard/contents/tools/check_update.py?ref=$FSGUARD_TAG" \
+          curl -fsSL --proto '=https' -H "Authorization: Bearer $FSGUARD_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/johnnyjack123/fsguard/contents/tools/check_update.py?ref=$FSGUARD_REF" \
             -o "$RUNNER_TEMP/check_update.py"
-          python3 "$RUNNER_TEMP/check_update.py" --path .
+          # --strict is the default after v0.1.0; it is passed for checkers pinned to v0.1.0.
+          python3 "$RUNNER_TEMP/check_update.py" --path . --strict

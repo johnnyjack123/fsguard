@@ -23,6 +23,14 @@ gh release download v0.1.0 --repo johnnyjack123/fsguard --pattern "Fsguard.0.1.0
 curl -fsSL --create-dirs -o packages/Fsguard.0.1.0.nupkg https://github.com/johnnyjack123/fsguard/releases/download/v0.1.0/Fsguard.0.1.0.nupkg
 ```
 
+Releases after v0.1.0 also carry `SHA256SUMS` and build provenance; verify the package before use:
+
+```sh
+gh release download vX.Y.Z --repo johnnyjack123/fsguard --pattern SHA256SUMS --dir packages
+(cd packages && sha256sum -c SHA256SUMS --ignore-missing)
+gh attestation verify packages/Fsguard.X.Y.Z.nupkg --repo johnnyjack123/fsguard
+```
+
 `nuget.config` next to your solution:
 
 ```xml

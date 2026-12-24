@@ -6,70 +6,71 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "fsguard pinned by git tag in Cargo.toml",
+      "description": "fsguard in Cargo.toml: rev = \"<commit>\" # vX.Y.Z (or tag = \"vX.Y.Z\")",
       "managerFilePatterns": [
         "/(^|/)Cargo\\.toml$/"
       ],
       "matchStrings": [
-        "fsguard\\s*=\\s*\\{[^}]*\\btag\\s*=\\s*\"v(?<currentValue>[^\"]+)\""
+        "fsguard\\s*=\\s*\\{[^}]*\\brev\\s*=\\s*\"(?<currentDigest>[0-9a-f]{40})\"[^}]*\\}[ \\t]*#[ \\t]*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "fsguard\\s*=\\s*\\{[^}]*\\btag\\s*=\\s*\"(?<currentValue>v[^\"]+)\""
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",
-      "description": "fsguard pinned by git tag in package.json",
+      "description": "fsguard npm tarball from the GitHub release in package.json (refresh the lock file afterwards); Renovate's npm manager handles github:johnnyjack123/fsguard#vX.Y.Z",
       "managerFilePatterns": [
         "/(^|/)package\\.json$/"
       ],
       "matchStrings": [
-        "\"fsguard\"\\s*:\\s*\"github:johnnyjack123/fsguard#v(?<currentValue>[^\"]+)\""
+        "\"fsguard\"\\s*:\\s*\"https://github\\.com/johnnyjack123/fsguard/releases/download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/fsguard-\\d+\\.\\d+\\.\\d+\\.tgz\""
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$",
+      "autoReplaceStringTemplate": "\"fsguard\": \"https://github.com/johnnyjack123/fsguard/releases/download/v{{{newValue}}}/fsguard-{{{newValue}}}.tgz\""
     },
     {
       "customType": "regex",
-      "description": "fsguard pinned by git tag in requirements files and pyproject.toml",
+      "description": "fsguard in requirements files and pyproject.toml: @<commit>...  # vX.Y.Z (or @vX.Y.Z)",
       "managerFilePatterns": [
         "/(^|/)requirements[^/]*\\.txt$/",
         "/(^|/)pyproject\\.toml$/"
       ],
       "matchStrings": [
-        "fsguard\\s*@\\s*git\\+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?@v(?<currentValue>[^#\\s\"]+)"
+        "fsguard\\s*@\\s*git\\+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?@(?<currentDigest>[0-9a-f]{40})[^\\s\"']*[\"']?,?[ \\t]+#[ \\t]*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "fsguard\\s*@\\s*git\\+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?@(?<currentValue>v[^#\\s\"]+)"
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",
-      "description": "fsguard pinned by git tag in CMake FetchContent",
+      "description": "fsguard in CMake FetchContent: GIT_TAG <commit> # vX.Y.Z (or GIT_TAG vX.Y.Z)",
       "managerFilePatterns": [
         "/(^|/)CMakeLists\\.txt$/",
         "/\\.cmake$/"
       ],
       "matchStrings": [
-        "GIT_REPOSITORY\\s+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?\\s+GIT_TAG\\s+v(?<currentValue>\\S+)"
+        "GIT_REPOSITORY\\s+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?\\s+GIT_TAG\\s+(?<currentDigest>[0-9a-f]{40})[ \\t]*#[ \\t]*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "GIT_REPOSITORY\\s+https://github\\.com/johnnyjack123/fsguard(?:\\.git)?\\s+GIT_TAG\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",
-      "description": "fsguard pinned by git tag in pubspec.yaml (Dart, Flutter)",
+      "description": "fsguard in pubspec.yaml (Dart, Flutter): ref: <commit> # vX.Y.Z (or ref: vX.Y.Z)",
       "managerFilePatterns": [
         "/(^|/)pubspec\\.yaml$/"
       ],
       "matchStrings": [
-        "fsguard:\\s*\\n\\s+git:\\s*\\n(?:\\s+[^\\n]*\\n)*?\\s+ref:\\s*[\"']?v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        "fsguard:\\s*\\n\\s+git:\\s*\\n(?:\\s+[^\\n]*\\n)*?\\s+ref:\\s*[\"']?(?<currentDigest>[0-9a-f]{40})[\"']?[ \\t]*#[ \\t]*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "fsguard:\\s*\\n\\s+git:\\s*\\n(?:\\s+[^\\n]*\\n)*?\\s+ref:\\s*[\"']?(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",
@@ -87,23 +88,43 @@
     },
     {
       "customType": "regex",
-      "description": "tag of the fsguard update checker in workflows",
+      "description": "commit of the fsguard update checker in workflows: FSGUARD_REF: <commit> # vX.Y.Z (or FSGUARD_TAG: vX.Y.Z); Renovate's GitHub Actions manager handles uses: johnnyjack123/fsguard/...@<commit> # vX.Y.Z",
       "managerFilePatterns": [
         "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "FSGUARD_TAG:\\s*v(?<currentValue>\\S+)",
-        "johnnyjack123/fsguard/\\.github/actions/check-update@v(?<currentValue>\\S+)"
+        "FSGUARD_REF:\\s*[\"']?(?<currentDigest>[0-9a-f]{40})[\"']?[ \\t]*#[ \\t]*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "FSGUARD_TAG:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "johnnyjack123/fsguard",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [
     {
-      "description": "One reviewed PR per fsguard release; the project's tests decide.",
-      "matchDepNames": [
+      "description": "Renovate's own npm and GitHub Actions managers look fsguard up as git tags, whose age is the commit date that the author sets; GitHub releases carry the date GitHub published them.",
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "matchPackageNames": [
+        "johnnyjack123/fsguard"
+      ],
+      "overrideDatasource": "github-releases"
+    },
+    {
+      "description": "pip's own lookup of git pins has no release dates; the custom manager above handles fsguard in requirements files.",
+      "matchDatasources": [
+        "git-tags"
+      ],
+      "matchPackageNames": [
+        "https://github.com/johnnyjack123/fsguard",
+        "https://github.com/johnnyjack123/fsguard.git"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "One reviewed PR per fsguard release, opened two days after GitHub published the release; the project's tests decide.",
+      "matchPackageNames": [
         "johnnyjack123/fsguard"
       ],
       "groupName": "fsguard",
@@ -111,19 +132,35 @@
         "fsguard"
       ],
       "automerge": false,
-      "minimumReleaseAge": "2 days"
+      "minimumReleaseAge": "2 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
+      "internalChecksFilter": "strict"
     },
     {
-      "description": "Patch releases merge on their own once the project's CI is green; minor and major releases wait for review.",
-      "matchDepNames": [
+      "description": "Patch releases merge on their own once the release is two days old and the project's CI is green; minor and major releases wait for review.",
+      "matchPackageNames": [
         "johnnyjack123/fsguard"
       ],
       "matchUpdateTypes": [
         "patch"
       ],
+      "minimumReleaseAge": "2 days",
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true
+    },
+    {
+      "description": "A new commit for an unchanged fsguard version means that its tag was moved.",
+      "matchPackageNames": [
+        "johnnyjack123/fsguard"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "automerge": false,
+      "prBodyNotes": [
+        "**The commit of an fsguard release changed while its version did not: the tag was moved. Do not merge this; report it to the fsguard maintainers.**"
+      ]
     }
   ]
 }

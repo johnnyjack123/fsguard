@@ -7,16 +7,129 @@ on:
 permissions:
   contents: read
 
+# Two runs for the same tag must not both pass the "no release yet" check.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  # Builds the assets with a read-only token; nothing in this job can publish or sign.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: refuse a malformed tag and a tag that already has a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release tag vX.Y.Z"
+            exit 1
+          fi
+          # Release assets are never replaced, so a released tag stops here, before anything is built.
+          existing="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.html_url) (\(.assets | length) assets)"')"
+          if [ -n "$existing" ]; then
+            echo "::error::$TAG already has a release: $existing"
+            exit 1
+          fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # The .NET package is not on a registry: consumers download it from the release. The npm
+      # tarball installs without running fsguard's build (`prepare`), unlike an install from git.
+      - name: pack Fsguard.<version>.nupkg, fsguard-<version>.tgz and SHA256SUMS
+        env:
+          TAG: ${{ github.ref_name }}
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"
+        run: |
+          version="${TAG#v}"
+          out="$RUNNER_TEMP/assets"
+          project=csharp/src/Fsguard/Fsguard.csproj
+          declared="$(dotnet msbuild "$project" -getProperty:Version)"
+          if [ "$declared" != "$version" ]; then
+            echo "::error::$project declares Version $declared, the tag is $TAG"
+            exit 1
+          fi
+          declared="$(node -p 'require("./package.json").version')"
+          if [ "$declared" != "$version" ]; then
+            echo "::error::package.json declares version $declared, the tag is $TAG"
+            exit 1
+          fi
+          dotnet pack "$project" -c Release -o "$out" -p:ContinuousIntegrationBuild=true
+          npm ci
+          npm pack --pack-destination "$out"
+          cd "$out"
+          sha256sum "Fsguard.$version.nupkg" "Fsguard.$version.snupkg" "fsguard-$version.tgz" > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+
+  # Only this job can sign, and it runs no build tools: the provenance covers exactly the files
+  # the build job produced (SHA256SUMS included).
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: assets
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: assets/*
+
   release:
+    needs: [build, attest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: create the GitHub release from CHANGELOG.md
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: refuse a moved tag and a tag that already has a release, even a draft
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          built="$(git rev-parse HEAD)"
+          tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          if [ "$tagged" != "$built" ]; then
+            echo "::error::$TAG points to $tagged now, but $built was built"
+            exit 1
+          fi
+          # The build job's read-only token cannot see drafts; this one can.
+          existing="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.html_url) (draft: \(.draft), \(.assets | length) assets)"')"
+          if [ -n "$existing" ]; then
+            echo "::error::$TAG already has a release: $existing"
+            exit 1
+          fi
+      - name: write the release notes from CHANGELOG.md
+        env:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
@@ -30,34 +143,19 @@ jobs:
           notes = re.sub(r"^\[[^\]]+\]: \S+\s*$", "", m.group(1), flags=re.M)
           print(notes.strip())
           PY
-          title="fsguard $TAG"
-          if grep -qiE '^#{1,6} *security' notes.md; then title="$title [security]"; fi
-          gh release create "$TAG" --title "$title" --notes-file notes.md --verify-tag
-
-  # The .NET package is not published to a registry: consumers download it from the release.
-  nuget:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: "10.0.x"
-      - name: pack Fsguard.<version>.nupkg and attach it to the release
+      - name: publish the release with its assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-          DOTNET_NOLOGO: "1"
         run: |
-          version="${TAG#v}"
-          project=csharp/src/Fsguard/Fsguard.csproj
-          declared="$(dotnet msbuild "$project" -getProperty:Version)"
-          if [ "$declared" != "$version" ]; then
-            echo "::error::$project declares Version $declared, the tag is $TAG"
-            exit 1
-          fi
-          dotnet pack "$project" -c Release -o "$RUNNER_TEMP/nupkg" -p:ContinuousIntegrationBuild=true
-          gh release upload "$TAG" "$RUNNER_TEMP/nupkg/Fsguard.$version.nupkg" "$RUNNER_TEMP/nupkg/Fsguard.$version.snupkg" --clobber
+          notes="$GITHUB_WORKSPACE/notes.md"
+          title="fsguard $TAG"
+          if grep -qiE '^#{1,6} *security' "$notes"; then title="$title [security]"; fi
+          cd "$RUNNER_TEMP/assets"
+          sha256sum --strict -c SHA256SUMS
+          # Upload exactly the files SHA256SUMS lists, plus SHA256SUMS itself.
+          mapfile -t files < <(sed -E 's/^[0-9a-f]{64} [ *]//' SHA256SUMS)
+          # With assets, gh creates a draft, uploads them and publishes only then, as immutable
+          # releases require; it never replaces an existing asset (no --clobber).
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file "$notes" \
+            --verify-tag "${files[@]}" SHA256SUMS
