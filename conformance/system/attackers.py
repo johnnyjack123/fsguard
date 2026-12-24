@@ -129,6 +129,7 @@ class Attacker:
         self.sync = spec.get("sync")
         self.stop_file = spec.get("stop_file")
         self.ex = None
+        self.acked = None  # the pause flag acknowledged last, until the driver removes it
         self.threads = [threading.Thread(target=self.loop, daemon=True)]
         self.stopped = False
 
@@ -212,16 +213,38 @@ class Attacker:
         except OSError:
             return False
         flags = [n for n in names if n.startswith("pause.")]
+        if self.acked is not None and self.acked not in flags:
+            self.acked = None
         if not flags:
             return False
-        flag = os.path.join(self.sync, max(flags, key=lambda n: int(n.split(".")[1])))
+        name = max(flags, key=lambda n: int(n.split(".")[1]))
+        if name == self.acked:
+            return False  # resumed; the driver removes pause.<i> right after paused.<i>
+        flag = os.path.join(self.sync, name)
+        ack = flag.replace("pause.", "paused.")
         t0 = time.perf_counter()
         self.restore()
         self.check_decoy()
-        open(flag.replace("pause.", "paused."), "w").close()
+        # Created under another name and renamed: a driver that sees paused.<i> while it is still
+        # open could not delete it.
+        open(ack + ".tmp", "w").close()
+        os.replace(ack + ".tmp", ack)
+        self.acked = name
         self.stats["ack_ms_max"] = max(self.stats.get("ack_ms_max", 0), round((time.perf_counter() - t0) * 1000, 1))
-        while os.path.exists(flag) and not self.stop_flag.is_set():
-            time.sleep(0.0001)
+        # Every driver resumes by removing paused.<i>, then pause.<i>, and runs its operation
+        # right after. Wait for the first removal (or the second, should the first fail) and spin
+        # instead of sleeping: a fast native operation that removes the attacked entry
+        # (delete_file, delete_tree of the parent) finishes within a timer tick on Windows, and a
+        # full run would then never swap. Poll the directory, not the files: opening a file while
+        # the driver deletes it can make the delete fail on Windows.
+        ack_name = os.path.basename(ack)
+        while not self.stop_flag.is_set():
+            try:
+                now = os.listdir(self.sync)
+            except OSError:
+                break
+            if ack_name not in now or name not in now:
+                break
         return True
 
     def loop(self) -> None:
@@ -265,16 +288,18 @@ class Attacker:
             return os.path.join(stash, n + ".real"), os.path.join(stash, n + ".lnk")
         return d + ".real", d + ".lnk"
 
-    def _cycle(self, d: str) -> None:
+    def _cycle(self, d: str, fresh: bool = False) -> None:
         real, lnk = self._aside(d)
-        if not os.path.lexists(lnk) and not os.path.lexists(real):
+        # fresh: paused() has just restored the entry and made the link; checking again would
+        # cost the time the swap right after a resume has.
+        if not fresh and not os.path.lexists(lnk) and not os.path.lexists(real):
             try:
                 self._make_links()  # the victim may have deleted it (delete_tree of the parent)
             except OSError:
                 pass
         hold = self.spec.get("hold_us", 0) / 1e6
         if self.ex is not None:
-            if os.path.lexists(lnk) and not self._is_link(lnk):
+            if not fresh and os.path.lexists(lnk) and not self._is_link(lnk):
                 self.restore()
             a, b = os.fsencode(d), os.fsencode(lnk)
             if self.ex(a, b) != 0:
@@ -291,7 +316,12 @@ class Attacker:
                 self.restore()
             return
         try:
-            os.rename(d, real)
+            if fresh:
+                # Right after a resume a scanner (or the prep) may still hold a file below d, which
+                # makes Windows refuse to rename d; keep trying while the operation runs.
+                self._retry(lambda: os.rename(d, real), limit=0.005, swallow=False)
+            else:
+                os.rename(d, real)
         except OSError:
             self.stats["blocked"] += 1
             return
@@ -315,18 +345,23 @@ class Attacker:
             self._retry(lambda: os.rename(real, d))
 
     # Retries only while something holds the entry open (sharing violation, access denied).
-    def _retry(self, fn) -> None:
+    def _retry(self, fn, limit: float = 5, swallow: bool = True) -> None:
         t = time.monotonic()
         while True:
             try:
                 fn()
                 return
             except PermissionError:
-                if time.monotonic() - t > 5:
+                if time.monotonic() - t > limit:
+                    if not swallow:
+                        raise
                     self.stats["stuck"] = self.stats.get("stuck", 0) + 1
                     return
-                time.sleep(0.0001)
+                if swallow:
+                    time.sleep(0.0001)
             except OSError:
+                if not swallow:
+                    raise
                 return
 
     def run_swaps(self, d: str) -> None:
@@ -344,7 +379,7 @@ class Attacker:
                 # after the operation is harmless: the driver waits for the next acknowledgement,
                 # and paused() restores the entry first.
                 if not self.stop_flag.is_set():
-                    self._cycle(d)
+                    self._cycle(d, fresh=True)
                 continue
             self._cycle(d)
 
@@ -394,10 +429,12 @@ class Attacker:
                 else:
                     self._drop(d)
             if os.path.lexists(real):
-                if os.path.lexists(d):
-                    self._drop(real)
-                else:
+                if not os.path.lexists(d):
                     self._retry(lambda: os.rename(real, d))
+                if os.path.lexists(real):
+                    # d is back, or its parent is gone (a delete_tree of the parent); a stale entry
+                    # here would block every later swap.
+                    self._drop(real)
             if os.path.lexists(lnk) and not self._is_link(lnk):
                 self._drop(lnk)
         try:

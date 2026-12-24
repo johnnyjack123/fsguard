@@ -243,7 +243,13 @@ pair of renames.
 
 Before every iteration the driver creates `pause.<i>` in `sync` and waits for `paused.<i>`; the
 attacker puts the real entry back, compares the decoy with its first state (and repairs it), then
-acknowledges. `prep` runs while the attacker waits. A hit is any change of the decoy. The attacker
+acknowledges. `prep` runs while the attacker waits. Every driver resumes by removing `paused.<i>`
+and then `pause.<i>`, and runs the operation right away; the attacker polls the `sync` directory
+without sleeping and swaps as soon as `paused.<i>` is gone, retrying for a few milliseconds while
+Windows refuses the rename because a file below the entry is still open (a scanner looking at
+what `prep` wrote). Otherwise a fast native operation that removes the attacked entry
+(`delete_file`, `delete_tree` of its parent) would finish before the first swap in every
+iteration. A hit is any change of the decoy. The attacker
 never writes or deletes regular files outside the decoy it restores, so damage in the decoy was
 done by the implementation.
 
