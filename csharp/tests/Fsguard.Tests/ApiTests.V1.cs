@@ -82,12 +82,12 @@ public sealed partial class ApiTests
         Assert.Equal("app-1", d.MarkerId);
         Assert.False(d.DryRun);
         Assert.True(d.Temp);
-        Assert.Equal(R(".trash"), d.TrashDir);
+        Assert.Equal(guard.Canonical(R(".trash")), d.TrashDir);
         Assert.Equal(3, d.Roots.Count);
         var data = d.Roots[0];
         Assert.Equal(("data", "dir", Perms.Read | Perms.Create, 4096L, true, false, false), (data.Name, data.Kind, data.Perms, data.QuotaBytes!.Value, data.Backup, data.IsGrant, data.IsTemp));
         Assert.Equal(["secrets/"], data.Deny);
-        Assert.Equal(Support.RealPath(box.Root), data.Path);
+        Assert.Equal(guard.Canonical(box.Root), data.Path);
         Assert.Equal((grant.Name, "file", true), (d.Roots[1].Name, d.Roots[1].Kind, d.Roots[1].IsGrant));
         Assert.True(d.Roots[2].IsTemp);
     }

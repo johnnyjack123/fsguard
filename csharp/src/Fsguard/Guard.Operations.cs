@@ -174,7 +174,12 @@ public sealed partial class Guard
             throw new RejectedException(ErrorCode.HardLink, $"the file has {st.Nlink} links");
         }
         using var fs = Stream(handle, FileAccess.Write);
-        fs.SetLength(0);
+        // A file created just now is empty; truncating it anyway would need Landlock's truncate
+        // right, which a create-only root does not grant.
+        if (exists)
+        {
+            fs.SetLength(0);
+        }
         writer(fs);
         fs.Flush(flushToDisk: fsync);
     }
@@ -1201,7 +1206,7 @@ public sealed partial class Guard
             var stream = Stream(handle, access, 4096);
             try
             {
-                if (mode == OpenMode.Write)
+                if (mode == OpenMode.Write && (flags & FileFlags.Create) == 0)
                 {
                     stream.SetLength(0);
                 }
