@@ -20,6 +20,8 @@ env:
   # A capability that conformance/capabilities.json expects on the runner's platform must not
   # silently turn into skipped vectors (conformance/README.md, runner rule 3).
   FSGUARD_CONFORMANCE_STRICT: "1"
+  # Set and empty for the vector audit-v1/env-variable-empty (capability env-empty).
+  FSGUARD_CONFORMANCE_EMPTY: ""
 
 concurrency:
   group: cpp-${{ github.ref }}

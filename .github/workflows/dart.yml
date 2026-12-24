@@ -25,6 +25,8 @@ concurrency:
 # The expanded reporter shows the FSGUARD-CONFORMANCE line each vector test prints.
 env:
   FSGUARD_CONFORMANCE_STRICT: "1"
+  # Set and empty for the vector audit-v1/env-variable-empty (capability env-empty).
+  FSGUARD_CONFORMANCE_EMPTY: ""
 
 jobs:
   test:

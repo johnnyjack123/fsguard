@@ -25,6 +25,8 @@ concurrency:
 # pytest prints one FSGUARD-CONFORMANCE line per vector in its terminal summary.
 env:
   FSGUARD_CONFORMANCE_STRICT: "1"
+  # Set and empty for the vector audit-v1/env-variable-empty (capability env-empty).
+  FSGUARD_CONFORMANCE_EMPTY: ""
 
 jobs:
   test:
