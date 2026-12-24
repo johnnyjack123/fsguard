@@ -269,7 +269,65 @@
       "windows"
     ]
   },
-  "node": {},
+  "node": {
+    "system/race-extra/dst-symlink/copy": [
+      "macos"
+    ],
+    "system/race-extra/dst-symlink/rename-new": [
+      "macos"
+    ],
+    "system/race-extra/dst-symlink/rename-overwrite": [
+      "macos"
+    ],
+    "system/race-extra/trash-symlink/delete-file": [
+      "macos"
+    ],
+    "system/race-extra/trash-symlink/delete-tree": [
+      "macos"
+    ],
+    "system/race/dir-symlink/copy-dst": [
+      "macos"
+    ],
+    "system/race/dir-symlink/create-dir": [
+      "macos"
+    ],
+    "system/race/dir-symlink/create-dir-marker": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-dir": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-file": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-file-trash": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-tree-parent": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-tree-sub": [
+      "macos"
+    ],
+    "system/race/dir-symlink/delete-tree-trash": [
+      "macos"
+    ],
+    "system/race/dir-symlink/rename-dst": [
+      "macos"
+    ],
+    "system/race/dir-symlink/rename-src": [
+      "macos"
+    ],
+    "system/race/dir-symlink/write-atomic": [
+      "macos"
+    ],
+    "system/race/dir-symlink/write-backup": [
+      "macos"
+    ],
+    "system/race/dir-symlink/write-create-parents": [
+      "macos"
+    ]
+  },
   "cpp": {
     "system/casefold-vfat/nested-root-itself": [
       "linux"
