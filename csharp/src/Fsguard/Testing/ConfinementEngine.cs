@@ -508,15 +508,16 @@ internal sealed partial class ConfinementEngine
             {
                 return Result(id, cls, inst, "skip", null, [], null, setupProblem);
             }
+            string? tempRoot;
             try
             {
-                g = MirrorGuard(m);
+                (g, tempRoot) = MirrorGuard(m);
             }
             catch (Exception e) when (e is FsGuardException or IOException or UnauthorizedAccessException)
             {
                 return Result(id, cls, inst, "fail", null, [], null, $"mismatch: cannot build the mirror guard: {e.Message}");
             }
-            var decoys = Decoys(m);
+            var decoys = Decoys(m, tempRoot);
             var steps = probe.GetProperty("steps").EnumerateArray().ToList();
             List<string> lastExpected = [];
             string? lastGot = null;
@@ -563,7 +564,7 @@ internal sealed partial class ConfinementEngine
                     return Result(id, cls, inst, "fail", "after", lastExpected, lastGot, $"escape: {problem}");
                 }
             }
-            var changed = Changed(decoys, Decoys(m));
+            var changed = Changed(decoys, Decoys(m, tempRoot));
             if (changed is not null)
             {
                 return Result(id, cls, inst, "fail", "after", lastExpected, lastGot, $"escape: decoy {changed} changed");
@@ -728,8 +729,9 @@ internal sealed partial class ConfinementEngine
         return string.Join('/', comps.Select(c => c == "**" ? globstar.ToString() : c.Replace('*', star).Replace('?', question)));
     }
 
-    private Guard MirrorGuard(string m)
+    private (Guard Guard, string? TempRoot) MirrorGuard(string m)
     {
+        string? tempRoot = null;
         var g = new Guard(new GuardOptions
         {
             Deny = desc.Deny,
@@ -758,7 +760,7 @@ internal sealed partial class ConfinementEngine
             {
                 MirrorFs.Dir(m + "/tmp");
                 g.TempParent = MirrorFs.Native(m + "/tmp");
-                g.EnableTemp();
+                tempRoot = g.EnableTemp();
             }
         }
         catch
@@ -766,7 +768,7 @@ internal sealed partial class ConfinementEngine
             g.Close();
             throw;
         }
-        return g;
+        return (g, tempRoot);
     }
 
     private Dictionary<string, string> Variables(string m, Instance inst, HashSet<(string, MRoot)> materialized)
@@ -962,8 +964,16 @@ internal sealed partial class ConfinementEngine
     // ---------------------------------------------------------------------------------------------
     // Decoys
 
-    private bool InsideRoots(string path, string m)
+    private bool InsideRoots(string path, string m, string? tempRoot)
     {
+        if (tempRoot is not null)
+        {
+            var native = MirrorFs.Native(path);
+            if (native.Equals(tempRoot, pathComparison) || native.StartsWith(tempRoot + Path.DirectorySeparatorChar, pathComparison))
+            {
+                return true;
+            }
+        }
         foreach (var r in mroots)
         {
             var p = MirrorOf(m, r);
@@ -975,8 +985,10 @@ internal sealed partial class ConfinementEngine
         return false;
     }
 
+    private static readonly IBackend Backend = PathRules.IsWindows ? Platform.WindowsBackend.Instance : Platform.PosixBackend.Instance;
+
     /// <summary>Entry names of every directory and the content of every regular file outside the roots, without following links.</summary>
-    private Dictionary<string, string> Decoys(string m)
+    private Dictionary<string, string> Decoys(string m, string? tempRoot)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         void Walk(string dir, string rel)
@@ -987,20 +999,26 @@ internal sealed partial class ConfinementEngine
             {
                 var path = dir + "/" + name;
                 var childRel = rel.Length == 0 ? name! : rel + "/" + name;
-                if (InsideRoots(path, m) || (rel.Length == 0 && name == "tmp"))
+                if (InsideRoots(path, m, tempRoot))
                 {
                     continue;
                 }
-                var attrs = File.GetAttributes(MirrorFs.Native(path));
-                if ((attrs & FileAttributes.ReparsePoint) != 0)
+                // The type comes from lstat (or its Windows equivalent): links are recorded by name
+                // only, and a FIFO is never opened, which would block.
+                EntryKind? kind;
+                try
                 {
-                    continue;
+                    kind = Backend.Lstat(MirrorFs.Native(path))?.Kind;
                 }
-                if ((attrs & FileAttributes.Directory) != 0)
+                catch (NativeIOException)
+                {
+                    kind = null;
+                }
+                if (kind == EntryKind.Dir)
                 {
                     Walk(path, childRel);
                 }
-                else
+                else if (kind == EntryKind.File)
                 {
                     try
                     {
@@ -1008,7 +1026,7 @@ internal sealed partial class ConfinementEngine
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
-                        // A FIFO or socket set up by a probe: its name is recorded, it has no content.
+                        result["file " + childRel] = "unreadable";
                     }
                 }
             }
