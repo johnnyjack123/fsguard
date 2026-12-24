@@ -15,13 +15,16 @@ import {
   openDir,
   openEntrySync,
   openSpec,
+  pinAll,
   readMountPoints,
   redirects,
+  removeDir,
   sameIdentity,
   verifyOpened,
   type Anchor,
   type DirRef,
   type EntryKind,
+  type Pin,
   type Stat,
 } from './fsx.js';
 import { checkWindowsComponent, formatPath, joinPath, parseTrusted, safeJoin, type ParsedPath } from './paths.js';
@@ -2031,6 +2034,7 @@ export class Guard {
     let current = dir;
     for (const name of missing) {
       let next: DirRef | undefined;
+      const pin = current.pin();
       try {
         try {
           fs.mkdirSync(current.entry(name));
@@ -2041,6 +2045,7 @@ export class Guard {
         }
         next = current.child(name);
       } finally {
+        pin.release();
         current.close();
       }
       if (next === undefined) {
@@ -2149,6 +2154,15 @@ export class Guard {
    * regular file that was checked.
    */
   private commit(evaluation: Evaluation, dir: DirRef, temp: string, name: string, replace: boolean, expected: Stat | undefined, tempStat: Stat): void {
+    const pin = dir.pin();
+    try {
+      this.commitPinned(evaluation, dir, temp, name, replace, expected, tempStat);
+    } finally {
+      pin.release();
+    }
+  }
+
+  private commitPinned(evaluation: Evaluation, dir: DirRef, temp: string, name: string, replace: boolean, expected: Stat | undefined, tempStat: Stat): void {
     dir.verify();
     const tempNow = lstatOrUndefined(dir.entry(temp));
     if (tempNow === undefined || !sameIdentity(tempNow, tempStat)) {
@@ -2389,6 +2403,7 @@ export class Guard {
     }
     const dir = this.writableParent(evaluation, r, options.parents ?? false);
     let created: DirRef | undefined;
+    const pin = dir.pin();
     try {
       const name = this.leafName(r);
       try {
@@ -2404,6 +2419,7 @@ export class Guard {
         throw error;
       }
       created = dir.child(name);
+      pin.release();
       if (created === undefined) {
         throw new RaceError('the new directory disappeared');
       }
@@ -2411,6 +2427,7 @@ export class Guard {
         this.writeMarker(created);
       }
     } finally {
+      pin.release();
       created?.close();
       dir.close();
     }
@@ -2596,6 +2613,15 @@ export class Guard {
    * destination that did not exist is not replaced if it appears meanwhile.
    */
   private moveEntry(evaluation: Evaluation, sdir: DirRef, sname: string, sstat: Stat | undefined, ddir: DirRef, dname: string, dstat: Stat | undefined): void {
+    const pin = pinAll([sdir, ddir]);
+    try {
+      this.moveEntryPinned(evaluation, sdir, sname, sstat, ddir, dname, dstat);
+    } finally {
+      pin.release();
+    }
+  }
+
+  private moveEntryPinned(evaluation: Evaluation, sdir: DirRef, sname: string, sstat: Stat | undefined, ddir: DirRef, dname: string, dstat: Stat | undefined): void {
     sdir.verify();
     ddir.verify();
     const now = lstatOrUndefined(sdir.entry(sname));
@@ -2695,6 +2721,7 @@ export class Guard {
   /** Removes the entry C, which must still be the checked one. */
   private removeChecked(evaluation: Evaluation, r: Resolved, isDir: boolean): void {
     const dir = this.openExisting(evaluation, r);
+    const pin = dir.pin();
     try {
       dir.verify();
       const name = this.leafName(r);
@@ -2707,7 +2734,7 @@ export class Guard {
       }
       if (isDir) {
         try {
-          fs.rmdirSync(dir.entry(name));
+          removeDir(dir.entry(name));
         } catch (error) {
           const code = errnoOf(error);
           if (code === 'ENOTEMPTY' || code === 'EEXIST') {
@@ -2720,6 +2747,7 @@ export class Guard {
       }
       dir.verify();
     } finally {
+      pin.release();
       dir.close();
     }
   }
@@ -2776,8 +2804,13 @@ export class Guard {
         this.fail(evaluation, 'directory-not-empty');
       }
       if (onlyMarker && trash === undefined) {
-        self.verify();
-        fs.unlinkSync(self.entry(MARKER_NAME));
+        const pin = self.pin();
+        try {
+          self.verify();
+          fs.unlinkSync(self.entry(MARKER_NAME));
+        } finally {
+          pin.release();
+        }
       }
     } finally {
       self.close();
@@ -2886,7 +2919,15 @@ export class Guard {
   private treePhase2(resolver: Resolver, r: Resolved, top: DirRef): void {
     const topParts = comps(r.c);
     const remove = (dir: DirRef, rel: string[]): void => {
-      const names = listNames(dir);
+      const pin = dir.pin();
+      try {
+        removePinned(dir, rel, pin);
+      } finally {
+        pin.release();
+      }
+    };
+    const removePinned = (dir: DirRef, rel: string[], pin: Pin): void => {
+      const names = listNames(dir).filter((name) => name !== pin.name);
       const validMarker = this.hasValidMarker(dir, names);
       for (const name of names) {
         const childRel = [...rel, name];
@@ -2913,7 +2954,7 @@ export class Guard {
             child.close();
           }
           dir.verify();
-          fs.rmdirSync(dir.entry(name));
+          removeDir(dir.entry(name));
         } else {
           if (resolver.fileRootAt(dir, name) !== undefined) {
             throw new TreeStop('root-protected', 'a registered root appeared in the tree');
@@ -3123,7 +3164,14 @@ export class Guard {
         dir.verify();
         const name = this.leafName(r);
         const spec = openSpec(dir, name, this.openFlags(base, create));
-        const handle = await fsp.open(spec.path, spec.flags, 0o666);
+        // A new file must be created in the checked directory (see openEntrySync).
+        const pin = create ? dir.pin() : undefined;
+        let handle: fsp.FileHandle;
+        try {
+          handle = await fsp.open(spec.path, spec.flags, 0o666);
+        } finally {
+          pin?.release();
+        }
         try {
           const stat = await handle.stat({ bigint: true });
           verifyOpened(dir, name, stat);
@@ -3231,12 +3279,17 @@ export class Guard {
             fs.closeSync(opened.fd);
           }
         } else {
-          fs.mkdirSync(dir.entry(name), 0o700);
-          const created = dir.child(name);
-          if (created === undefined) {
-            throw new RaceError('the new directory disappeared');
+          const pin = dir.pin();
+          try {
+            fs.mkdirSync(dir.entry(name), 0o700);
+            const created = dir.child(name);
+            if (created === undefined) {
+              throw new RaceError('the new directory disappeared');
+            }
+            created.close();
+          } finally {
+            pin.release();
           }
-          created.close();
           if (!IS_WINDOWS) {
             fs.chmodSync(dir.entry(name), 0o700);
           }
@@ -3324,7 +3377,7 @@ function removeOwnTree(root: RootEntry): void {
               child.close();
             }
           }
-          fs.rmdirSync(dir.entry(name));
+          removeDir(dir.entry(name));
         } else {
           unlinkEntry(dir, name, kind);
         }
@@ -3339,7 +3392,7 @@ function removeOwnTree(root: RootEntry): void {
     top.close();
   }
   try {
-    fs.rmdirSync(root.canonical);
+    removeDir(root.canonical);
   } catch {
     // Something else holds an entry; leave the directory.
   }

@@ -12,7 +12,12 @@
 // and re-verified around each call: the "checked" level of spec 8 for namespace operations. Content
 // opens are verified on the handle: macOS refuses every link with O_NOFOLLOW_ANY, Windows compares
 // identities before and after the open.
+//
+// Windows additionally pins the directories a namespace call works in (see PathDir.pin): NTFS
+// refuses to rename a directory while a file below it is open, so an open pin file keeps the
+// directory and its ancestors in place, and a junction cannot be swapped in.
 import * as fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 export const IS_WINDOWS = process.platform === 'win32';
 export const IS_MAC = process.platform === 'darwin';
@@ -255,7 +260,88 @@ export interface DirRef {
   verify(): void;
   /** Opens a subdirectory without following a link; undefined if it does not exist. */
   child(name: string): DirRef | undefined;
+  /**
+   * Keeps the directory where it is until the pin is released (Windows); a no-op where entries
+   * are already addressed through the directory's identity or no pin can be created.
+   */
+  pin(): Pin;
   close(): void;
+}
+
+/** A held pin; `name` is the pin file's entry in the directory, if one was created. */
+export interface Pin {
+  readonly name: string | undefined;
+  release(): void;
+}
+
+const NO_PIN: Pin = { name: undefined, release() {} };
+
+// libuv's Windows open flags (uv/win.h): UV_FS_O_TEMPORARY is _O_TEMPORARY (the file is deleted when
+// its handle closes, wherever it is by then) and UV_FS_O_EXLOCK opens with share mode 0 (nobody
+// else can open, rename or delete the file meanwhile). Node.js passes numeric flags through.
+const UV_FS_O_TEMPORARY = 0x40;
+const UV_FS_O_EXLOCK = 0x10000000;
+const PIN_PATTERN = /^\.fsguard-pin-[0-9a-f]{16}\.tmp$/;
+
+/** Whether `name` is the name of a pin file (which disappears by itself). */
+export function isPinName(name: string): boolean {
+  return PIN_PATTERN.test(name);
+}
+
+/** Pins several directories (each identity once); releases in reverse order. */
+export function pinAll(dirs: readonly DirRef[]): Pin {
+  const held: Pin[] = [];
+  const seen: DirRef[] = [];
+  try {
+    for (const dir of dirs) {
+      if (seen.some((other) => sameIdentity(other, dir))) {
+        continue;
+      }
+      seen.push(dir);
+      held.push(dir.pin());
+    }
+  } catch (error) {
+    held.reverse().forEach((pin) => pin.release());
+    throw error;
+  }
+  return {
+    name: undefined,
+    release() {
+      held.reverse().forEach((pin) => pin.release());
+    },
+  };
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * rmdir that waits for released pin files: a file deleted on close can linger in its directory
+ * while a scanner still has it open, and the directory then reports ENOTEMPTY for a moment.
+ */
+export function removeDir(path: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.rmdirSync(path);
+      return;
+    } catch (error) {
+      const code = errnoOf(error);
+      if (!IS_WINDOWS || attempt >= 50 || (code !== 'ENOTEMPTY' && code !== 'EBUSY' && code !== 'EPERM')) {
+        throw error;
+      }
+      let names: string[];
+      try {
+        names = fs.readdirSync(path);
+      } catch {
+        throw error;
+      }
+      if (names.length === 0 ? code === 'EPERM' : !names.every(isPinName)) {
+        throw error;
+      }
+      sleepSync(20);
+    }
+  }
 }
 
 function joinName(dir: string, name: string): string {
@@ -315,6 +401,10 @@ class ProcDir implements DirRef {
 
   verify(): void {}
 
+  pin(): Pin {
+    return NO_PIN;
+  }
+
   child(name: string): DirRef | undefined {
     const fd = openDirFd(this.entry(name), true);
     return fd === undefined ? undefined : new ProcDir(fd, joinName(this.path, name));
@@ -344,6 +434,10 @@ class VolDir implements DirRef {
   }
 
   verify(): void {}
+
+  pin(): Pin {
+    return NO_PIN;
+  }
 
   child(name: string): DirRef | undefined {
     const fd = openDirFd(this.entry(name), true);
@@ -383,6 +477,60 @@ class PathDir implements DirRef {
         throw new RaceError(`${link.path} changed`);
       }
     }
+  }
+
+  /**
+   * Windows: creates `.fsguard-pin-<random>.tmp` in the directory, opened delete-on-close and
+   * unshared, and checks that it is reachable through the verified chain. While it is open NTFS
+   * refuses to rename the directory or any ancestor, nobody can move the pin away, and the
+   * directory cannot be removed, so paths below it keep naming the checked directory. A pin that
+   * landed elsewhere (the directory was swapped while it was created) vanishes when it is closed.
+   * Where no pin can be created (no create right, read-only volume) the caller's verification
+   * before and after each call remains.
+   */
+  pin(): Pin {
+    if (!IS_WINDOWS) {
+      return NO_PIN;
+    }
+    this.verify();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const name = `.fsguard-pin-${randomBytes(8).toString('hex')}.tmp`;
+      let fd: number;
+      try {
+        fd = fs.openSync(this.entry(name), C.O_CREAT | C.O_EXCL | C.O_RDWR | UV_FS_O_TEMPORARY | UV_FS_O_EXLOCK, 0o600);
+      } catch (error) {
+        const code = errnoOf(error);
+        if (code === 'EEXIST') {
+          continue;
+        }
+        if (code === 'ENOENT' || code === 'ENOTDIR') {
+          throw new RaceError(`${this.path} disappeared`);
+        }
+        return NO_PIN;
+      }
+      try {
+        const st = fs.fstatSync(fd, { bigint: true });
+        this.verify();
+        const now = lstatOrUndefined(this.entry(name));
+        if (now === undefined || !sameIdentity(now, st)) {
+          throw new RaceError(`${this.path} was replaced while it was pinned`);
+        }
+      } catch (error) {
+        closeQuietly(fd);
+        throw error;
+      }
+      let held = true;
+      return {
+        name,
+        release() {
+          if (held) {
+            held = false;
+            closeQuietly(fd);
+          }
+        },
+      };
+    }
+    return NO_PIN;
   }
 
   child(name: string): DirRef | undefined {
@@ -502,21 +650,29 @@ export function openEntrySync(dir: DirRef, name: string, flags: number, mode = 0
   if (!dir.raceFree) {
     dir.verify();
   }
-  const spec = openSpec(dir, name, flags);
-  const fd = fs.openSync(spec.path, spec.flags, mode);
+  // A new file must be created in the checked directory, not behind a swapped-in junction.
+  const pin = (flags & C.O_CREAT) !== 0 ? dir.pin() : NO_PIN;
   try {
-    const stat = fs.fstatSync(fd, { bigint: true });
-    verifyOpened(dir, name, stat);
-    return { fd, stat };
-  } catch (error) {
-    closeQuietly(fd);
-    throw error;
+    const spec = openSpec(dir, name, flags);
+    const fd = fs.openSync(spec.path, spec.flags, mode);
+    try {
+      const stat = fs.fstatSync(fd, { bigint: true });
+      verifyOpened(dir, name, stat);
+      return { fd, stat };
+    } catch (error) {
+      closeQuietly(fd);
+      throw error;
+    }
+  } finally {
+    pin.release();
   }
 }
 
 /** Removes an entry this guard just created and that turned out to be in the wrong place. */
 export function discardCreated(dir: DirRef, name: string, identity: { dev: bigint; ino: bigint }, isDir: boolean): void {
+  let pin = NO_PIN;
   try {
+    pin = dir.pin();
     const path = dir.entry(name);
     const st = lstatOrUndefined(path);
     if (st !== undefined && sameIdentity(st, identity)) {
@@ -528,6 +684,8 @@ export function discardCreated(dir: DirRef, name: string, identity: { dev: bigin
     }
   } catch {
     // Best effort: the race is reported either way.
+  } finally {
+    pin.release();
   }
 }
 

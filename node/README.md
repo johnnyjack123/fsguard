@@ -91,7 +91,7 @@ the platform (spec 8):
 | macOS (with `/.vol`) | race-free | race-free |
 | macOS without `/.vol` | verified (`O_NOFOLLOW_ANY`) | checked |
 | Linux without `/proc` | verified | checked |
-| Windows | verified | checked |
+| Windows | verified (new files: pinned) | pinned |
 
 - **race-free**: every directory is opened component by component from the root, never following
   a link, and checked against the root's identity. Operations act on names inside that directory:
@@ -102,11 +102,18 @@ the platform (spec 8):
   parent directories are checked against their recorded identities before and after. A swap is
   reported as `race-detected` before a byte is read or written, and the handle is closed. Files the
   operation created are removed when they can still be found.
+- **pinned** (Windows): before the system call the guard creates a pin file
+  `.fsguard-pin-<random>.tmp` in each directory involved, opened unshared and delete-on-close, and
+  checks that it sits in the checked directory. While a file below a directory is open, NTFS
+  refuses to rename that directory or any of its ancestors, and nobody else can open or move the
+  pin, so no junction can be swapped in. The pin disappears when it is closed, also after a crash
+  of the process. Where no pin can be created (no right to create files in the directory, a
+  read-only volume), the operation falls back to **checked**.
 - **checked** (D12): the parent directory's identity is re-verified right before and after each
   system call, and the operation's own artifacts are removed on `race-detected`. A process that
   swaps a directory inside a root for a link or junction at exactly the right moment can still
-  redirect a namespace operation. If untrusted processes can write to your roots, use the Rust or
-  C++ version there.
+  redirect a namespace operation. If untrusted processes can write to your roots and the guard
+  runs at this level, use the Rust or C++ version there.
 
 Every platform checks type and link count on the opened handle (`special-file`, `hard-link`) and
 opens without blocking, so a FIFO cannot hang the program. Volume mount points and every other
