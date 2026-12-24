@@ -619,6 +619,9 @@ right moment can still redirect a namespace operation (the 0.1.0 audit measured 
 attempt with a dedicated attacker on Linux). Programs whose roots are writable by untrusted
 processes SHOULD use another implementation. Node.js MUST treat every name-surrogate reparse point
 as a link, including volume mount points, which `fs.lstat` reports as directories.
+On Windows, libuv offers no share mode that denies only deletion, so Node.js opens in-place
+modifications without any sharing (`UV_FS_O_EXLOCK`): while it modifies a file in place or holds a
+writing stream, other programs cannot even read that file.
 
 ## 9. Audit hook and dry run
 
