@@ -416,10 +416,11 @@ bytes; in dynamically typed languages a string argument is encoded as UTF-8.
 - `copy(src, dst, options)`: copies a regular file. Option `overwrite` (default false). The
   destination is written atomically like `write`, or in place when its governing root is a file
   root (6.2). On POSIX the file written gets the source's permission bits (`mode & 0o777`); an
-  existing file root written in place keeps its own, a missing one is created with the source's
-  bits, set before the first byte is written. A directory as source: `is-a-directory`; a link as source:
-  `link-in-path`; a FIFO, socket or device as source, or as an existing destination:
-  `special-file`.
+  existing file root written in place keeps its own, a missing one is created with mode `0600`
+  and set to the source's bits with `fchmod` before the first byte is written, so it is never
+  more readable than the source, not even for a moment. A directory as source: `is-a-directory`;
+  a link as source: `link-in-path`; a FIFO, socket or device as source, or as an existing
+  destination: `special-file`.
 - `rename(src, dst, options)`: moves a file, link or directory. Option `overwrite` (default false;
   only a file or link can be replaced, never a directory). Different volumes: `cross-device`; the
   guard never falls back to copy-and-delete.
@@ -653,8 +654,9 @@ byte changes:
   component is not compared otherwise: on a case-insensitive directory the kernel may report
   another spelling of the same name. Without the lock the check is not enough: the kernel lowers
   the link count before it drops the name. The check is skipped only where `/proc` is not
-  mounted, which reading the parent's path reports with `ENOENT`. Any other failure to read
-  either path fails the check: renaming the directory's ancestors can push its path beyond
+  mounted: reading the parent's path fails with `ENOENT` and `/proc/self/fd` itself does not
+  exist (one `lstat`). Any other failure to read either path fails the check, `ENOENT` while
+  `/proc/self/fd` exists included: renaming the directory's ancestors can push its path beyond
   `PATH_MAX`, and the kernel then answers `ENAMETOOLONG`.
 - **macOS**: `fcntl(F_GETPATH)` on the file's handle MUST succeed and name an entry of the
   parent directory, as `fcntl(F_GETPATH)` on the parent's handle reports it, which sees a name
@@ -671,11 +673,14 @@ On macOS this can also refuse a harmless operation: when another name of the fil
 root is removed while the file is open, `F_GETPATH` fails. The operation fails closed, and
 repeating it succeeds.
 
-On Linux with `/proc` and on macOS this closes the window on local file systems. The Linux lock is
+On Linux with `/proc` this closes the window on local file systems: the lock orders the check
+after any removal in progress. macOS has no such lock. Whether a lookup that overlaps a removal can
+still find the name after the link count was lowered is not documented for XNU and APFS and was
+not measured, so there the checks narrow the window to a race inside the kernel. The Linux lock is
 held only by the local kernel, so on network and user-space file systems (NFS, SMB/CIFS, FUSE)
-another client or the server can remove a name without it. There, on Linux without `/proc` and on
-other POSIX systems a narrow window remains, a documented limit of every implementation. It needs
-all of the following:
+another client or the server can remove a name without it. There, on macOS (narrowed as above), on
+Linux without `/proc` and on other POSIX systems a narrow window remains, a documented limit of
+every implementation. It needs all of the following:
 
 - the process may write and search in the directory inside the root that holds the file;
 - the process may create the hard link: the outside file lies on the same file system (hard links
@@ -859,7 +864,7 @@ named like the backup is replaced, never written through) and gets the original'
 on POSIX, except when the backup's governing root is a file root: then it is written in place like
 a write to a file root (6.2), with the link count checked on the opened handle (`hard-link`) and
 without delete sharing on Windows, and it keeps its own permission bits; a missing one is created
-with the original's bits, set before the first byte is written.
+with mode `0600` and set to the original's bits with `fchmod` before the first byte is written.
 
 ### 10.4 Quotas
 
@@ -1288,7 +1293,8 @@ re-verification of the 1.0 release candidate (V1-); the mapping to vectors and w
   (V1-06).
 - In-place modifications open only the entry the decision saw; on POSIX the opened name is checked
   again after the link count, on Linux under the directory's lock (failing closed unless `/proc`
-  is missing), on macOS with a second lookup that must find a single link (N-01, final review
-  F-01, F-02).
-- A copy or backup that creates a missing file root gives it the source's permission bits (final
-  review F-05).
+  is missing, which `/proc/self/fd` itself must confirm), on macOS with a second lookup that must
+  find a single link, which narrows the window to a race inside the kernel (N-01, final review
+  F-01, F-02, N-2, N-4).
+- A copy or backup that creates a missing file root creates it with mode 0600 and gives it the
+  source's permission bits before the first byte (final review F-05, N-1).
