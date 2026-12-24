@@ -357,9 +357,15 @@ function joinName(dir: string, name: string): string {
   return dir.endsWith(sep) ? dir + name : dir + sep + name;
 }
 
+/** macOS rejects O_NOFOLLOW together with O_NOFOLLOW_ANY (EINVAL); the latter implies the former. */
+function noFollowFlags(any: boolean): number {
+  const flag = any ? oNoFollowAny() : 0;
+  return flag !== 0 ? flag : O_NOFOLLOW;
+}
+
 function openDirFd(path: string, noFollow: boolean, noFollowAny = false): number | undefined {
   try {
-    return fs.openSync(path, C.O_RDONLY | O_DIRECTORY | (noFollow ? O_NOFOLLOW : 0) | (noFollowAny ? oNoFollowAny() : 0));
+    return fs.openSync(path, C.O_RDONLY | O_DIRECTORY | (noFollow ? noFollowFlags(noFollowAny) : 0));
   } catch (error) {
     const code = errnoOf(error);
     if (code === 'ENOENT') {
@@ -671,10 +677,7 @@ function closeQuietly(fd: number): void {
 
 /** Flags and path for opening the entry `name` of `dir` without following a link. */
 export function openSpec(dir: DirRef, name: string, flags: number): { path: string; flags: number } {
-  let extra = O_NOFOLLOW | O_NONBLOCK;
-  if (!dir.raceFree && IS_MAC) {
-    extra |= oNoFollowAny();
-  }
+  const extra = O_NONBLOCK | noFollowFlags(!dir.raceFree && IS_MAC);
   return { path: dir.openPath(name), flags: flags | extra };
 }
 
