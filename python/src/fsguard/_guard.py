@@ -1386,16 +1386,35 @@ class Guard:
                 return int(d.open(name, flags | os.O_CREAT | os.O_EXCL, 0o666))
             except FileExistsError:
                 raise _Rejected("race-detected", f"{name!r} appeared after the check") from None
+            except _Rejected as exc:
+                # Dir.open reports a link that appeared at the name as link-in-path; any entry
+                # that appeared after the decision saw none is a race (spec 8).
+                if exc.code == "link-in-path":
+                    raise _Rejected("race-detected", f"{name!r} appeared after the check") from None
+                raise
         return int(d.open(name, flags, check_links=True, expect=expected.ident))
 
     def _write_in_place(
-        self, d: Any, name: str, chunks: Iterable[bytes], expected: Stat | None, fsync: bool
+        self,
+        d: Any,
+        name: str,
+        chunks: Iterable[bytes],
+        expected: Stat | None,
+        fsync: bool,
+        mode: int | None = None,
     ) -> None:
+        """Write a whole file root in place (6.2); an existing one keeps its mode.
+
+        A copy or backup that creates its file root passes the source's ``mode`` (6.3, 10.3),
+        set before the first byte so the file is never more readable than its source.
+        """
         # Opened without O_TRUNC: type, link count and identity are checked before truncating.
         fd = self._open_in_place(d, name, os.O_WRONLY | _O_BINARY, expected)
         with os.fdopen(fd, "wb") as f:
             if expected is not None:
                 f.truncate(0)
+            elif mode is not None:
+                B.fchmod(f.fileno(), mode)
             for chunk in chunks:
                 f.write(chunk)
             f.flush()
@@ -1544,7 +1563,12 @@ class Guard:
             d, name = self._open_parent(t)
             with d:
                 current = d.stat(name)
+                in_place = t.root.is_file or not atomic
                 if current is not None:
+                    if in_place and t.st is None:
+                        # In place, any entry that appeared where the decision saw none is a
+                        # race, a link too (spec 8).
+                        raise _Rejected("race-detected", f"{name!r} appeared after the check")
                     if not overwrite:
                         raise FileExistsError(17, "already exists")
                     if current.kind == "dir":
@@ -1555,7 +1579,7 @@ class Guard:
                         raise _Rejected("special-file")
                 if plan.backup is not None and current is not None:
                     self._write_backup(d, name, plan.backup)
-                if t.root.is_file or not atomic:
+                if in_place:
                     self._write_in_place(d, name, [payload], t.st, fsync)
                 else:
                     # Replacing needs modify: a file that appeared after a create-only
@@ -1580,7 +1604,7 @@ class Guard:
             bd, bname = self._open_parent(bak)
             with bd:
                 if bak.root.is_file:
-                    self._write_in_place(bd, bname, chunks, bak.st, True)
+                    self._write_in_place(bd, bname, chunks, bak.st, True, mode)
                 else:
                     self._atomic_write(bd, bname, chunks, replace=True, fsync=True, mode=mode)
 
@@ -1669,6 +1693,10 @@ class Guard:
                 with dd:
                     current = dd.stat(dname)
                     if current is not None:
+                        if t.root.is_file and t.st is None:
+                            # In place, any entry that appeared where the decision saw none is
+                            # a race, a link too (spec 8).
+                            raise _Rejected("race-detected", f"{dname!r} appeared after the check")
                         if not overwrite:
                             raise FileExistsError(17, "already exists")
                         if current.kind == "link":
@@ -1676,7 +1704,7 @@ class Guard:
                         if current.kind == "other":
                             raise _Rejected("special-file")
                     if t.root.is_file:
-                        self._write_in_place(dd, dname, chunks, t.st, True)
+                        self._write_in_place(dd, dname, chunks, t.st, True, mode)
                     else:
                         replace = overwrite and bool(t.root.perms & Perm.MODIFY)
                         self._atomic_write(

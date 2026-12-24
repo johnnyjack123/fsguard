@@ -142,9 +142,13 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
         _lock_dir(dir_fd)
         try:
             parent = os.readlink(b"/proc/self/fd/%d" % dir_fd)
-        except OSError:
+        except FileNotFoundError:
             # Without /proc the name cannot be checked: a documented residual window.
             return
+        except OSError as exc:
+            # Fails closed: renaming the directory's ancestors can push its path past PATH_MAX
+            # (ENAMETOOLONG) although /proc is mounted.
+            raise _Rejected("race-detected", f"cannot read the directory's path: {exc}") from None
         try:
             actual = os.readlink(b"/proc/self/fd/%d" % fd)
         except OSError:
@@ -157,9 +161,11 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
         if not rest or b"/" in rest or removed:
             raise _Rejected("race-detected", "the opened name was removed or moved")
     elif IS_MACOS:
-        # F_GETPATH sees a name moved to another directory, but keeps reporting the last path of
-        # an open file after its name was removed: the name is also looked up again. Only the
-        # directory part of F_GETPATH is compared: APFS may report the name in another case or form.
+        # Which name F_GETPATH reports once the opened name was removed is not documented (APFS:
+        # ENOENT while another name exists, another of the file's names, or the old path once it
+        # has none), so the name is also looked up again and must be the file's only name. Only
+        # the directory part of F_GETPATH is compared: APFS may report the name in another case or
+        # form.
         opened = _getpath_raw(fd)
         where = _getpath_raw(dir_fd)
         if opened is None or where is None or b"/" not in opened:
@@ -172,7 +178,7 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
             handle = os.fstat(fd)
         except OSError:
             raise _Rejected("race-detected", "the opened name was removed") from None
-        if (named.st_dev, named.st_ino) != (handle.st_dev, handle.st_ino):
+        if (named.st_dev, named.st_ino) != (handle.st_dev, handle.st_ino) or named.st_nlink != 1:
             raise _Rejected("race-detected", "the opened name now names another entry")
 
 

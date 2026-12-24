@@ -390,6 +390,25 @@ def test_in_place_creation_refuses_a_file_that_appeared(sandbox: str, op: str) -
     assert _read(target) == "appeared"
 
 
+@pytest.mark.parametrize("op", sorted(_MISSING))
+def test_in_place_creation_refuses_a_link_that_appeared(sandbox: str, op: str) -> None:
+    os.mkdir(os.path.join(sandbox, "w"))
+    outside = _file(os.path.join(sandbox, "outside.txt"), "outside")
+    target = os.path.join(sandbox, "w", "new.txt")
+    try:
+        os.symlink(outside, os.path.join(sandbox, "probe"))
+    except OSError:
+        pytest.skip("creating symbolic links needs a privilege here")
+    guard = Guard()
+    guard.add_root(os.path.join(sandbox, "w"), READ_WRITE)
+    _after_decision(guard, lambda: os.symlink(outside, target))
+    with pytest.raises(FsGuardError) as info:
+        _MISSING[op](guard, target)
+    # Any entry that appears where the decision saw none is a race (spec 8), a link too.
+    assert info.value.code == "race-detected"
+    assert _read(outside) == "outside"
+
+
 def test_file_root_modifications_refuse_a_replaced_file(sandbox: str) -> None:
     target = _file(os.path.join(sandbox, "f", "a.txt"), "checked")
     source = _file(os.path.join(sandbox, "s", "s.txt"), "source")
@@ -449,7 +468,18 @@ def test_name_check_sees_a_removed_or_moved_name(sandbox: str) -> None:
             assert info.value.code == "race-detected"
             os.rename(moved, path)
             _check_name_in_place(dir_fd, fd, "a.txt")
-            # macOS keeps reporting the removed name through F_GETPATH.
+            # A second name outside: macOS refuses it by the link count of the second lookup,
+            # whatever F_GETPATH reports; Linux leaves link counts to the check on the handle.
+            outside = os.path.join(sandbox, "outside.txt")
+            os.link(path, outside)
+            if sys.platform == "darwin":
+                with pytest.raises(_Rejected) as info:
+                    _check_name_in_place(dir_fd, fd, "a.txt")
+                assert info.value.code == "race-detected"
+            else:
+                _check_name_in_place(dir_fd, fd, "a.txt")
+            os.remove(outside)
+            # APFS keeps reporting the removed name through F_GETPATH once no name is left.
             os.remove(path)
             with pytest.raises(_Rejected) as info:
                 _check_name_in_place(dir_fd, fd, "a.txt")
@@ -458,6 +488,45 @@ def test_name_check_sees_a_removed_or_moved_name(sandbox: str) -> None:
             with pytest.raises(_Rejected) as info:
                 _check_name_in_place(dir_fd, fd, "a.txt")
             assert info.value.code == "race-detected"
+        finally:
+            os.close(fd)
+            os.close(dir_fd)
+
+
+def test_name_check_fails_closed_when_the_directory_path_is_too_long(sandbox: str) -> None:
+    if not sys.platform.startswith("linux"):
+        pytest.skip("the directory's path is read through /proc on Linux only")
+    else:
+        from fsguard._errors import _Rejected
+        from fsguard._posix import _check_name_in_place
+
+        # Ancestors renamed after the open can push the directory's path past PATH_MAX, so that
+        # reading it through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8).
+        levels = 17
+
+        def short(i: int) -> str:
+            return os.path.join(sandbox, *[f"c{j}" for j in range(i + 1)])
+
+        def long(i: int) -> str:
+            return f"{i:02d}" + "l" * 253
+
+        path = _file(os.path.join(short(levels - 1), "f.txt"))
+        dir_fd = os.open(short(levels - 1), os.O_RDONLY | os.O_DIRECTORY)
+        fd = os.open(path, os.O_WRONLY)
+        try:
+            _check_name_in_place(dir_fd, fd, "f.txt")
+            # Bottom up, so every path renamed is still short.
+            for i in reversed(range(levels)):
+                os.rename(short(i), os.path.join(os.path.dirname(short(i)), long(i)))
+            try:
+                with pytest.raises(_Rejected) as info:
+                    _check_name_in_place(dir_fd, fd, "f.txt")
+                assert info.value.code == "race-detected"
+            finally:
+                at = sandbox
+                for i in range(levels):
+                    os.rename(os.path.join(at, long(i)), os.path.join(at, f"c{i}"))
+                    at = os.path.join(at, f"c{i}")
         finally:
             os.close(fd)
             os.close(dir_fd)
