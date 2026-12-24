@@ -1907,7 +1907,9 @@ class Guard:
         """Open a file through the guard (spec 6.5); binary unless ``mode`` lacks ``b``.
 
         The file is opened without blocking and without truncation; its type and, for writing
-        modes, its link count are checked on the descriptor before mode ``w`` truncates.
+        modes, its link count are checked on the descriptor before mode ``w`` truncates. On
+        Windows a file opened in a writing mode cannot be deleted or renamed, by this guard or
+        any other program, until the returned stream is closed (spec 8).
         """
         base, binary = _parse_mode(mode)
         plan = self._authorize("open", path, mode=base)

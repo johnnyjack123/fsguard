@@ -35,6 +35,14 @@ Errors are `fsguard.FsGuardError` subclasses with a stable `code` (`outside-root
 `permission-missing`, `denied-by-pattern`, …); `AccessDenied` is also a `PermissionError`,
 `NotFound` a `FileNotFoundError`.
 
+On Windows, in-place writes (`append`, `open` in a writing mode, `write` with `atomic=False` or on
+a file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so
+nobody can remove the opened hard link before its link count is read; a stream from `open` in a
+writing mode keeps its file from being deleted or renamed until it is closed. Linux and macOS
+cannot keep the name in place: a process that hard-links a file into a root and unlinks it right
+after the open can still redirect an in-place write (specification section 8, "Hard links on
+POSIX").
+
 ## Test your configuration
 
 `fsguard.testing` attacks a mirror of a guard's configuration (sibling and parent paths, links,

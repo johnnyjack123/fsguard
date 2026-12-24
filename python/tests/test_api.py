@@ -17,6 +17,7 @@ from fsguard import (
     AccessDenied,
     AlreadyExists,
     Event,
+    FileSystemError,
     FsGuardError,
     Guard,
     InvalidPath,
@@ -653,3 +654,40 @@ def test_delete_tree_never_follows_links(sandbox: str, root: str) -> None:
     guard.delete_tree(tree)
     assert not os.path.exists(tree)
     assert _read(victim) == "keep"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="delete sharing exists only on Windows")
+def test_writing_streams_keep_their_name_on_windows(sandbox: str, root: str) -> None:
+    """Spec 8: an in-place modification holds its file without delete sharing on Windows.
+
+    The opened hard link can then not be removed between the open and the link-count check.
+    Delete sharing is checked per name: the outside name stays removable, which only leaves the
+    file inside the root.
+    """
+    path = _file(os.path.join(root, "a.txt"), "inside")
+    outside = os.path.join(sandbox, "outside.txt")
+    guard = Guard()
+    guard.add_root(root, READ_WRITE)
+    os.link(path, outside)
+    for mode in ("r+b", "wb", "ab"):
+        with pytest.raises(AccessDenied) as denied:
+            guard.open(path, mode)
+        assert denied.value.code == "hard-link", mode
+    os.remove(outside)
+    fresh = os.path.join(root, "fresh.txt")
+    for mode, target in (("r+b", path), ("wb", path), ("ab", path), ("xb", fresh)):
+        with guard.open(target, mode):
+            with pytest.raises(PermissionError) as busy:
+                os.remove(target)
+            assert getattr(busy.value, "winerror", None) == 32, f"{mode}: sharing violation"
+            with pytest.raises(OSError):
+                os.rename(target, os.path.join(root, "b.txt"))
+            with pytest.raises(FileSystemError) as own:
+                guard.delete_file(target)
+            assert own.value.code == "io-error", f"{mode}: the guard's own delete waits too"
+        assert os.path.exists(target), mode
+    os.link(path, outside)
+    with guard.open(path, "rb"):
+        os.remove(outside)
+        os.remove(path)
+    assert not os.path.exists(path)

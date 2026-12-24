@@ -133,6 +133,8 @@ FILE_READ_ATTRIBUTES = 0x80
 FILE_WRITE_ATTRIBUTES = 0x100
 FILE_LIST_DIRECTORY = 0x1
 SHARE_ALL = 0x1 | 0x2 | 0x4
+# Read and write sharing only: nobody can remove or rename the opened name while it is held.
+SHARE_KEEP_NAME = 0x1 | 0x2
 OPEN_EXISTING = 3
 FLAG_BACKUP_SEMANTICS = 0x02000000
 FLAG_OPEN_REPARSE_POINT = 0x00200000
@@ -368,7 +370,12 @@ def _delete_handle(h: int) -> None:
 
 
 def _nt_open(
-    parent: int, name: str, access: int, disposition: int, options: int = 0
+    parent: int,
+    name: str,
+    access: int,
+    disposition: int,
+    options: int = 0,
+    share: int = SHARE_ALL,
 ) -> tuple[int, bool]:
     """Open ``name`` inside the directory ``parent`` without following a reparse point.
 
@@ -393,7 +400,7 @@ def _nt_open(
         ctypes.byref(iosb),
         None,
         FILE_ATTRIBUTE_NORMAL,
-        SHARE_ALL,
+        share,
         disposition,
         options
         | FILE_SYNCHRONOUS_IO_NONALERT
@@ -562,10 +569,15 @@ class Dir:
         return out
 
     def _child(
-        self, name: str, access: int, disposition: int = FILE_OPEN, options: int = 0
+        self,
+        name: str,
+        access: int,
+        disposition: int = FILE_OPEN,
+        options: int = 0,
+        share: int = SHARE_ALL,
     ) -> tuple[int, bool, int, int]:
         """Open a child relative to this handle; returns handle, created, attributes, tag."""
-        h, created = _nt_open(self.handle, name, access, disposition, options)
+        h, created = _nt_open(self.handle, name, access, disposition, options, share)
         try:
             attrs, tag = _tag(h)
             if not _is_surrogate(attrs, tag):
@@ -639,7 +651,13 @@ class Dir:
         if create:
             # Lets a file created here be removed again through its handle if it turns out wrong.
             access |= DELETE
-        h, created, attrs, tag = self._child(name, access, disposition)
+        # Without delete sharing nobody can remove or rename the opened name while it is held:
+        # removing a hard link right after the open would otherwise lower the link count read
+        # below to 1 while the file keeps its name outside the root (spec 8). NTFS checks delete
+        # sharing per name, so other names of the file stay removable; that only leaves the file
+        # with this name.
+        share = SHARE_ALL if accmode == os.O_RDONLY else SHARE_KEEP_NAME
+        h, created, attrs, tag = self._child(name, access, disposition, share=share)
         try:
             if _is_surrogate(attrs, tag):
                 raise _Rejected("link-in-path", f"{name!r} is a link")

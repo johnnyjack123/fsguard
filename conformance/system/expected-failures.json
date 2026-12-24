@@ -1,26 +1,7 @@
 {
   "$comment": "Vectors of the tier-2 suite known to fail per language and platform (format and XFAIL/XPASS rules as conformance/expected-failures.json; see conformance/system/README.md). Unlike tier 1, a release may keep entries here, but only documented limits, each tied to a decision in docs/AUDIT-FIXES.md (D12: Node.js namespace operations are checked, not verified); every other entry is a bug to fix before the release. Regenerate it from CI logs with python conformance/system/run.py --xfail-from-logs LOG... --write.",
   "rust": {},
-  "python": {
-    "system/race-extra/hardlink-unlink/append": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-a": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-rplus": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/open-w": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/write-backup-file-root": [
-      "windows"
-    ],
-    "system/race-extra/hardlink-unlink/write-nonatomic": [
-      "windows"
-    ]
-  },
+  "python": {},
   "node": {
     "system/race-extra/dst-symlink/copy": [
       "macos"
