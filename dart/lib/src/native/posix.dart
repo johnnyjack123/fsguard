@@ -440,19 +440,19 @@ Uint8List? _fcntlPath(int fd) {
 }
 
 /// What `/proc/self/fd/<fd>` reads, as raw bytes; null if it cannot be read (no /proc).
-Uint8List? _procFdPath(int fd) {
+(Uint8List?, int) _procFdPath(int fd) {
   final readlink = _readlink;
-  if (readlink == null) return null;
+  if (readlink == null) return (null, 0);
   return scoped((s) {
     final link = s.utf8z('/proc/self/fd/$fd');
     for (var size = 4096; size <= 1 << 16; size *= 4) {
       final buf = s.alloc<Uint8>(size);
       final n = readlink(link, buf, size);
-      if (n < 0) return null;
+      if (n < 0) return (null, _errno());
       // readlink truncates silently: a full buffer may hold only part of the path.
-      if (n < size) return Uint8List.fromList(buf.asTypedList(n));
+      if (n < size) return (Uint8List.fromList(buf.asTypedList(n)), 0);
     }
-    return null;
+    return (null, 0);
   });
 }
 
@@ -510,12 +510,21 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
     // Without the lock the check is not enough: the kernel lowers the link count before it
     // drops the name.
     _lockDir(dirFd, full);
-    final dir = _procFdPath(dirFd);
-    if (dir == null) return;
+    final (dir, dirError) = _procFdPath(dirFd);
+    if (dir == null) {
+      // Only a missing /proc skips the check. Any other failure fails closed: renaming the
+      // directory's ancestors can push its path past PATH_MAX (ENAMETOOLONG).
+      if (dirError == _C.enoent) return;
+      throw Rejected(
+          'race-detected',
+          'cannot read the path of the directory (errno $dirError)',
+          full,
+          dirError == 0 ? null : dirError);
+    }
     final prefix = dir.length == 1 && dir[0] == 0x2F ? dir : [...dir, 0x2F];
     // A removed name reads with the suffix " (deleted)", a renamed one with its new path. The
     // component itself is not compared: a casefold directory may report another spelling.
-    final got = _procFdPath(fd);
+    final (got, _) = _procFdPath(fd);
     if (got == null ||
         got.length <= prefix.length ||
         !_bytesEqual(got.sublist(0, prefix.length), prefix)) {
@@ -528,8 +537,9 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
       throw _nameMoved(full);
     }
   } else if (_apple) {
-    // F_GETPATH sees a name moved to another directory but keeps reporting the last path of an
-    // open file after its name was removed, so the name is also looked up again. Only the
+    // Which name F_GETPATH reports once the opened name was removed is not documented (APFS:
+    // ENOENT while another name exists, another of the file's names, or the old path once it has
+    // none), so the name is also looked up again and must be the file's only name. Only the
     // directory part of F_GETPATH is compared: APFS may report the last component in another
     // case or normalization.
     final got = _fcntlPath(fd);
@@ -541,7 +551,7 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
     if (!_bytesEqual(parent, dir)) throw _nameMoved(full);
     final named = _statAt(dirFd, name);
     final opened = _statAt(fd, '');
-    if (named?.id == null || named!.id != opened?.id) {
+    if (named?.id == null || named!.id != opened?.id || named.nlink != 1) {
       throw _nameMoved(full);
     }
   }

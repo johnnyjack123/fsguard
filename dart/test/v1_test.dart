@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:fsguard/fsguard.dart';
 import 'package:fsguard/src/catalogue.dart';
+import 'package:fsguard/src/errors.dart';
+import 'package:fsguard/src/native/backend.dart';
 import 'package:fsguard/testing.dart';
 import 'package:test/test.dart';
 
@@ -226,4 +228,66 @@ void main() {
     expect(error.toString(), contains('escape: read'));
     expect(identical(error.report, report), isTrue);
   });
+
+  // Ancestors renamed after the open can push the directory's path past PATH_MAX, so that
+  // reading it through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8): the
+  // name check must fail closed then, not treat the failure like a missing /proc.
+  test('the name check fails closed when the directory path is too long', () {
+    const levels = 17;
+    String short(int i) =>
+        [sandbox, for (var j = 0; j <= i; j++) 'c$j'].join('/');
+    String long(int i) => '${i.toString().padLeft(2, '0')}${'l' * 253}';
+    final deep = short(levels - 1);
+    file('$deep/f.txt');
+    final dir = backend.openTrustedDir(deep);
+    try {
+      final flags = OpenFlags(
+          write: true,
+          checkLinks: true,
+          expect: dir.stat('f.txt')!.id,
+          checkName: true);
+      dir.open('f.txt', flags).close();
+      // Bottom up, so every path renamed is still short; top down back for the same reason.
+      for (var i = levels - 1; i >= 0; i--) {
+        final from = Directory(short(i));
+        from.renameSync('${from.parent.path}/${long(i)}');
+      }
+      try {
+        expect(
+            () => dir.open('f.txt', flags),
+            throwsA(isA<Rejected>()
+                .having((e) => e.code, 'code', 'race-detected')));
+      } finally {
+        var at = sandbox;
+        for (var i = 0; i < levels; i++) {
+          Directory('$at/${long(i)}').renameSync('$at/c$i');
+          at = '$at/c$i';
+        }
+      }
+    } finally {
+      dir.close();
+    }
+  }, testOn: 'linux');
+
+  // F_GETPATH reports the opened path while the file has another name, so only the link count of
+  // the second lookup shows that the opened file also lives outside (spec 8).
+  test('the name check refuses a file with another name', () {
+    final inside = at('in');
+    file('$inside/f.txt');
+    final dir = backend.openTrustedDir(inside);
+    try {
+      const flags = OpenFlags(write: true, checkName: true);
+      dir.open('f.txt', flags).close();
+      // dart:io has no hard links.
+      final result =
+          Process.runSync('ln', ['$inside/f.txt', '$sandbox/outside.txt']);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+          () => dir.open('f.txt', flags),
+          throwsA(
+              isA<Rejected>().having((e) => e.code, 'code', 'race-detected')));
+    } finally {
+      dir.close();
+    }
+  }, testOn: 'mac-os');
 }

@@ -1631,11 +1631,18 @@ final class Guard {
     }
   }
 
+  /// Writes a whole file root in place (spec 6.2); an existing one keeps its mode. A copy or
+  /// backup that creates its file root passes the source's [mode] (spec 6.3, 10.3), set before
+  /// the first byte so the file is never more readable than its source.
   void _writeInPlace(NativeDir d, String name, Iterable<List<int>> chunks,
-      {required StatInfo? seen, required bool fsync}) {
+      {required StatInfo? seen, required bool fsync, int? mode}) {
     final f = _openInPlace(d, name, seen, write: true);
     try {
-      if (seen != null) f.truncate(0);
+      if (seen != null) {
+        f.truncate(0);
+      } else if (mode != null) {
+        f.chmod(mode);
+      }
       for (final chunk in chunks) {
         f.write(chunk);
       }
@@ -1852,7 +1859,8 @@ final class Guard {
       final (bd, bname) = _openParent(bak);
       try {
         if (bak.root.isFile) {
-          _writeInPlace(bd, bname, _chunksOf(src), seen: bak.st, fsync: true);
+          _writeInPlace(bd, bname, _chunksOf(src),
+              seen: bak.st, fsync: true, mode: mode);
         } else {
           _atomicWrite(bd, bname, _chunksOf(src),
               replace: true, fsync: true, mode: mode);
@@ -1965,7 +1973,8 @@ final class Guard {
             }
           }
           if (t.root.isFile) {
-            _writeInPlace(dd, dname, _chunksOf(f), seen: t.st, fsync: true);
+            _writeInPlace(dd, dname, _chunksOf(f),
+                seen: t.st, fsync: true, mode: mode);
           } else {
             final replace = overwrite && t.root.perms.contains(Perms.modify);
             _atomicWrite(dd, dname, _chunksOf(f),
