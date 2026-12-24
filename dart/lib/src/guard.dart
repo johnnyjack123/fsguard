@@ -1603,7 +1603,10 @@ final class Guard {
   /// for a file that is gone), before a byte changes. Nothing truncates here: callers do that
   /// once the checks have passed.
   NativeFile _openInPlace(NativeDir d, String name, StatInfo? seen,
-      {bool read = false, bool write = false, bool append = false}) {
+      {bool read = false,
+      bool write = false,
+      bool append = false,
+      int createMode = 0x1b6}) {
     if (seen != null) {
       // A file gone meanwhile fails with not-found; nothing is created in its place.
       return d.open(
@@ -1624,7 +1627,8 @@ final class Guard {
               write: write,
               append: append,
               create: true,
-              exclusive: true));
+              exclusive: true,
+              mode: createMode));
     } on Rejected catch (r) {
       if (r.code != 'already-exists' && r.code != 'link-in-path') rethrow;
       throw Rejected('race-detected', 'an entry appeared at the name', r.path);
@@ -1632,11 +1636,13 @@ final class Guard {
   }
 
   /// Writes a whole file root in place (spec 6.2); an existing one keeps its mode. A copy or
-  /// backup that creates its file root passes the source's [mode] (spec 6.3, 10.3), set before
-  /// the first byte so the file is never more readable than its source.
+  /// backup that creates its file root passes the source's [mode] (spec 6.3, 10.3): the file is
+  /// created with 0600 and gets that mode before the first byte, so it is never more readable
+  /// than its source, not even for a moment.
   void _writeInPlace(NativeDir d, String name, Iterable<List<int>> chunks,
       {required StatInfo? seen, required bool fsync, int? mode}) {
-    final f = _openInPlace(d, name, seen, write: true);
+    final f = _openInPlace(d, name, seen,
+        write: true, createMode: mode == null ? 0x1b6 : 0x180);
     try {
       if (seen != null) {
         f.truncate(0);

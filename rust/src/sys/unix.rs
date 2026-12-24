@@ -581,6 +581,12 @@ fn open_in(dir: &OwnedFd, name_os: &OsStr, spec: &OpenSpec) -> io::Result<(File,
     Ok((File::from(fd), inf, created))
 }
 
+/// Whether /proc is not mounted: /proc/self/fd itself does not exist.
+#[cfg(target_os = "linux")]
+fn proc_missing() -> bool {
+    matches!(std::fs::symlink_metadata("/proc/self/fd"), Err(e) if e.kind() == io::ErrorKind::NotFound)
+}
+
 /// Whether `file`, opened through `name` in `dir`, still has that name (spec 8, "Hard links on
 /// POSIX"). A process could link a file from outside the roots in at `name` and remove the link
 /// right after the open: the count read on the handle is then 1 while the write would land in
@@ -602,10 +608,11 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> 
     }
     let parent = match std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd())) {
         Ok(parent) => parent,
-        // Only a missing /proc skips the check, a documented limit (spec 8). Any other failure
-        // fails closed: a process that renames the directory's ancestors can push its path past
-        // PATH_MAX, and the read then fails with ENAMETOOLONG.
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        // Only a missing /proc skips the check, a documented limit (spec 8): the read fails with
+        // ENOENT and /proc/self/fd itself does not exist. Any other failure fails closed: a
+        // process that renames the directory's ancestors can push its path past PATH_MAX, and
+        // the read then fails with ENAMETOOLONG.
+        Err(e) if e.kind() == io::ErrorKind::NotFound && proc_missing() => return Ok(()),
         Err(_) => {
             return Err(race(
                 "the path of the opened file's directory could not be read",

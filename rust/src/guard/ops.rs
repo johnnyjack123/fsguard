@@ -19,6 +19,10 @@ fn read_spec() -> OpenSpec {
     }
 }
 
+/// Mode of a file root that a copy or backup creates: private until it gets the source's bits,
+/// not even readable for a moment by others (spec 6.2).
+const PRIVATE_NEW: u32 = 0o600;
+
 fn write_spec(create: Create, append: bool, mode: u32) -> OpenSpec {
     OpenSpec {
         read: false,
@@ -33,12 +37,13 @@ fn write_spec(create: Create, append: bool, mode: u32) -> OpenSpec {
 /// Opens the target of an in-place modification as the decision saw it (spec 8): an existing
 /// file without creating one (gone by now: not-found) and only while it is still the checked file
 /// at the checked name, a missing one only exclusively, so that nothing that appears meanwhile is
-/// taken over.
+/// taken over. `mode` is the mode a missing file is created with.
 fn open_in_place(
     loc: &Loc,
     seen: Option<&Info>,
     read: bool,
     append: bool,
+    mode: u32,
 ) -> io::Result<(File, Info, bool)> {
     let expect = match seen {
         Some(i) => Some(i.id.ok_or_else(|| sys::race("the checked file has no identity"))?),
@@ -52,7 +57,7 @@ fn open_in_place(
     let spec = OpenSpec {
         read,
         expect,
-        ..write_spec(create, append, 0o666)
+        ..write_spec(create, append, mode)
     };
     match sys::open_file(loc, &spec) {
         Err(e) if seen.is_none() && e.kind() == io::ErrorKind::AlreadyExists => {
@@ -63,8 +68,8 @@ fn open_in_place(
 }
 
 /// A copy or backup that creates its file root gives it the source's permission bits, like every
-/// file a copy writes (spec 6.3, 10.3); set before the first byte, so the file is never more
-/// readable than its source.
+/// file a copy writes (spec 6.3, 10.3). The file is created with [`PRIVATE_NEW`] and gets the
+/// source's bits before the first byte, so it is never more readable than its source.
 fn chmod_created(f: &File, mode: u32) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -611,8 +616,9 @@ impl Guard {
             let old_bak = b.info.as_ref().map_or(0, |i| i.size);
             if b.t.root.is_file {
                 // A backup that is itself a file root has no siblings for a temporary file.
-                let (mut out, info, created) = open_in_place(&b.loc, b.info.as_ref(), false, false)
-                    .map_err(|e| b.io(op, e))?;
+                let (mut out, info, created) =
+                    open_in_place(&b.loc, b.info.as_ref(), false, false, PRIVATE_NEW)
+                        .map_err(|e| b.io(op, e))?;
                 if !created && info.nlink > 1 {
                     return Err(b.fail(Code::HardLink, op));
                 }
@@ -631,7 +637,8 @@ impl Guard {
         }
         if c.t.root.is_file || !opts.atomic {
             let (mut f, info, created) =
-                open_in_place(&c.loc, c.info.as_ref(), false, false).map_err(|e| c.io(op, e))?;
+                open_in_place(&c.loc, c.info.as_ref(), false, false, 0o666)
+                    .map_err(|e| c.io(op, e))?;
             if !created && info.nlink > 1 {
                 return Err(c.fail(Code::HardLink, op));
             }
@@ -692,7 +699,7 @@ impl Guard {
             _ => {}
         }
         let (mut f, info, created) =
-            open_in_place(&c.loc, c.info.as_ref(), false, true).map_err(|e| c.io(op, e))?;
+            open_in_place(&c.loc, c.info.as_ref(), false, true, 0o666).map_err(|e| c.io(op, e))?;
         if info.kind == Kind::Dir {
             return Err(c.fail(Code::IsADirectory, op));
         }
@@ -787,8 +794,9 @@ impl Guard {
         };
         let (mut f, sinfo) = open_regular(op, &a).map_err(|e| e.with_target(Some(&b.t.r.n)))?;
         if b.t.root.is_file {
-            let (mut out, info, created) = open_in_place(&b.loc, b.info.as_ref(), false, false)
-                .map_err(|e| pair_io(op, &a, &b, e))?;
+            let (mut out, info, created) =
+                open_in_place(&b.loc, b.info.as_ref(), false, false, PRIVATE_NEW)
+                    .map_err(|e| pair_io(op, &a, &b, e))?;
             if !created && info.nlink > 1 {
                 return Err(pair_fail(op, &a, &b, Code::HardLink));
             }
@@ -1209,10 +1217,10 @@ impl Guard {
         let opened = match mode {
             OpenMode::Read => sys::open_file(&c.loc, &read_spec()),
             OpenMode::Write | OpenMode::CreateNew => {
-                open_in_place(&c.loc, c.info.as_ref(), false, false)
+                open_in_place(&c.loc, c.info.as_ref(), false, false, 0o666)
             }
-            OpenMode::Append => open_in_place(&c.loc, c.info.as_ref(), false, true),
-            OpenMode::ReadWrite => open_in_place(&c.loc, c.info.as_ref(), true, false),
+            OpenMode::Append => open_in_place(&c.loc, c.info.as_ref(), false, true, 0o666),
+            OpenMode::ReadWrite => open_in_place(&c.loc, c.info.as_ref(), true, false, 0o666),
         };
         let (f, info, created) = opened.map_err(|e| c.io(op, e))?;
         if info.kind == Kind::Dir {

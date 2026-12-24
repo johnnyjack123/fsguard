@@ -499,6 +499,15 @@ void _lockDir(int dirFd, String full) => scoped((s) {
       }
     });
 
+/// Whether /proc is not mounted: /proc/self/fd itself does not exist.
+bool _procMissing() {
+  try {
+    return _rawStatAt(_C.atFdcwd, '/proc/self/fd') == null;
+  } on Object {
+    return false;
+  }
+}
+
 /// Checks that the name [name] in the directory [dirFd], through which [fd] was opened, is
 /// still in place (spec 8, "Hard links on POSIX").
 ///
@@ -512,9 +521,10 @@ void _checkOpenedName(int dirFd, int fd, String name, String full) {
     _lockDir(dirFd, full);
     final (dir, dirError) = _procFdPath(dirFd);
     if (dir == null) {
-      // Only a missing /proc skips the check. Any other failure fails closed: renaming the
-      // directory's ancestors can push its path past PATH_MAX (ENAMETOOLONG).
-      if (dirError == _C.enoent) return;
+      // Only a missing /proc skips the check: the read fails with ENOENT and /proc/self/fd
+      // itself does not exist. Any other failure fails closed: renaming the directory's
+      // ancestors can push its path past PATH_MAX (ENAMETOOLONG).
+      if (dirError == _C.enoent && _procMissing()) return;
       throw Rejected(
           'race-detected',
           'cannot read the path of the directory (errno $dirError)',

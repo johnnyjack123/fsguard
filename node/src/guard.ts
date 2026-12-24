@@ -521,9 +521,9 @@ function retryBusySync<T>(open: () => T): T {
  * exclusively; if the name exists by then, something appeared after the check (spec 8), and the
  * guard never falls back to opening it.
  */
-function openExclusive(dir: DirRef, name: string, flags: number, create: boolean): { fd: number; stat: Stat } {
+function openExclusive(dir: DirRef, name: string, flags: number, create: boolean, createMode: number): { fd: number; stat: Stat } {
   try {
-    return openEntrySync(dir, name, flags, 0o666);
+    return openEntrySync(dir, name, flags, createMode);
   } catch (error) {
     if (create && errnoOf(error) === 'EEXIST') {
       throw new RaceError(`${dir.entry(name)} appeared after the check`);
@@ -2286,11 +2286,11 @@ export class Guard {
   }
 
   /**
-   * Opens an existing file for an in-place change, or creates it, and checks the handle. On
-   * Windows the file is opened unshared until it is closed (see IN_PLACE).
+   * Opens an existing file for an in-place change, or creates it with `createMode`, and checks the
+   * handle. On Windows the file is opened unshared until it is closed (see IN_PLACE).
    */
-  private openInPlace(evaluation: Evaluation, dir: DirRef, name: string, flags: number, expected: Stat | undefined, create: boolean): { fd: number; stat: Stat } {
-    const opened = retryBusySync(() => openExclusive(dir, name, flags | IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0), create));
+  private openInPlace(evaluation: Evaluation, dir: DirRef, name: string, flags: number, expected: Stat | undefined, create: boolean, createMode = 0o666): { fd: number; stat: Stat } {
+    const opened = retryBusySync(() => openExclusive(dir, name, flags | IN_PLACE | (create ? C.O_CREAT | C.O_EXCL : 0), create, createMode));
     try {
       if (!create) {
         this.checkHandle(evaluation, opened.stat, expected, true);
@@ -2330,11 +2330,12 @@ export class Guard {
    * Writes the whole content of a file root in place (spec 6.2): an existing file is opened
    * without truncation (unshared on Windows), its link count and identity are checked on the
    * handle, then it is truncated and filled; it keeps its mode. A missing one is created
-   * exclusively with `mode`.
+   * exclusively with 0600 and gets `mode` before the first byte, so it is never more readable than
+   * its source, not even for a moment (spec 6.2, 6.3, 10.3).
    */
   private fillInPlaceSync(evaluation: Evaluation, dir: DirRef, name: string, r: Resolved, fill: (fd: number) => void, mode: number, fsync: boolean): void {
     const create = r.kind === undefined;
-    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create);
+    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create, 0o600);
     try {
       if (create) {
         if (!IS_WINDOWS) {
@@ -2355,7 +2356,7 @@ export class Guard {
   /** Promise form of {@link fillInPlaceSync}. */
   private async fillInPlace(evaluation: Evaluation, dir: DirRef, name: string, r: Resolved, fill: (fd: number) => Promise<void>, mode: number, fsync: boolean): Promise<void> {
     const create = r.kind === undefined;
-    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create);
+    const opened = this.openInPlace(evaluation, dir, name, C.O_WRONLY, r.stat, create, 0o600);
     try {
       if (create) {
         if (!IS_WINDOWS) {
@@ -3313,7 +3314,7 @@ export class Guard {
       const dir = this.writableParent(evaluation, r, false);
       try {
         const flags = this.openFlags(base, create);
-        const opened = base === 'r' ? openEntrySync(dir, this.leafName(r), flags, 0o666) : retryBusySync(() => openExclusive(dir, this.leafName(r), flags, create));
+        const opened = base === 'r' ? openEntrySync(dir, this.leafName(r), flags, 0o666) : retryBusySync(() => openExclusive(dir, this.leafName(r), flags, create, 0o666));
         try {
           if (!create) {
             this.checkHandle(evaluation, opened.stat, r.stat, base !== 'r');

@@ -347,9 +347,11 @@ void check_name_in_place(int dir, int fd, const NString& name) {
     }
     std::optional<std::string> parent = proc_fd_path(dir);
     if (!parent) {
-        // Only a missing /proc skips the check (a documented limit). Any other failure fails
-        // closed: renaming the directory's ancestors can push its path past PATH_MAX.
-        if (errno == ENOENT) {
+        // Only a missing /proc skips the check (a documented limit): the read fails with ENOENT and
+        // /proc/self/fd itself does not exist. Any other failure fails closed: renaming the
+        // directory's ancestors can push its path past PATH_MAX.
+        struct stat st {};
+        if (errno == ENOENT && ::lstat("/proc/self/fd", &st) != 0 && errno == ENOENT) {
             return;
         }
         race("cannot read the path of the opened file's directory");

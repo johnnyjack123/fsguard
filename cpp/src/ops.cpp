@@ -121,9 +121,14 @@ OpenSpec write_spec(Create create, bool append, unsigned mode) {
     return s;
 }
 
-// An in-place modification of what the decision saw (spec 8): that file, or a new one.
-OpenSpec in_place_spec(const std::optional<Info>& seen, bool append) {
-    OpenSpec s = write_spec(seen ? Create::no : Create::create_new, append, 0666);
+// Mode of a file root that a copy or backup creates: private until it gets the source's bits,
+// not even readable for a moment by others (spec 6.2).
+constexpr unsigned private_new = 0600;
+
+// An in-place modification of what the decision saw (spec 8): that file, or a new one created
+// with `mode`.
+OpenSpec in_place_spec(const std::optional<Info>& seen, bool append, unsigned mode = 0666) {
+    OpenSpec s = write_spec(seen ? Create::no : Create::create_new, append, mode);
     s.in_place = true;
     if (seen) {
         s.seen = seen->id;
@@ -588,11 +593,12 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const std::uint
         try {
             if (b.t.root->is_file) {
                 // A backup that is itself a file root has no siblings for a temporary file.
-                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false));
+                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false, private_new));
                 if (!out.created && out.info.nlink > 1) {
                     throw b.fail(Code::hard_link, op);
                 }
-                // A created file root gets the source's bits before the first byte (spec 10.3).
+                // A created file root starts private and gets the source's bits before the first
+                // byte (spec 10.3).
                 if (out.created) {
                     plat::chmod_handle(out.h.get(), src.info.mode);
                 } else {
@@ -773,11 +779,12 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
         plat::Opened& src = *opened;
         try {
             if (b.t.root->is_file) {
-                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false));
+                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false, private_new));
                 if (!out.created && out.info.nlink > 1) {
                     throw pair_fail(op, a, b, Code::hard_link);
                 }
-                // A created file root gets the source's bits before the first byte (spec 6.3).
+                // A created file root starts private and gets the source's bits before the first
+                // byte (spec 6.3).
                 if (out.created) {
                     plat::chmod_handle(out.h.get(), src.info.mode);
                 } else {

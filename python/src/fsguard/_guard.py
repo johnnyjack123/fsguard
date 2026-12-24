@@ -1374,16 +1374,18 @@ class Guard:
         return written
 
     @staticmethod
-    def _open_in_place(d: Any, name: str, flags: int, expected: Stat | None) -> int:
+    def _open_in_place(
+        d: Any, name: str, flags: int, expected: Stat | None, mode: int = 0o666
+    ) -> int:
         """Open the entry the decision saw (``expected``) for an in-place modification (spec 8).
 
         An existing file is opened without O_CREAT and must still be that file under that name
         (gone by then: ``not-found``, nothing is created); a missing one is only created
-        exclusively, never by opening what appeared meanwhile.
+        exclusively with ``mode``, never by opening what appeared meanwhile.
         """
         if expected is None:
             try:
-                return int(d.open(name, flags | os.O_CREAT | os.O_EXCL, 0o666))
+                return int(d.open(name, flags | os.O_CREAT | os.O_EXCL, mode))
             except FileExistsError:
                 raise _Rejected("race-detected", f"{name!r} appeared after the check") from None
             except _Rejected as exc:
@@ -1405,11 +1407,13 @@ class Guard:
     ) -> None:
         """Write a whole file root in place (6.2); an existing one keeps its mode.
 
-        A copy or backup that creates its file root passes the source's ``mode`` (6.3, 10.3),
-        set before the first byte so the file is never more readable than its source.
+        A copy or backup that creates its file root passes the source's ``mode`` (6.3, 10.3).
+        The file is created with 0600 and gets that mode before the first byte, so it is never
+        more readable than its source, not even for a moment (6.2).
         """
         # Opened without O_TRUNC: type, link count and identity are checked before truncating.
-        fd = self._open_in_place(d, name, os.O_WRONLY | _O_BINARY, expected)
+        create_mode = 0o666 if mode is None else 0o600
+        fd = self._open_in_place(d, name, os.O_WRONLY | _O_BINARY, expected, create_mode)
         with os.fdopen(fd, "wb") as f:
             if expected is not None:
                 f.truncate(0)

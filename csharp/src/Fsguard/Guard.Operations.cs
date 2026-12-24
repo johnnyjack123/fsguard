@@ -167,13 +167,13 @@ public sealed partial class Guard
     /// created exclusively, and one that appeared after the check is never opened. Nothing is
     /// truncated here.
     /// </summary>
-    private static SafeFileHandle OpenInPlace(IDirHandle d, string name, FileFlags flags, EntryStat? seen)
+    private static SafeFileHandle OpenInPlace(IDirHandle d, string name, FileFlags flags, EntryStat? seen, uint createMode = NewFileMode)
     {
         if (seen is not { } want)
         {
             try
             {
-                return d.OpenFile(name, flags | FileFlags.Create | FileFlags.Exclusive, NewFileMode, out _);
+                return d.OpenFile(name, flags | FileFlags.Create | FileFlags.Exclusive, createMode, out _);
             }
             catch (NativeIOException e) when (e.Kind == OsErrorKind.Exists)
             {
@@ -207,12 +207,13 @@ public sealed partial class Guard
     /// <summary>
     /// Writes in place (spec 6.2): opened as <see cref="OpenInPlace"/> describes, and only then
     /// truncated and written. An existing file keeps its mode; a copy or backup that creates its
-    /// file root passes the source's <paramref name="mode"/> (spec 6.3, 10.3), set before the
-    /// first byte so the file is never more readable than its source.
+    /// file root passes the source's <paramref name="mode"/> (spec 6.3, 10.3): the file is created
+    /// with 0600 and gets that mode before the first byte, so it is never more readable than its
+    /// source, not even for a moment.
     /// </summary>
     private void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, EntryStat? seen, bool fsync, uint? mode = null)
     {
-        var handle = OpenInPlace(d, name, FileFlags.Write, seen);
+        var handle = OpenInPlace(d, name, FileFlags.Write, seen, mode is null ? NewFileMode : PrivateFileMode);
         using var fs = Stream(handle, FileAccess.Write);
         // A file created just now is empty; truncating it anyway would need Landlock's truncate
         // right, which a create-only root does not grant.

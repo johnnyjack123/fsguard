@@ -765,11 +765,24 @@ internal sealed unsafe class PosixBackend : IBackend
 
     /// <summary>
     /// Linux: whether <paramref name="filefd"/> still has the name <paramref name="name"/> in
-    /// <paramref name="dirfd"/>. True without <c>/proc</c> (reading it fails with <c>ENOENT</c>),
-    /// where the check cannot be made; false for any other failure.
+    /// <paramref name="dirfd"/>. True without <c>/proc</c> (reading it fails with <c>ENOENT</c> and
+    /// <c>/proc/self/fd</c> itself does not exist), where the check cannot be made; false for any
+    /// other failure.
     /// </summary>
     private static bool NamedOnLinux(int dirfd, int filefd, string name)
     {
+        static bool ProcMissing()
+        {
+            try
+            {
+                return StatAt(C.AtFdCwd, "/proc/self/fd", follow: false) is null;
+            }
+            catch (NativeIOException)
+            {
+                return false;
+            }
+        }
+
         // Removing a name that does not exist takes the directory's lock, which the kernel also
         // holds while it removes a name until the name is gone from its cache; an unlink that
         // already lowered the link count has then also dropped the name that /proc reports.
@@ -785,7 +798,7 @@ internal sealed unsafe class PosixBackend : IBackend
         {
             // Only a missing /proc skips the check. Any other failure fails closed: renaming the
             // directory's ancestors can push its path past PATH_MAX (ENAMETOOLONG).
-            return dirError == C.ENoEnt;
+            return dirError == C.ENoEnt && ProcMissing();
         }
 
         // A renamed name reads its new path, a removed one "<path> (deleted)".

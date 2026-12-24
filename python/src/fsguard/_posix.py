@@ -143,8 +143,15 @@ def _check_name_in_place(dir_fd: int, fd: int, name: str) -> None:
         try:
             parent = os.readlink(b"/proc/self/fd/%d" % dir_fd)
         except FileNotFoundError:
-            # Without /proc the name cannot be checked: a documented residual window.
-            return
+            # Without /proc the name cannot be checked, a documented residual window; only when
+            # /proc/self/fd itself is missing, any other answer fails closed.
+            try:
+                os.lstat("/proc/self/fd")
+            except FileNotFoundError:
+                return
+            except OSError:
+                pass
+            raise _Rejected("race-detected", "cannot read the directory's path") from None
         except OSError as exc:
             # Fails closed: renaming the directory's ancestors can push its path past PATH_MAX
             # (ENAMETOOLONG) although /proc is mounted.
