@@ -30,6 +30,11 @@ on:
         description: Iterations per race vector (0 runs the audit's full count of 300)
         type: string
         default: "40"
+      macos_runner:
+        description: macOS runner image (macos-15-intel when arm64 runners are not available)
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 permissions:
   contents: read
@@ -87,6 +92,15 @@ jobs:
         run: |
           set -o pipefail
           python conformance/system/run.py 2>&1 | tee "$RUNNER_TEMP/system-main.log"
+      - name: name check fails closed when reading /proc fails (Linux)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          set -euo pipefail
+          if ! command -v strace >/dev/null; then
+            sudo apt-get install -y -q strace >/dev/null || { sudo apt-get update -q >/dev/null && sudo apt-get install -y -q strace >/dev/null; }
+          fi
+          python conformance/system/proc_failure_probe.py 2>&1 | tee "$RUNNER_TEMP/proc-probe.log"
+          tail -n 1 "$RUNNER_TEMP/proc-probe.log" >> "$GITHUB_STEP_SUMMARY"
       - name: run casefold vectors on ext4 with casefold (Linux)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         run: |
@@ -116,7 +130,7 @@ jobs:
   # macOS minutes are expensive in private repositories.
   system-macos:
     if: ${{ !github.event.repository.private || inputs.macos }}
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 90
     defaults:
       run:

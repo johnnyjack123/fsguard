@@ -13,7 +13,9 @@ nothing but a temporary directory. Tier 2 covers the behaviour that needs more t
 
 A Python harness (`run.py`, standard library only) builds each vector's sandbox, starts a small
 driver program for one language, compares the results, and cleans up. The suite runs in the
-`system` workflow (`.github/workflows/system.yml`) on Linux, macOS and Windows.
+`system` workflow (`.github/workflows/system.yml`) on Linux, macOS and Windows. A manual run can
+pick the macOS image with the `macos_runner` input (`macos-15-intel` when no arm64 runner is
+available).
 
 ## Layout
 
@@ -23,6 +25,7 @@ driver program for one language, compares the results, and cleans up. The suite 
 | `build.py` | builds the Rust, Node.js, C++, Dart and C# drivers into `build/` |
 | `attackers.py` | the race attackers and the mount-point helper for Windows |
 | `gen_race_vectors.py` | generates `vectors/race.json` (`--check` compares, `--bulk OUT` writes the 1000-file races) |
+| `proc_failure_probe.py` | Linux, needs strace: an in-place `append` whose read of the parent's `/proc/self/fd` path fails with `ENAMETOOLONG` must give `race-detected` and leave the file unchanged (spec 8, D42); one step of the Linux job |
 | `drivers/<language>/` | one driver per implementation, built against the checkout |
 | `vectors/windows.json` | Windows vectors (`system/win/…`) |
 | `vectors/posix.json` | Linux and macOS vectors (`system/posix/…`, `system/linux/…`) |
