@@ -8,6 +8,8 @@ import { FsGuardError, Guard, READ_WRITE, safeJoin, type GuardEvent } from '../s
 import { sandbox } from './helpers.js';
 
 const IS_WINDOWS = process.platform === 'win32';
+// Size of the default ownership marker `fsguard-owned:fsguard\n` (spec 10.2).
+const MARKER_BYTES = 22;
 
 function errorCode(fn: () => unknown): string | undefined {
   try {
@@ -57,7 +59,7 @@ test('sync and async APIs produce the same results', async () => {
         assert.deepEqual(guard.listDirSync(path.join(root, 'd')).map((e) => e.name), ['c.txt']);
         assert.equal(guard.metadataSync(f).size, 7);
         assert.equal(guard.existsSync(path.join(root, 'd', 'b.txt')), false);
-        assert.deepEqual(guard.deleteTreeSync(path.join(root, 'd'), { requireMarker: true }), { files: 2, dirs: 1, bytes: 7 });
+        assert.deepEqual(guard.deleteTreeSync(path.join(root, 'd'), { requireMarker: true }), { files: 2, dirs: 1, bytes: 7 + MARKER_BYTES });
         guard.deleteFileSync(f);
       } else {
         await guard.write(f, 'one');
@@ -69,7 +71,7 @@ test('sync and async APIs produce the same results', async () => {
         assert.deepEqual((await guard.listDir(path.join(root, 'd'))).map((e) => e.name), ['c.txt']);
         assert.equal((await guard.metadata(f)).size, 7);
         assert.equal(await guard.exists(path.join(root, 'd', 'b.txt')), false);
-        assert.deepEqual(await guard.deleteTree(path.join(root, 'd'), { requireMarker: true }), { files: 2, dirs: 1, bytes: 7 });
+        assert.deepEqual(await guard.deleteTree(path.join(root, 'd'), { requireMarker: true }), { files: 2, dirs: 1, bytes: 7 + MARKER_BYTES });
         await guard.deleteFile(f);
       }
       assert.deepEqual(fs.readdirSync(root), []);
@@ -526,12 +528,12 @@ test('read-only files are deleted, trashed and dry-run deleted like any other (s
     guard.deleteFileSync(readOnly('p/one.txt'), { permanent: true });
     await guard.deleteFile(readOnly('p/two.txt'), { permanent: true });
     readOnly('p/sub/three.txt');
-    fs.writeFileSync(path.join(dir, 'p', 'sub', '.fsguard-owned'), '');
+    fs.writeFileSync(path.join(dir, 'p', 'sub', '.fsguard-owned'), 'fsguard-owned:fsguard\n');
     fs.chmodSync(path.join(dir, 'p', 'sub', '.fsguard-owned'), 0o444);
     assert.deepEqual(await guard.deleteTree(path.join(dir, 'p', 'sub'), { permanent: true, contentsOnly: true }), {
       files: 2,
       dirs: 0,
-      bytes: 15,
+      bytes: 15 + MARKER_BYTES,
     });
     guard.deleteDirSync(path.join(dir, 'p', 'sub'), { permanent: true });
     guard.deleteTreeSync(path.join(dir, 'dry'), { permanent: true });

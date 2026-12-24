@@ -3,47 +3,50 @@ import * as fsp from 'node:fs/promises';
 import * as os from 'node:os';
 import * as nodePath from 'node:path';
 import { randomBytes } from 'node:crypto';
-import {
-  FsGuardError,
-  describeCode,
-  fromSystemError,
-  type DecisionCode,
-  type ErrorCode,
-  type Op,
-} from './errors.js';
+import { FsGuardError, describeCode, fromSystemError, type DecisionCode, type ErrorCode, type Op } from './errors.js';
 import {
   IS_LINUX,
   IS_WINDOWS,
-  baseName,
-  formatPath,
-  joinPath,
-  keyWithin,
-  parentOf,
-  parseInput,
-  pathKey,
-  relativeParts,
-  safeJoin,
-} from './paths.js';
-import { compilePattern, patternDenies, type DenyPattern } from './patterns.js';
-import { ALL_PERMS, parsePerms, sortPerms, type Perm, type PermsInput } from './perms.js';
-import { parsePolicy } from './policy.js';
+  RaceError,
+  discardCreated,
+  errnoOf,
+  kindOf,
+  lstatOrUndefined,
+  openDir,
+  openEntrySync,
+  openSpec,
+  readMountPoints,
+  redirects,
+  sameIdentity,
+  verifyOpened,
+  type Anchor,
+  type DirRef,
+  type EntryKind,
+  type Stat,
+} from './fsx.js';
+import { checkWindowsComponent, formatPath, joinPath, parseTrusted, safeJoin, type ParsedPath } from './paths.js';
+import { compilePattern, foldParts, isMarkerName, patternDenies, type DenyPattern } from './patterns.js';
+import { parsePerms, sortPerms, type Perm, type PermsInput } from './perms.js';
+import { MARKER_ID, parsePolicy } from './policy.js';
+import { PathRejected, Resolver, canonicalize, comps, foldedComps, type Resolved, type RootEntry } from './resolver.js';
 
 /** Name of the ownership marker file (spec 10.2). */
 export const MARKER_NAME = '.fsguard-owned';
 
 const C = fs.constants;
-// Windows has no O_NOFOLLOW; there the handle is verified after opening instead.
-const O_NOFOLLOW = C.O_NOFOLLOW ?? 0;
 const DEFAULT_MAX_DELETE_FILES = 10_000;
 const DEFAULT_MAX_DELETE_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_MARKER_ID = 'fsguard';
 const COPY_CHUNK = 1024 * 1024;
+const NULL_DEVICE = IS_WINDOWS ? '\\\\.\\NUL' : '/dev/null';
 
-/** Kind of a directory entry. */
-export type EntryKind = 'file' | 'dir' | 'link' | 'other';
+export type { EntryKind } from './fsx.js';
 
 /** One entry returned by {@link Guard.listDir}. */
 export interface DirEntry {
+  /** The name stored in the directory. */
   name: string;
+  /** The `path` argument exactly as passed, joined with `name`. */
   path: string;
   kind: EntryKind;
 }
@@ -78,14 +81,18 @@ export interface RootOptions {
   create?: boolean;
   /** Keep `<name>.bak` before `write` overwrites a file. */
   backup?: boolean;
+  /** Allow the root to be a file-system root (`/`, `C:\`). */
+  allowFilesystemRoot?: boolean;
 }
 
 /** Guard-wide options. */
 export interface GuardOptions {
   /** Check and report operations without changing the file system. */
   dryRun?: boolean;
-  /** `deleteTree` deletes only directories containing the ownership marker. */
+  /** `deleteTree` deletes only directories containing a valid ownership marker. */
   requireMarker?: boolean;
+  /** Id written into ownership markers (spec 10.2): 1 to 64 characters from `A–Z a–z 0–9 . _ -`. */
+  markerId?: string;
   /** Circuit breaker for `deleteTree`: most non-directory entries per call (default 10 000). */
   maxDeleteFiles?: number;
   /** Circuit breaker for `deleteTree`: most bytes per call (default 1 GiB). */
@@ -175,17 +182,17 @@ export interface Decision {
   allowed: boolean;
   code: DecisionCode;
   op: ExplainOp;
-  /** Resolved path (or the input if it could not be resolved). */
+  /** Resolved path; the normalized path if it was rejected before resolution or is denied by a pattern. */
   path: string;
   target: string | undefined;
-  /** Name of the root that decided, if any. */
+  /** Name of the governing root, if any. */
   root: string | undefined;
   required: Perm[];
   granted: Perm[];
   message: string;
 }
 
-/** Passed to the audit hook once per operation, before the file system is touched. */
+/** Passed to the audit hook once per operation, after the decision and before the file system is touched. */
 export interface GuardEvent {
   op: Op;
   path: string;
@@ -196,8 +203,12 @@ export interface GuardEvent {
   dryRun: boolean;
 }
 
-/** Audit hook; throwing vetoes the operation. */
-export type EventHook = (event: GuardEvent) => void;
+/**
+ * Audit hook. Throwing vetoes the operation (the error propagates), and so does returning exactly
+ * `false` (code `vetoed`). A hook that returns a promise is awaited by the promise API; the
+ * synchronous API cannot wait for it and fails with `vetoed` without touching the file system.
+ */
+export type EventHook = (event: GuardEvent) => unknown;
 
 /** A scoped grant; revoking (or disposing) unregisters its root. */
 export interface Grant {
@@ -224,96 +235,145 @@ export interface RootInfo {
   backup: boolean;
 }
 
-interface RootEntry {
+/** One root in {@link GuardDescription}. */
+export interface RootDescription {
   name: string;
-  canonical: string;
-  key: string;
-  isFile: boolean;
-  perms: Set<Perm>;
-  denySources: string[];
-  deny: DenyPattern[];
+  /** Canonical path. */
+  path: string;
+  kind: 'dir' | 'file';
+  perms: Perm[];
+  /** The root's own deny patterns (the guard's global ones are in {@link GuardDescription.deny}). */
+  deny: string[];
   quotaBytes: number | undefined;
   backup: boolean;
-  usage: number | undefined;
+  /** Registered by {@link Guard.grant}. */
+  grant: boolean;
+  /** The guard's own temp root (spec 10.6). */
+  temp: boolean;
 }
 
-interface Side {
-  input: string;
-  path: string;
-  root: RootEntry | undefined;
-  rel: string[];
-  stat: fs.BigIntStats | undefined;
+/** The configuration of a guard (spec 2, `describe()`). */
+export interface GuardDescription {
+  roots: RootDescription[];
+  dryRun: boolean;
+  markerId: string;
+  requireMarker: boolean;
+  maxDeleteFiles: number;
+  maxDeleteBytes: number;
+  /** Canonical path of the trash directory, if one is set. */
+  trashDir: string | undefined;
+  /** Whether the temp root is enabled. */
+  temp: boolean;
+  /** Deny patterns added to every root. */
+  deny: string[];
 }
 
-interface Request {
-  op: Op;
-  mode?: BaseMode;
-  path: string;
-  target?: string | undefined;
-  overwrite?: boolean;
-  atomic?: boolean;
-  contentsOnly?: boolean;
-  permanent?: boolean;
-  bytes?: number;
+// ------------------------------------------------------------------------------------------------
+// Internal types
+
+/** Checks of spec 4.5 steps 3 to 10 for one path. */
+interface SideCheck {
+  /** A content operation: a link or special file in the last component is refused. */
+  content: boolean;
+  /** `write`, `append` or `copy` would replace the existing entry. */
+  replaces: boolean;
+  perms: Perm[];
+  /** The operation would delete, rename or replace C if it is a directory root. */
+  protectSelf: boolean;
+  /** The operation would delete or move the directory C with everything below it. */
+  protectTree: boolean;
+  /** In-place modification of an existing file (hard-link check). */
+  inPlace: boolean;
+  /** Bytes added below each quota root, or undefined for no quota check. */
+  quota?: ((root: RootEntry) => number) | undefined;
+  /** Further deny checks (rename and trash walks). */
+  extraDenied?: (() => boolean) | undefined;
+  /** The trash directory must not lie inside the entry. */
+  trashInside?: boolean | undefined;
 }
 
+type Role = 'source' | 'target' | 'backup' | 'trash';
+
+/** Outcome of a decision (spec 4.5). */
 interface Evaluation {
+  op: Op;
   code: DecisionCode;
-  source: Side;
-  target: Side | undefined;
-  failing: Side;
+  source: Resolved | undefined;
+  sourceN: string;
+  target: Resolved | undefined;
+  targetN: string | undefined;
+  failing: Role;
+  /** Normalized spelling of the path that failed (for the message). */
+  failingN: string | undefined;
+  /** The failing path is reported in its normalized spelling (rejected early or denied). */
+  failingDenied: boolean;
+  root: RootEntry | undefined;
   required: Perm[];
-  granted: Perm[];
+  detail?: string | undefined;
 }
 
-type Role = 'source' | 'target';
+interface Sides {
+  source?: Resolved;
+  target?: Resolved;
+}
+
+class Denial extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly role: Role,
+    readonly resolved: Resolved | undefined,
+    readonly n: string | undefined,
+    readonly required: Perm[] = [],
+    readonly detail?: string,
+  ) {
+    super(code);
+  }
+}
+
+/** Where a delete moves its entry to (spec 10.5). */
+interface TrashPlan {
+  trash: Resolved;
+  name: string;
+}
+
+/** One entry found by a tree walk. */
+interface TreeEntry {
+  /** Components below the top of the tree. */
+  rel: string[];
+  kind: EntryKind;
+  size: number;
+}
+
+/** What a tree walk found. */
+interface TreeScan {
+  entries: TreeEntry[];
+  stats: DeleteStats;
+}
+
+/** A tree walk failed: the code of the entry that stopped it. */
+class TreeStop extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly detail: string,
+  ) {
+    super(detail);
+  }
+}
+
+/** A prepared write: the verified parent directory and what to do there. */
+interface WritePlan {
+  r: Resolved;
+  dir: DirRef;
+  name: string;
+  replace: boolean;
+  inPlace: boolean;
+  fsync: boolean;
+  /** Mode of the replaced file, kept by an atomic replacement. */
+  mode: number | undefined;
+}
 
 function hex(bytes: number): string {
   return randomBytes(bytes).toString('hex');
-}
-
-function errnoOf(error: unknown): string | undefined {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return typeof code === 'string' ? code : undefined;
-}
-
-function lstatOrUndefined(path: string): fs.BigIntStats | undefined {
-  try {
-    return fs.lstatSync(path, { bigint: true });
-  } catch (error) {
-    const code = errnoOf(error);
-    if (code === 'ENOENT' || code === 'ENOTDIR') {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-function existsFollowing(path: string): boolean {
-  try {
-    fs.statSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function kindOf(stat: fs.BigIntStats | fs.Stats): EntryKind {
-  if (stat.isSymbolicLink()) {
-    return 'link';
-  }
-  if (stat.isDirectory()) {
-    return 'dir';
-  }
-  return stat.isFile() ? 'file' : 'other';
-}
-
-function sameFile(a: fs.BigIntStats, b: fs.BigIntStats): boolean {
-  return a.dev === b.dev && a.ino === b.ino;
-}
-
-function isRealDir(stat: fs.BigIntStats | undefined): boolean {
-  return stat !== undefined && !stat.isSymbolicLink() && stat.isDirectory();
 }
 
 function toBuffer(data: string | Uint8Array): Buffer {
@@ -324,7 +384,7 @@ function toBuffer(data: string | Uint8Array): Buffer {
 }
 
 function normalizeMode(mode: OpenMode): BaseMode {
-  const base = mode.replace('b', '');
+  const base = typeof mode === 'string' ? mode.replace('b', '') : '';
   if (base === 'r' || base === 'w' || base === 'a' || base === 'x' || base === 'r+') {
     return base;
   }
@@ -335,6 +395,18 @@ function writeAllSync(fd: number, buffer: Buffer): void {
   let offset = 0;
   while (offset < buffer.length) {
     offset += fs.writeSync(fd, buffer, offset, buffer.length - offset);
+  }
+}
+
+function readAllSync(fd: number): Buffer {
+  const chunks: Buffer[] = [];
+  for (;;) {
+    const chunk = Buffer.allocUnsafe(COPY_CHUNK);
+    const read = fs.readSync(fd, chunk, 0, chunk.length, null);
+    if (read === 0) {
+      return Buffer.concat(chunks);
+    }
+    chunks.push(chunk.subarray(0, read));
   }
 }
 
@@ -349,56 +421,221 @@ function copyFdSync(source: number, destination: number): void {
   }
 }
 
-function writeFd(fd: number, buffer: Buffer, offset: number): Promise<number> {
+function readFd(fd: number, buffer: Buffer): Promise<number> {
   return new Promise((resolve, reject) => {
-    fs.write(fd, buffer, offset, buffer.length - offset, null, (error, written) =>
-      error ? reject(error) : resolve(written),
-    );
+    fs.read(fd, buffer, 0, buffer.length, null, (error, read) => (error ? reject(error) : resolve(read)));
   });
 }
 
-async function writeAllFd(fd: number, buffer: Buffer): Promise<void> {
+function writeFd(fd: number, buffer: Buffer, offset: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    fs.write(fd, buffer, offset, buffer.length - offset, null, (error, written) => (error ? reject(error) : resolve(written)));
+  });
+}
+
+async function writeAllAsync(fd: number, buffer: Buffer): Promise<void> {
   let offset = 0;
   while (offset < buffer.length) {
     offset += await writeFd(fd, buffer, offset);
   }
 }
 
-function fdCall(call: (done: (error: NodeJS.ErrnoException | null) => void) => void): Promise<void> {
-  return new Promise((resolve, reject) => call((error) => (error ? reject(error) : resolve())));
-}
-
-// Copies from a verified handle into a verified descriptor without re-opening either by path.
-async function copyHandleToFd(source: fsp.FileHandle, destination: number): Promise<void> {
-  const chunk = Buffer.allocUnsafe(COPY_CHUNK);
+async function readAllAsync(fd: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
   for (;;) {
-    const { bytesRead } = await source.read(chunk, 0, chunk.length, null);
-    if (bytesRead === 0) {
-      return;
+    const chunk = Buffer.allocUnsafe(COPY_CHUNK);
+    const read = await readFd(fd, chunk);
+    if (read === 0) {
+      return Buffer.concat(chunks);
     }
-    await writeAllFd(destination, chunk.subarray(0, bytesRead));
+    chunks.push(chunk.subarray(0, read));
   }
 }
 
-function fsyncDirectory(dir: string): void {
+async function copyFdAsync(source: number, destination: number): Promise<void> {
+  const chunk = Buffer.allocUnsafe(COPY_CHUNK);
+  for (;;) {
+    const read = await readFd(source, chunk);
+    if (read === 0) {
+      return;
+    }
+    await writeAllAsync(destination, chunk.subarray(0, read));
+  }
+}
+
+function fdCall(fd: number, call: 'fsync' | 'close'): Promise<void> {
+  return new Promise((resolve, reject) => fs[call](fd, (error) => (error ? reject(error) : resolve())));
+}
+
+function closeQuietly(fd: number): void {
+  try {
+    fs.closeSync(fd);
+  } catch {
+    // The descriptor is gone either way.
+  }
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (typeof value === 'object' || typeof value === 'function') && value !== null && typeof (value as { then?: unknown }).then === 'function';
+}
+
+function trashStamp(): string {
+  return `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
+}
+
+/** Ordinal comparison: UTF-16 code units on Windows, code points (the UTF-8 byte order) elsewhere. */
+function nameCompare(a: string, b: string): number {
+  if (IS_WINDOWS) {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  const ca = [...a];
+  const cb = [...b];
+  for (let i = 0; i < Math.min(ca.length, cb.length); i++) {
+    const x = (ca[i] as string).codePointAt(0) as number;
+    const y = (cb[i] as string).codePointAt(0) as number;
+    if (x !== y) {
+      return x - y;
+    }
+  }
+  return ca.length - cb.length;
+}
+
+/**
+ * Name of the temporary sibling of an atomic write (spec 6.2), `.<name>.fsguard-<random>.tmp`, with
+ * `<name>` shortened so the whole component stays within the 255-unit limit of the file system.
+ */
+function tempName(name: string): string {
+  const suffix = `.fsguard-${hex(6)}.tmp`;
+  const budget = 255 - 1 - suffix.length;
+  const units = (text: string): number => (IS_WINDOWS ? text.length : Buffer.byteLength(text, 'utf8'));
+  let kept = name;
+  if (units(kept) > budget) {
+    const chars = [...name];
+    while (chars.length > 0 && units(chars.join('')) > budget) {
+      chars.pop();
+    }
+    kept = chars.join('');
+  }
+  return `.${kept}${suffix}`;
+}
+
+function listNames(dir: DirRef): string[] {
+  return fs.readdirSync(dir.raceFree ? dir.entry('.') : dir.path);
+}
+
+/** The kind of a directory entry; Windows mount points and similar redirections count as links. */
+function entryKind(dir: DirRef, name: string, st: Stat): EntryKind {
+  const kind = kindOf(st);
+  if (IS_WINDOWS && kind === 'dir' && redirects(dir.entry(name), joinPath(dir.path, name))) {
+    return 'link';
+  }
+  return kind;
+}
+
+function sizeOf(r: Resolved): number {
+  return r.kind === 'file' && r.stat !== undefined ? Number(r.stat.size) : 0;
+}
+
+/** Every entry below a directory, without following links (quota scans, rename and trash walks). */
+function scanTree(top: string): TreeScan {
+  const entries: TreeEntry[] = [];
+  const stats: DeleteStats = { files: 0, dirs: 1, bytes: 0 };
+  const walk = (path: string, rel: string[]): void => {
+    let names: string[];
+    try {
+      names = fs.readdirSync(path);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const child = joinPath(path, name);
+      const st = lstatOrUndefined(child);
+      if (st === undefined) {
+        continue;
+      }
+      let kind = kindOf(st);
+      if (IS_WINDOWS && kind === 'dir' && redirects(child, child)) {
+        kind = 'link';
+      }
+      const size = kind === 'file' ? Number(st.size) : 0;
+      entries.push({ rel: [...rel, name], kind, size });
+      if (kind === 'dir') {
+        stats.dirs += 1;
+        walk(child, [...rel, name]);
+      } else {
+        stats.files += 1;
+        stats.bytes += size;
+      }
+    }
+  };
+  walk(top, []);
+  return { entries, stats };
+}
+
+function scanUsage(dir: string): number {
+  return scanTree(dir).stats.bytes;
+}
+
+function syncDir(dir: DirRef): void {
   if (IS_WINDOWS) {
     return;
   }
   let fd: number | undefined;
   try {
-    fd = fs.openSync(dir, C.O_RDONLY);
+    fd = fs.openSync(dir.raceFree ? dir.entry('.') : dir.path, C.O_RDONLY);
     fs.fsyncSync(fd);
   } catch {
     // Some file systems refuse fsync on directories; the data itself is already flushed.
   } finally {
     if (fd !== undefined) {
-      fs.closeSync(fd);
+      closeQuietly(fd);
     }
   }
 }
 
-function trashStamp(): string {
-  return `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
+/** Removes a non-directory entry (a Windows directory link is removed as a link). */
+function unlinkEntry(dir: DirRef, name: string, kind: EntryKind): void {
+  try {
+    fs.unlinkSync(dir.entry(name));
+  } catch (error) {
+    const code = errnoOf(error);
+    if (IS_WINDOWS && kind === 'link' && (code === 'EPERM' || code === 'EISDIR' || code === 'EACCES' || code === 'UNKNOWN')) {
+      // Junctions and volume mount points: libuv's unlink refuses them; RemoveDirectory removes
+      // the reparse point and never the contents it points to.
+      fs.rmdirSync(dir.entry(name));
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Renames a regular file without replacing a destination that appeared after the check: a hard
+ * link fails with EEXIST instead. Returns false if the destination exists.
+ */
+function renameNoReplace(from: string, to: string): boolean {
+  try {
+    fs.linkSync(from, to);
+  } catch (error) {
+    if (errnoOf(error) === 'EEXIST') {
+      return false;
+    }
+    // No hard links on this file system: rename after the existence check the caller made.
+    fs.renameSync(from, to);
+    return true;
+  }
+  try {
+    fs.unlinkSync(from);
+  } catch (error) {
+    // Undo the second name so the entry is not left in two places.
+    try {
+      fs.unlinkSync(to);
+    } catch {
+      // Nothing more can be done.
+    }
+    throw error;
+  }
+  return true;
 }
 
 const DISPOSE: typeof Symbol.dispose = Symbol.dispose ?? (Symbol.for('nodejs.dispose') as typeof Symbol.dispose);
@@ -424,64 +661,106 @@ function installExitHook(): void {
 
 let grantCounter = 0;
 
+// ------------------------------------------------------------------------------------------------
+
 /**
  * A deny-by-default file-system guard. Register roots with {@link addRoot}, then perform every
- * file operation through the guard. See `spec/SPEC.md` for the exact behaviour.
- *
- * Node.js has no `openat` or handle-based deletes, so the guard checks the resolved path, opens
- * without following a final link where the platform allows it, and verifies the opened handle;
- * see the README for the guarantees per platform.
+ * file operation through the guard. See `spec/SPEC.md` for the exact behaviour and the README for
+ * the guarantees per platform (spec 8).
  */
 export class Guard {
   /** Check and report operations without changing the file system. */
   dryRun: boolean;
-  /** `deleteTree` deletes only directories containing the ownership marker. */
+  /** `deleteTree` deletes only directories containing a valid ownership marker. */
   requireMarker: boolean;
   /** Circuit breaker for `deleteTree` (non-directory entries per call). */
   maxDeleteFiles: number;
   /** Circuit breaker for `deleteTree` (bytes of regular files per call). */
   maxDeleteBytes: number;
 
-  private roots: RootEntry[] = [];
-  private readonly globalDeny: DenyPattern[];
+  private readonly markerIdValue: string;
+  private roots: readonly RootEntry[] = [];
+  private readonly globalDenySources: readonly string[];
+  private readonly globalDeny: readonly DenyPattern[];
   private hook: EventHook | undefined;
   private trashInput: string | undefined;
   private tempPath: string | undefined;
-  private tempOwned = false;
 
   constructor(options: GuardOptions = {}) {
+    const invalid = (detail: string): never => {
+      throw new FsGuardError('invalid-policy', 'load_policy', '<options>', { detail });
+    };
     this.dryRun = options.dryRun ?? false;
     this.requireMarker = options.requireMarker ?? false;
     this.maxDeleteFiles = options.maxDeleteFiles ?? DEFAULT_MAX_DELETE_FILES;
     this.maxDeleteBytes = options.maxDeleteBytes ?? DEFAULT_MAX_DELETE_BYTES;
-    try {
-      this.globalDeny = (options.deny ?? []).map(compilePattern);
-    } catch (error) {
-      throw new FsGuardError('invalid-policy', 'load_policy', '<options>', { detail: (error as Error).message });
+    for (const [key, value] of [
+      ['maxDeleteFiles', this.maxDeleteFiles],
+      ['maxDeleteBytes', this.maxDeleteBytes],
+    ] as const) {
+      if (!Number.isSafeInteger(value) || value < 0) {
+        invalid(`${key} must be a non-negative integer`);
+      }
     }
+    const markerId = options.markerId ?? DEFAULT_MARKER_ID;
+    if (typeof markerId !== 'string' || !MARKER_ID.test(markerId)) {
+      invalid('markerId must be 1 to 64 characters from A-Z a-z 0-9 . _ -');
+    }
+    this.markerIdValue = markerId;
+    this.globalDenySources = [...(options.deny ?? [])];
+    let compiled: DenyPattern[] = [];
+    try {
+      compiled = this.globalDenySources.map(compilePattern);
+    } catch (error) {
+      invalid((error as Error).message);
+    }
+    this.globalDeny = compiled;
+  }
+
+  /** The id written into ownership markers (spec 10.2). */
+  get markerId(): string {
+    return this.markerIdValue;
   }
 
   // ---------------------------------------------------------------- policy
 
   /**
-   * Builds a guard from a policy document (object or JSON text), validated against
-   * `spec/policy.schema.json`. Relative root paths are resolved against `baseDir` (default: the
-   * current directory).
+   * Builds a guard from a policy document (JSON text, UTF-8 bytes or an object) validated against
+   * `spec/policy.schema.json` (spec 10.7). Without a policy file, root paths must be absolute.
    */
-  static fromPolicy(
-    policy: unknown,
-    vars: Readonly<Record<string, string>> = {},
-    baseDir: string = process.cwd(),
-  ): Guard {
-    const parsed = parsePolicy(policy, vars, baseDir);
-    const guard = new Guard({
-      dryRun: parsed.dryRun ?? false,
-      requireMarker: parsed.requireMarker ?? false,
-      maxDeleteFiles: parsed.maxDeleteFiles ?? DEFAULT_MAX_DELETE_FILES,
-      maxDeleteBytes: parsed.maxDeleteBytes ?? DEFAULT_MAX_DELETE_BYTES,
-      deny: parsed.deny,
-    });
+  static fromPolicy(policy: unknown, vars: Readonly<Record<string, string>> = {}): Guard {
+    return Guard.fromParsedPolicy(policy, vars, undefined);
+  }
+
+  /** Reads a policy file; relative root paths are resolved against the file's directory. */
+  static fromPolicyFile(file: string, vars: Readonly<Record<string, string>> = {}): Guard {
+    let bytes: Buffer;
+    let base: string;
     try {
+      base = nodePath.dirname(nodePath.resolve(file));
+      // The policy file is the trusted bootstrap of the guard, so it is read directly.
+      bytes = fs.readFileSync(file);
+    } catch (error) {
+      throw new FsGuardError('invalid-policy', 'load_policy', String(file), {
+        detail: `cannot read the policy file (${errnoOf(error) ?? 'error'})`,
+        cause: error,
+      });
+    }
+    return Guard.fromParsedPolicy(bytes, vars, base);
+  }
+
+  private static fromParsedPolicy(policy: unknown, vars: Readonly<Record<string, string>>, baseDir: string | undefined): Guard {
+    let guard: Guard | undefined;
+    try {
+      const parsed = parsePolicy(policy, vars, baseDir);
+      guard = new Guard({
+        dryRun: parsed.dryRun ?? false,
+        requireMarker: parsed.requireMarker ?? false,
+        maxDeleteFiles: parsed.maxDeleteFiles ?? DEFAULT_MAX_DELETE_FILES,
+        maxDeleteBytes: parsed.maxDeleteBytes ?? DEFAULT_MAX_DELETE_BYTES,
+        deny: parsed.deny,
+        ...(parsed.markerId === undefined ? {} : { markerId: parsed.markerId }),
+      });
       for (const root of parsed.roots) {
         guard.addRoot(root.path, [...root.perms], {
           ...(root.name === undefined ? {} : { name: root.name }),
@@ -489,6 +768,7 @@ export class Guard {
           ...(root.quotaBytes === undefined ? {} : { quotaBytes: root.quotaBytes }),
           create: root.create,
           backup: root.backup,
+          allowFilesystemRoot: root.allowFilesystemRoot,
         });
       }
       if (parsed.trashDir !== undefined) {
@@ -497,115 +777,233 @@ export class Guard {
       if (parsed.temp) {
         guard.enableTemp();
       }
+      return guard;
     } catch (error) {
-      guard.close();
-      if (error instanceof FsGuardError && error.code !== 'invalid-policy') {
-        throw new FsGuardError('invalid-policy', 'load_policy', error.path, { detail: error.message, cause: error });
+      try {
+        guard?.close();
+      } catch {
+        // The original error is the one to report.
       }
-      throw error;
-    }
-    return guard;
-  }
-
-  /** Reads a policy file; relative root paths are resolved against the file's directory. */
-  static fromPolicyFile(file: string, vars: Readonly<Record<string, string>> = {}): Guard {
-    let text: string;
-    try {
-      // The policy file is the trusted bootstrap of the guard, so it is read directly.
-      text = fs.readFileSync(file, 'utf8');
-    } catch (error) {
-      throw new FsGuardError('invalid-policy', 'load_policy', file, {
-        detail: `cannot read the policy file (${errnoOf(error) ?? 'error'})`,
+      if (error instanceof FsGuardError && error.code === 'invalid-policy' && error.op === 'load_policy') {
+        throw error;
+      }
+      // Nothing but invalid-policy may come out of loading a policy (spec 7).
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new FsGuardError('invalid-policy', 'load_policy', error instanceof FsGuardError ? error.path : '<policy>', {
+        detail: `invalid policy: ${detail}`,
         cause: error,
       });
     }
-    return Guard.fromPolicy(text, vars, nodePath.dirname(nodePath.resolve(file)));
+  }
+
+  // ---------------------------------------------------------------- roots
+
+  private resolver(): Resolver {
+    const roots = this.roots;
+    return new Resolver(
+      roots,
+      roots.some((root) => IS_LINUX && root.parsed.parts[0] === 'proc'),
+    );
   }
 
   /**
-   * Registers a root. `perms` defaults to read-only; grant only what the program needs.
+   * Registers a root (spec 2). `perms` defaults to read-only; grant only what the program needs.
    * Returns the root's name.
    */
   addRoot(path: string, perms: PermsInput = 'read-only', options: RootOptions = {}): string {
-    const fail = (detail: string, cause?: unknown): never => {
-      throw new FsGuardError('invalid-policy', 'add_root', String(path), { detail, cause });
-    };
-    let permSet: Set<Perm>;
-    let deny: DenyPattern[];
-    try {
-      permSet = parsePerms(perms);
-      deny = (options.deny ?? []).map(compilePattern);
-    } catch (error) {
-      return fail((error as Error).message);
-    }
-    const parsed = parseInput(path);
-    if (!parsed.ok) {
-      return fail(`invalid root path (${parsed.code})`);
-    }
-    const normalized = formatPath(parsed.path);
-    if (options.create) {
-      try {
-        fs.mkdirSync(normalized, { recursive: true });
-      } catch (error) {
-        fail(`cannot create the root (${errnoOf(error) ?? 'error'})`, error);
-      }
-    }
-    let canonical: string;
-    let isFile: boolean;
-    try {
-      canonical = fs.realpathSync.native(normalized);
-      const stat = fs.statSync(canonical);
-      if (!stat.isFile() && !stat.isDirectory()) {
-        return fail('a root must be a directory or a regular file');
-      }
-      isFile = stat.isFile();
-    } catch (error) {
-      return fail(`the root does not exist or cannot be resolved (${errnoOf(error) ?? 'error'})`, error);
-    }
-    const name = options.name ?? canonical;
-    if (typeof name !== 'string' || name === '') {
-      return fail('root names must be non-empty strings');
-    }
-    const key = pathKey(canonical);
-    if (this.roots.some((root) => root.name === name)) {
-      return fail(`a root named ${JSON.stringify(name)} is already registered`);
-    }
-    if (this.roots.some((root) => root.key === key)) {
-      return fail(`${canonical} is already registered`);
-    }
-    if (options.quotaBytes !== undefined && (!Number.isSafeInteger(options.quotaBytes) || options.quotaBytes < 0)) {
-      return fail('quotaBytes must be a non-negative integer');
-    }
-    if (isFile && (options.quotaBytes !== undefined || options.backup)) {
-      return fail('quotas and backups need a directory root');
-    }
-    this.roots.push({
-      name,
-      canonical,
-      key,
-      isFile,
-      perms: permSet,
-      denySources: [...(options.deny ?? [])],
-      deny,
-      quotaBytes: options.quotaBytes,
-      backup: options.backup ?? false,
-      usage: undefined,
-    });
-    return name;
+    return this.register('add_root', path, perms, options, { grant: false, temp: false });
   }
 
-  /** Unregisters a root by name. */
+  private register(op: Op, path: string, perms: PermsInput, options: RootOptions, flags: { grant: boolean; temp: boolean }): string {
+    const input = String(path);
+    const fail = (detail: string, cause?: unknown): never => {
+      throw new FsGuardError('invalid-policy', op, input, { detail, cause });
+    };
+    // Everything that needs no file-system access is checked before anything is created (spec 2).
+    let permSet: Set<Perm> = new Set();
+    let ownDeny: DenyPattern[] = [];
+    try {
+      permSet = parsePerms(perms);
+      ownDeny = (options.deny ?? []).map(compilePattern);
+    } catch (error) {
+      fail((error as Error).message);
+    }
+    if (options.quotaBytes !== undefined && (!Number.isSafeInteger(options.quotaBytes) || options.quotaBytes < 0)) {
+      fail('quotaBytes must be a non-negative integer');
+    }
+    if (options.name !== undefined && (typeof options.name !== 'string' || options.name === '')) {
+      fail('root names must be non-empty strings');
+    }
+    if (options.name !== undefined && this.roots.some((root) => root.name === options.name)) {
+      fail(`a root named ${JSON.stringify(options.name)} is already registered`);
+    }
+    const resolver = this.resolver();
+    let planned: Resolved | undefined;
+    try {
+      planned = resolver.resolve(input);
+    } catch (error) {
+      if (error instanceof PathRejected) {
+        if (error.code === 'io-error') {
+          fail(error.message, error);
+        }
+        throw new FsGuardError(error.code, op, error.nText ?? input);
+      }
+      throw error;
+    }
+    const p = planned as Resolved;
+    const existing = p.kind !== undefined;
+    let target = p.c;
+    if (existing) {
+      try {
+        target = parseTrusted(canonicalize(p.nText));
+      } catch (error) {
+        fail(`the root cannot be resolved (${errnoOf(error) ?? 'error'})`, error);
+      }
+    }
+    if (target.parts.length === 0 && !options.allowFilesystemRoot) {
+      fail('a file-system root needs allowFilesystemRoot (a variable in the path may be empty)');
+    }
+    const targetText = formatPath(target);
+    if (options.name === undefined && this.roots.some((root) => root.name === targetText)) {
+      fail(`a root named ${JSON.stringify(targetText)} is already registered`);
+    }
+    // A nested root or grant must not unmask what an enclosing root denies, and an enclosing root
+    // must not be registered over a root its patterns would deny (spec 2).
+    const inside = existing ? resolver.resolve(targetText) : p;
+    if (resolver.deniedParts(comps(inside.c), inside.containing)) {
+      throw new FsGuardError('denied-by-pattern', op, p.nText, { detail: 'the root lies in an area an existing root denies' });
+    }
+    const targetFolded = foldedComps(target);
+    const newPatterns = [...ownDeny, ...this.globalDeny];
+    for (const other of this.roots) {
+      if (other.folded.length > targetFolded.length && targetFolded.every((part, i) => other.folded[i] === part)) {
+        const rel = foldParts(comps(other.parsed).slice(targetFolded.length));
+        if (newPatterns.some((pattern) => patternDenies(pattern, rel))) {
+          throw new FsGuardError('denied-by-pattern', op, p.nText, { detail: `the root's patterns deny the existing root ${other.name}` });
+        }
+      }
+    }
+    const created: string[] = [];
+    if (!existing) {
+      if (!options.create) {
+        fail('the root does not exist');
+      }
+      if (this.dryRun) {
+        fail('a dry run does not create roots');
+      }
+      try {
+        this.createRootDirs(p.n, created);
+      } catch (error) {
+        this.removeCreated(created);
+        fail(`cannot create the root (${errnoOf(error) ?? (error as Error).message})`, error);
+      }
+    }
+    try {
+      const entry = this.makeEntry(op, input, p.nText, permSet, ownDeny, options, flags);
+      this.roots = [...this.roots, entry];
+      return entry.name;
+    } catch (error) {
+      this.removeCreated(created);
+      if (error instanceof FsGuardError) {
+        throw error;
+      }
+      return fail(`the root cannot be resolved (${errnoOf(error) ?? 'error'})`, error);
+    }
+  }
+
+  private makeEntry(op: Op, input: string, nText: string, permSet: Set<Perm>, ownDeny: DenyPattern[], options: RootOptions, flags: { grant: boolean; temp: boolean }): RootEntry {
+    const fail = (detail: string): never => {
+      throw new FsGuardError('invalid-policy', op, input, { detail });
+    };
+    const canonical = parseTrusted(canonicalize(nText));
+    const canonicalText = formatPath(canonical);
+    const stat = fs.statSync(canonicalText, { bigint: true });
+    if (!stat.isFile() && !stat.isDirectory()) {
+      fail('a root must be a directory or a regular file');
+    }
+    const isFile = stat.isFile();
+    if (isFile && (options.quotaBytes !== undefined || options.backup)) {
+      fail('quotas and backups need a directory root');
+    }
+    if (canonical.parts.length === 0 && !options.allowFilesystemRoot) {
+      fail('a file-system root needs allowFilesystemRoot');
+    }
+    let parentDev = 0n;
+    let parentIno = 0n;
+    let storedName: string | undefined;
+    if (isFile) {
+      const parentText = formatPath({ prefix: canonical.prefix, parts: canonical.parts.slice(0, -1) });
+      const parentStat = fs.lstatSync(parentText, { bigint: true });
+      parentDev = parentStat.dev;
+      parentIno = parentStat.ino;
+      storedName = canonical.parts[canonical.parts.length - 1];
+    }
+    const duplicate = this.roots.find((root) =>
+      isFile ? root.isFile && root.parentDev === parentDev && root.parentIno === parentIno && root.storedName === storedName : !root.isFile && sameIdentity(root, stat),
+    );
+    if (duplicate !== undefined) {
+      fail(`${canonicalText} is already registered as ${duplicate.name}`);
+    }
+    const name = options.name ?? canonicalText;
+    if (this.roots.some((root) => root.name === name)) {
+      fail(`a root named ${JSON.stringify(name)} is already registered`);
+    }
+    return {
+      name,
+      canonical: canonicalText,
+      parsed: canonical,
+      folded: foldedComps(canonical),
+      isFile,
+      dev: stat.dev,
+      ino: stat.ino,
+      parentDev,
+      parentIno,
+      storedName,
+      perms: permSet,
+      ownDeny: [...(options.deny ?? [])],
+      deny: [...ownDeny, ...this.globalDeny],
+      quotaBytes: options.quotaBytes,
+      backup: options.backup ?? false,
+      grant: flags.grant,
+      temp: flags.temp,
+      usage: undefined,
+    };
+  }
+
+  /** mkdir -p for a root with `create`, recording what it created (removed again on failure). */
+  private createRootDirs(n: ParsedPath, created: string[]): void {
+    let depth = n.parts.length;
+    while (depth > 0 && lstatOrUndefined(formatPath({ prefix: n.prefix, parts: n.parts.slice(0, depth) })) === undefined) {
+      depth -= 1;
+    }
+    for (let i = depth + 1; i <= n.parts.length; i++) {
+      const dir = formatPath({ prefix: n.prefix, parts: n.parts.slice(0, i) });
+      fs.mkdirSync(dir);
+      created.push(dir);
+    }
+  }
+
+  private removeCreated(created: string[]): void {
+    for (const dir of [...created].reverse()) {
+      try {
+        fs.rmdirSync(dir);
+      } catch {
+        // Best effort; something else may have put files there.
+      }
+    }
+    created.length = 0;
+  }
+
+  /** Unregisters a root by name. The temp root cannot be removed (use {@link close}). */
   removeRoot(name: string): void {
-    const index = this.roots.findIndex((root) => root.name === name);
-    if (index < 0) {
+    const root = this.roots.find((entry) => entry.name === name);
+    if (root === undefined) {
       throw new FsGuardError('invalid-policy', 'remove_root', String(name), { detail: 'no root with this name' });
     }
-    const [removed] = this.roots.splice(index, 1);
-    if (removed !== undefined && this.tempPath !== undefined && removed.key === pathKey(this.tempPath)) {
-      this.tempPath = undefined;
-      this.tempOwned = false;
-      guardsWithTemp.delete(this);
+    if (root.temp) {
+      throw new FsGuardError('invalid-policy', 'remove_root', String(name), { detail: 'the temp root is removed by close()' });
     }
+    this.roots = this.roots.filter((entry) => entry !== root);
   }
 
   /** The registered roots. */
@@ -615,53 +1013,99 @@ export class Guard {
       path: root.canonical,
       isFile: root.isFile,
       perms: sortPerms(root.perms),
-      deny: [...root.denySources],
+      deny: [...root.ownDeny],
       quotaBytes: root.quotaBytes,
       backup: root.backup,
     }));
   }
 
   /**
-   * Registers a temporary root (typically a single file the user picked) and returns a handle that
-   * unregisters it on `revoke()` or when disposed (`using grant = guard.grant(...)`).
+   * The current configuration (spec 2): roots in registration order and the guard options. It
+   * touches nothing and reports no event; the test helper `fsguard/testing` builds on it.
+   */
+  describe(): GuardDescription {
+    let trashDir: string | undefined;
+    if (this.trashInput !== undefined) {
+      try {
+        trashDir = this.resolver().resolve(this.trashInput).cText;
+      } catch {
+        trashDir = this.trashInput;
+      }
+    }
+    return {
+      roots: this.roots.map((root) => ({
+        name: root.name,
+        path: root.canonical,
+        kind: root.isFile ? 'file' : 'dir',
+        perms: sortPerms(root.perms),
+        deny: [...root.ownDeny],
+        quotaBytes: root.quotaBytes,
+        backup: root.backup,
+        grant: root.grant,
+        temp: root.temp,
+      })),
+      dryRun: this.dryRun,
+      markerId: this.markerIdValue,
+      requireMarker: this.requireMarker,
+      maxDeleteFiles: this.maxDeleteFiles,
+      maxDeleteBytes: this.maxDeleteBytes,
+      trashDir,
+      temp: this.tempPath !== undefined,
+      deny: [...this.globalDenySources],
+    };
+  }
+
+  /**
+   * Registers a root (typically a single file the user picked) and returns a handle that
+   * unregisters it on `revoke()`, when disposed (`using grant = guard.grant(...)`) or on
+   * {@link close}. It is never revoked by the garbage collector (spec 10.1).
    */
   grant(path: string, perms: PermsInput = 'read-only'): Grant {
     grantCounter += 1;
-    const name = this.addRoot(path, perms, { name: `grant-${grantCounter}-${hex(4)}` });
+    const name = this.register('grant', path, perms, { name: `grant-${grantCounter}-${hex(4)}` }, { grant: true, temp: false });
     let active = true;
     const revoke = (): void => {
       if (!active) {
         return;
       }
       active = false;
-      if (this.roots.some((root) => root.name === name)) {
-        this.removeRoot(name);
-      }
+      this.roots = this.roots.filter((root) => root.name !== name);
     };
     return { name, revoke, [DISPOSE]: revoke } as Grant;
   }
 
   /**
    * Sets (or with `undefined` clears) the trash directory: deletes then move entries there unless
-   * `permanent` is requested. It must lie inside a root that grants `create`.
+   * `permanent` is requested (spec 10.5). It must lie inside a directory root that grants
+   * `create`; it is checked again on every use.
    */
   setTrashDir(path: string | undefined): void {
     if (path === undefined) {
       this.trashInput = undefined;
       return;
     }
-    const resolved = this.tryResolve(path);
-    if (typeof resolved === 'string' || resolved.root === undefined || resolved.root.isFile) {
-      throw new FsGuardError('invalid-policy', 'load_policy', path, {
-        detail: 'the trash directory must lie inside a directory root',
-      });
+    const fail = (detail: string): never => {
+      throw new FsGuardError('invalid-policy', 'load_policy', String(path), { detail });
+    };
+    const resolver = this.resolver();
+    let resolved: Resolved | undefined;
+    try {
+      resolved = resolver.resolve(path);
+    } catch {
+      fail('the trash directory is not a valid path');
     }
-    if (!resolved.root.perms.has('create') || this.isDenied(resolved.root, resolved.rel)) {
-      throw new FsGuardError('invalid-policy', 'load_policy', path, {
-        detail: 'the root of the trash directory must grant create',
-      });
+    const r = resolved as Resolved;
+    const governing = r.containing[r.containing.length - 1];
+    if (governing === undefined || governing.isFile) {
+      return fail('the trash directory must lie inside a directory root');
     }
-    this.trashInput = resolved.path;
+    if (!governing.perms.has('create') || resolver.denied(r)) {
+      fail('the root of the trash directory must grant create and must not deny it');
+    }
+    if (r.kind !== undefined && r.kind !== 'dir') {
+      fail('the trash directory is not a directory');
+    }
+    this.trashInput = r.nText;
   }
 
   /** Installs the audit hook (replacing a previous one); `undefined` removes it. */
@@ -673,9 +1117,9 @@ export class Guard {
   refreshUsage(name: string): number {
     const root = this.roots.find((entry) => entry.name === name);
     if (root === undefined) {
-      throw new FsGuardError('invalid-policy', 'load_policy', name, { detail: 'no root with this name' });
+      throw new FsGuardError('invalid-policy', 'load_policy', String(name), { detail: 'no root with this name' });
     }
-    root.usage = this.scanUsage(root.canonical);
+    root.usage = scanUsage(root.canonical);
     return root.usage;
   }
 
@@ -695,9 +1139,10 @@ export class Guard {
 
   /**
    * Derives command-line flags for Node's own permission model from the registered roots: `read`
-   * maps to `--allow-fs-read`, any writing permission to `--allow-fs-write`. Add the directories
-   * the program itself is loaded from to `extraRead`. Each path gets its own flag (Node 22 and
-   * later; Node 20 expects comma-separated lists).
+   * maps to `--allow-fs-read`, any writing permission to `--allow-fs-write`. They are as coarse as
+   * Landlock: nested read-only roots, deny patterns and quotas stay the guard's job, and Node's
+   * permission model checks path strings, so it is no defence against links. Add the directories
+   * the program itself is loaded from to `extraRead`.
    */
   nodePermissionFlags(options: { extraRead?: readonly string[]; extraWrite?: readonly string[] } = {}): string[] {
     const read: string[] = [];
@@ -712,20 +1157,27 @@ export class Guard {
     }
     read.push(...(options.extraRead ?? []));
     write.push(...(options.extraWrite ?? []));
-    return [
-      '--permission',
-      ...read.map((path) => `--allow-fs-read=${path}`),
-      ...write.map((path) => `--allow-fs-write=${path}`),
-    ];
+    return ['--permission', ...read.map((p) => `--allow-fs-read=${p}`), ...write.map((p) => `--allow-fs-write=${p}`)];
   }
 
-  // ---------------------------------------------------------------- explain
+  // ---------------------------------------------------------------- explain, check, canonical
 
-  /** Reports whether an operation would be allowed and why, without changing anything. */
+  /** Reports whether an operation would be allowed and why, without changing anything (spec 6.7). */
   explain(op: ExplainOp, path: string, target?: string): Decision {
-    const request = this.explainRequest(op, path, target);
-    const evaluation = this.evaluate(request);
-    return this.toDecision(op, evaluation);
+    const evaluation = this.evaluateExplain(op, path, target);
+    const failingSide = evaluation.failing === 'target' ? evaluation.target : evaluation.source;
+    const root = evaluation.root ?? failingSide?.containing[failingSide.containing.length - 1];
+    return {
+      allowed: evaluation.code === 'allowed',
+      code: evaluation.code,
+      op,
+      path: this.reported(evaluation, 'source') ?? String(path),
+      target: this.reported(evaluation, 'target'),
+      root: root?.name,
+      required: sortPerms(evaluation.required),
+      granted: root === undefined ? [] : sortPerms(root.perms),
+      message: evaluation.detail ?? describeCode(evaluation.code),
+    };
   }
 
   /**
@@ -733,47 +1185,734 @@ export class Guard {
    * outside the guard; the gap between check and use is then the caller's responsibility.
    */
   check(op: ExplainOp, path: string, target?: string): void {
-    const request = this.explainRequest(op, path, target);
-    const evaluation = this.evaluate(request);
+    const evaluation = this.evaluateExplain(op, path, target);
     if (evaluation.code !== 'allowed') {
-      throw this.errorFor(request, evaluation);
+      throw this.errorOf(evaluation);
     }
+  }
+
+  /**
+   * The resolved path of spec 4.3 (DOS form on Windows): links in intermediate components
+   * followed, 8.3 names expanded, existing components in their stored spelling, the last component
+   * not followed. Needs no permission and reports no event; fails like the decision up to
+   * `denied-by-pattern` (spec 6.7).
+   */
+  canonicalSync(path: string): string {
+    const resolver = this.resolver();
+    let resolved: Resolved;
+    try {
+      resolved = resolver.resolve(path);
+    } catch (error) {
+      if (error instanceof PathRejected) {
+        throw new FsGuardError(error.code, 'canonical', error.nText ?? String(path), error.code === 'io-error' ? { detail: error.message } : {});
+      }
+      throw error;
+    }
+    if (resolved.containing.length === 0) {
+      throw new FsGuardError('outside-roots', 'canonical', resolved.nText);
+    }
+    if (resolver.denied(resolved)) {
+      throw new FsGuardError('denied-by-pattern', 'canonical', resolved.nText);
+    }
+    return resolved.cText;
+  }
+
+  /** Promise form of {@link canonicalSync}. */
+  async canonical(path: string): Promise<string> {
+    return this.canonicalSync(path);
   }
 
   /** Joins untrusted relative names below a root (spec 6.6). */
   join(rootName: string, ...parts: string[]): string {
     const root = this.roots.find((entry) => entry.name === rootName);
     if (root === undefined) {
-      throw new FsGuardError('invalid-policy', 'safe_join', rootName, { detail: 'no root with this name' });
+      throw new FsGuardError('invalid-policy', 'safe_join', String(rootName), { detail: 'no root with this name' });
     }
     return safeJoin(root.canonical, ...parts);
+  }
+
+  // ---------------------------------------------------------------- decision
+
+  private governing(resolved: Resolved): RootEntry | undefined {
+    return resolved.containing[resolved.containing.length - 1];
+  }
+
+  /** Resolves one argument; throws a {@link Denial} for errors before or during resolution. */
+  private resolveSide(resolver: Resolver, input: string, role: Role): Resolved {
+    try {
+      return resolver.resolve(input);
+    } catch (error) {
+      if (error instanceof PathRejected) {
+        throw new Denial(error.code, role, undefined, error.nText ?? String(input), [], error.code === 'io-error' ? error.message : undefined);
+      }
+      throw error;
+    }
+  }
+
+  /** Steps 3 to 10 of spec 4.5 for one path. */
+  private checkSide(resolver: Resolver, r: Resolved, check: SideCheck, role: Role): void {
+    const deny = (code: ErrorCode, detail?: string): never => {
+      throw new Denial(code, role, r, r.nText, check.perms, detail);
+    };
+    const governing = this.governing(r);
+    if (governing === undefined) {
+      return deny('outside-roots');
+    }
+    if (resolver.denied(r) || (check.extraDenied !== undefined && check.extraDenied())) {
+      deny('denied-by-pattern');
+    }
+    if (check.protectSelf && resolver.isDirRoot(r)) {
+      deny('root-protected', 'a registered root cannot be deleted, moved or replaced');
+    }
+    if (check.protectTree && r.kind === 'dir' && resolver.rootBelow(r)) {
+      deny('root-protected', 'the directory contains a registered root');
+    }
+    if (check.trashInside && this.trashInsideOf(resolver, r)) {
+      deny('root-protected', 'the trash directory lies inside the entry being deleted');
+    }
+    if (r.kind === 'link' && (check.content || check.replaces)) {
+      deny('link-in-path');
+    }
+    if (r.kind === 'other' && (check.content || check.replaces)) {
+      deny('special-file');
+    }
+    for (const perm of check.perms) {
+      if (!governing.perms.has(perm)) {
+        deny('permission-missing', `the governing root does not grant ${perm} (root ${governing.name})`);
+      }
+    }
+    if (check.inPlace && r.kind === 'file' && r.stat !== undefined && r.stat.nlink > 1n) {
+      deny('hard-link');
+    }
+    if (check.quota !== undefined) {
+      for (const root of r.containing) {
+        if (root.quotaBytes === undefined) {
+          continue;
+        }
+        if (this.usageOf(root) + check.quota(root) > root.quotaBytes) {
+          deny('quota-exceeded', `the quota of ${root.name} (${root.quotaBytes} bytes) would be exceeded`);
+        }
+      }
+    }
+  }
+
+  private trashInsideOf(resolver: Resolver, r: Resolved): boolean {
+    if (this.trashInput === undefined) {
+      return false;
+    }
+    let trash: Resolved;
+    try {
+      trash = resolver.resolve(this.trashInput);
+    } catch {
+      return false;
+    }
+    const outer = foldedComps(r.c);
+    const inner = foldedComps(trash.c);
+    return inner.length >= outer.length && outer.every((part, i) => inner[i] === part);
+  }
+
+  /** Runs a decision; denials become a failing evaluation. */
+  private evaluate(op: Op, sourceInput: string, targetInput: string | undefined, decide: (resolver: Resolver, sides: Sides) => Perm[]): Evaluation {
+    const resolver = this.resolver();
+    const sides: Sides = {};
+    const normalized = (input: string | undefined): string | undefined => {
+      if (input === undefined) {
+        return undefined;
+      }
+      try {
+        return formatPath(resolver.normalize(input));
+      } catch (error) {
+        return error instanceof PathRejected && error.nText !== undefined ? error.nText : String(input);
+      }
+    };
+    const base = { op, sourceN: normalized(sourceInput) ?? String(sourceInput), targetN: normalized(targetInput) };
+    try {
+      const required = decide(resolver, sides);
+      return {
+        ...base,
+        code: 'allowed',
+        source: sides.source,
+        target: sides.target,
+        failing: 'source',
+        failingN: undefined,
+        failingDenied: false,
+        root: sides.source === undefined ? undefined : this.governing(sides.source),
+        required,
+      };
+    } catch (error) {
+      if (error instanceof Denial) {
+        const side = error.resolved;
+        return {
+          ...base,
+          code: error.code,
+          source: sides.source,
+          target: sides.target,
+          failing: error.role,
+          failingN: error.n,
+          failingDenied: side === undefined || error.code === 'denied-by-pattern',
+          root: side === undefined ? undefined : this.governing(side),
+          required: error.required,
+          detail: error.detail,
+        };
+      }
+      throw error;
+    }
+  }
+
+  /** The path reported for a side: C, or N when it was rejected before resolution or is denied. */
+  private reported(evaluation: Evaluation, role: 'source' | 'target'): string | undefined {
+    const side = role === 'source' ? evaluation.source : evaluation.target;
+    const n = role === 'source' ? evaluation.sourceN : evaluation.targetN;
+    if (side === undefined) {
+      return n;
+    }
+    if (evaluation.code !== 'allowed' && evaluation.failing === role && evaluation.failingDenied) {
+      return n;
+    }
+    return side.cText;
+  }
+
+  private errorOf(evaluation: Evaluation): FsGuardError {
+    const code = evaluation.code as ErrorCode;
+    const failing = evaluation.failing === 'source' ? undefined : evaluation.failingN;
+    return new FsGuardError(code, evaluation.op, evaluation.sourceN, {
+      target: evaluation.targetN,
+      failing,
+      detail: evaluation.detail === undefined ? undefined : `${describeCode(code)}: ${evaluation.detail}`,
+    });
+  }
+
+  private eventOf(evaluation: Evaluation): GuardEvent {
+    return {
+      op: evaluation.op,
+      path: this.reported(evaluation, 'source') ?? evaluation.sourceN,
+      target: this.reported(evaluation, 'target'),
+      allowed: evaluation.code === 'allowed',
+      code: evaluation.code,
+      root: evaluation.root?.name,
+      dryRun: this.dryRun,
+    };
+  }
+
+  private vetoed(evaluation: Evaluation, detail: string): FsGuardError {
+    return new FsGuardError('vetoed', evaluation.op, evaluation.sourceN, { target: evaluation.targetN, detail });
+  }
+
+  /** Reports the decision to the hook (synchronous API) and throws if it is a denial (spec 9.1). */
+  private gate(evaluation: Evaluation): void {
+    const hook = this.hook;
+    if (hook !== undefined) {
+      const result = hook(this.eventOf(evaluation));
+      if (isThenable(result)) {
+        // The synchronous API cannot wait; it must not ignore the hook either.
+        Promise.resolve(result).then(undefined, () => undefined);
+        throw this.vetoed(evaluation, 'an asynchronous hook cannot approve a synchronous operation; use the promise API');
+      }
+      if (result === false) {
+        throw this.vetoed(evaluation, 'the audit hook returned false');
+      }
+    }
+    if (evaluation.code !== 'allowed') {
+      throw this.errorOf(evaluation);
+    }
+  }
+
+  /** Reports the decision to the hook (promise API), awaiting an asynchronous hook. */
+  private async gateAsync(evaluation: Evaluation): Promise<void> {
+    const hook = this.hook;
+    if (hook !== undefined) {
+      let result = hook(this.eventOf(evaluation));
+      if (isThenable(result)) {
+        result = await result;
+      }
+      if (result === false) {
+        throw this.vetoed(evaluation, 'the audit hook returned false');
+      }
+    }
+    if (evaluation.code !== 'allowed') {
+      throw this.errorOf(evaluation);
+    }
+  }
+
+  private usageOf(root: RootEntry): number {
+    if (root.usage === undefined) {
+      root.usage = scanUsage(root.canonical);
+    }
+    return root.usage;
+  }
+
+  private addUsage(r: Resolved, delta: (root: RootEntry) => number): void {
+    for (const root of r.containing) {
+      if (root.quotaBytes !== undefined && root.usage !== undefined) {
+        root.usage = Math.max(0, root.usage + delta(root));
+      }
+    }
+  }
+
+  private invalidateUsage(r: Resolved | undefined): void {
+    for (const root of r?.containing ?? []) {
+      root.usage = undefined;
+    }
+  }
+
+  private wantsBackup(r: Resolved, option: boolean | undefined): boolean {
+    return option ?? this.governing(r)?.backup ?? false;
+  }
+
+  /** Checks of the trash target for a delete of `source` (spec 10.5). */
+  private checkTrash(resolver: Resolver, source: Resolved, tree: TreeScan | undefined): TrashPlan {
+    const trash = this.resolveSide(resolver, this.trashInput as string, 'trash');
+    const name = `${trashStamp()}-${hex(3)}-${source.c.parts[source.c.parts.length - 1] ?? 'root'}`;
+    const target = [...comps(trash.c), name];
+    const bytes = tree?.stats.bytes ?? sizeOf(source);
+    this.checkSide(
+      resolver,
+      trash,
+      {
+        content: false,
+        replaces: false,
+        perms: ['create'],
+        protectSelf: false,
+        protectTree: false,
+        inPlace: false,
+        quota: (root) => (source.containing.includes(root) ? 0 : bytes),
+        extraDenied: () =>
+          resolver.deniedParts(target, trash.containing) ||
+          (tree?.entries ?? []).some((entry) => resolver.deniedParts([...target, ...entry.rel], trash.containing)),
+      },
+      'trash',
+    );
+    if (trash.kind !== undefined && trash.kind !== 'dir') {
+      throw new Denial('not-a-directory', 'trash', trash, trash.nText, ['create'], 'the trash directory is not a directory');
+    }
+    return { trash, name };
+  }
+
+  private evaluateExplain(op: ExplainOp, path: string, target: string | undefined): Evaluation {
+    switch (op) {
+      case 'read':
+      case 'list_dir':
+      case 'metadata':
+      case 'exists':
+        return this.evaluateSimple(op, path);
+      case 'write':
+        return this.evaluateWrite(path, {}, undefined).evaluation;
+      case 'append':
+        return this.evaluateAppend(path, undefined);
+      case 'create_dir':
+        return this.evaluateCreateDir(path);
+      case 'copy':
+        return this.evaluateCopy(path, target ?? '', {}, true);
+      case 'rename':
+        return this.evaluateRename(path, target ?? '', {}, true);
+      case 'delete_file':
+      case 'delete_dir':
+      case 'delete_tree':
+        return this.evaluateDelete(op, path, {}).evaluation;
+      case 'open:r':
+      case 'open:w':
+      case 'open:a':
+      case 'open:x':
+      case 'open:r+':
+        return this.evaluateOpen(path, op.slice(5) as BaseMode);
+      case 'temp_file':
+      case 'temp_dir':
+        return this.evaluateTemp(op, path);
+      default:
+        throw new TypeError(`fsguard: unknown operation ${JSON.stringify(op)}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- decisions per operation
+
+  private evaluateSimple(op: 'read' | 'list_dir' | 'metadata' | 'exists', path: string): Evaluation {
+    const content = op === 'read' || op === 'list_dir';
+    return this.evaluate(op, path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      this.checkSide(resolver, r, { content, replaces: false, perms: ['read'], protectSelf: false, protectTree: false, inPlace: false }, 'source');
+      return ['read'];
+    });
+  }
+
+  /** `size` undefined: explain, which checks quotas with a delta of 0. */
+  private evaluateWrite(path: string, options: WriteOptions, size: number | undefined): { evaluation: Evaluation; backup: Resolved | undefined } {
+    let backup: Resolved | undefined;
+    const evaluation = this.evaluate('write', path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      const replaces = r.kind !== undefined && (options.overwrite ?? true);
+      const inPlace = options.atomic === false || this.governing(r)?.isFile === true;
+      const perms: Perm[] = replaces ? ['modify'] : ['create'];
+      const old = replaces ? sizeOf(r) : 0;
+      this.checkSide(
+        resolver,
+        r,
+        {
+          content: replaces,
+          replaces,
+          perms,
+          protectSelf: false,
+          protectTree: false,
+          inPlace: replaces && inPlace,
+          quota: size === undefined ? () => 0 : () => size - old,
+        },
+        'source',
+      );
+      if (replaces && r.kind === 'file' && this.wantsBackup(r, options.backup)) {
+        const b = this.resolveSide(resolver, `${r.nText}.bak`, 'backup');
+        const bexists = b.kind !== undefined;
+        this.checkSide(
+          resolver,
+          b,
+          {
+            content: false,
+            replaces: bexists,
+            perms: bexists ? ['modify'] : ['create'],
+            protectSelf: false,
+            protectTree: false,
+            inPlace: false,
+            quota: size === undefined ? () => 0 : (root) => (r.containing.includes(root) ? size - old : 0) + old - sizeOf(b),
+          },
+          'backup',
+        );
+        if (b.kind === 'dir') {
+          throw new Denial('is-a-directory', 'backup', b, b.nText, perms);
+        }
+        backup = b;
+      }
+      return perms;
+    });
+    return { evaluation, backup };
+  }
+
+  private evaluateAppend(path: string, size: number | undefined): Evaluation {
+    return this.evaluate('append', path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      const exists = r.kind !== undefined;
+      const perms: Perm[] = exists ? ['modify'] : ['create'];
+      this.checkSide(
+        resolver,
+        r,
+        { content: exists, replaces: exists, perms, protectSelf: false, protectTree: false, inPlace: exists, quota: () => size ?? 0 },
+        'source',
+      );
+      return perms;
+    });
+  }
+
+  private evaluateCreateDir(path: string): Evaluation {
+    return this.evaluate('create_dir', path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      this.checkSide(resolver, r, { content: false, replaces: false, perms: ['create'], protectSelf: false, protectTree: false, inPlace: false }, 'source');
+      return ['create'];
+    });
+  }
+
+  private evaluateCopy(path: string, target: string, options: OverwriteOptions, explain = false): Evaluation {
+    return this.evaluate('copy', path, target, (resolver, sides) => {
+      const s = (sides.source = this.resolveSide(resolver, path, 'source'));
+      this.checkSide(resolver, s, { content: true, replaces: false, perms: ['read'], protectSelf: false, protectTree: false, inPlace: false }, 'source');
+      const d = (sides.target = this.resolveSide(resolver, target, 'target'));
+      const replaces = d.kind !== undefined && (options.overwrite ?? false);
+      const perms: Perm[] = replaces ? ['modify'] : ['create'];
+      const size = sizeOf(s);
+      this.checkSide(
+        resolver,
+        d,
+        {
+          content: false,
+          replaces,
+          perms,
+          protectSelf: false,
+          protectTree: false,
+          inPlace: false,
+          quota: explain ? () => 0 : () => size - (replaces ? sizeOf(d) : 0),
+        },
+        'target',
+      );
+      return ['read', ...perms];
+    });
+  }
+
+  private evaluateRename(path: string, target: string, options: OverwriteOptions, explain = false): Evaluation {
+    return this.evaluate('rename', path, target, (resolver, sides) => {
+      const s = (sides.source = this.resolveSide(resolver, path, 'source'));
+      // Entries below a directory source, for the deny walk of spec 6.3.
+      let subtree: TreeScan | undefined;
+      const walk = (): TreeScan => {
+        if (subtree === undefined) {
+          subtree = s.kind === 'dir' ? scanTree(s.cText) : { entries: [], stats: { files: 0, dirs: 0, bytes: sizeOf(s) } };
+        }
+        return subtree;
+      };
+      const deniedBelow = (top: string[], containing: readonly RootEntry[]): boolean =>
+        s.kind === 'dir' &&
+        containing.some((root) => root.deny.length > 0) &&
+        walk().entries.some((entry) => !isMarkerName(entry.rel[entry.rel.length - 1] as string) && resolver.deniedParts([...top, ...entry.rel], containing));
+      this.checkSide(
+        resolver,
+        s,
+        {
+          content: false,
+          replaces: false,
+          perms: ['rename'],
+          protectSelf: true,
+          protectTree: true,
+          inPlace: false,
+          extraDenied: () => deniedBelow(comps(s.c), s.containing),
+        },
+        'source',
+      );
+      const d = (sides.target = this.resolveSide(resolver, target, 'target'));
+      const replaces = d.kind !== undefined && (options.overwrite ?? false);
+      const perms: Perm[] = replaces ? ['modify'] : ['create'];
+      this.checkSide(
+        resolver,
+        d,
+        {
+          content: false,
+          replaces: false,
+          perms,
+          protectSelf: true,
+          protectTree: false,
+          inPlace: false,
+          quota: explain ? () => 0 : (root) => (s.containing.includes(root) ? 0 : walk().stats.bytes) - (replaces ? sizeOf(d) : 0),
+          extraDenied: () => deniedBelow(comps(d.c), d.containing),
+        },
+        'target',
+      );
+      return ['rename', ...perms];
+    });
+  }
+
+  private evaluateDelete(
+    op: 'delete_file' | 'delete_dir' | 'delete_tree',
+    path: string,
+    options: DeleteTreeOptions,
+  ): { evaluation: Evaluation; trash: TrashPlan | undefined } {
+    let trash: TrashPlan | undefined;
+    const evaluation = this.evaluate(op, path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      const toTrash = this.trashInput !== undefined && !(options.permanent ?? false);
+      const perms: Perm[] = toTrash ? ['delete', 'read'] : ['delete'];
+      const contentsOnly = op === 'delete_tree' && (options.contentsOnly ?? false);
+      this.checkSide(
+        resolver,
+        r,
+        {
+          content: false,
+          replaces: false,
+          perms,
+          protectSelf: op !== 'delete_file' && !contentsOnly,
+          protectTree: op !== 'delete_file',
+          inPlace: false,
+          trashInside: toTrash && op !== 'delete_file',
+        },
+        'source',
+      );
+      if (toTrash && r.kind !== undefined && !(contentsOnly && r.kind === 'dir')) {
+        // The trash target's deny patterns apply to every entry at its new place.
+        const tree = op === 'delete_tree' && r.kind === 'dir' ? scanTree(r.cText) : undefined;
+        trash = this.checkTrash(resolver, r, tree);
+      }
+      return perms;
+    });
+    return { evaluation, trash };
+  }
+
+  private evaluateOpen(path: string, mode: BaseMode): Evaluation {
+    return this.evaluate('open', path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      const exists = r.kind !== undefined;
+      let perms: Perm[];
+      switch (mode) {
+        case 'r':
+          perms = ['read'];
+          break;
+        case 'r+':
+          perms = ['read', 'modify'];
+          break;
+        case 'x':
+          perms = ['create'];
+          break;
+        default:
+          perms = exists ? ['modify'] : ['create'];
+      }
+      const writing = mode !== 'r';
+      this.checkSide(
+        resolver,
+        r,
+        {
+          content: true,
+          replaces: false,
+          perms,
+          protectSelf: false,
+          protectTree: false,
+          inPlace: writing && mode !== 'x',
+          quota: writing ? () => 0 : undefined,
+        },
+        'source',
+      );
+      return perms;
+    });
+  }
+
+  private evaluateTemp(op: 'temp_file' | 'temp_dir', path: string): Evaluation {
+    return this.evaluate(op, path, undefined, (resolver, sides) => {
+      const r = (sides.source = this.resolveSide(resolver, path, 'source'));
+      const governing = this.governing(r);
+      if (governing !== undefined && !governing.temp) {
+        throw new Denial('outside-roots', 'source', r, r.nText, ['create'], 'temporary entries are created in the temp root only');
+      }
+      this.checkSide(resolver, r, { content: false, replaces: false, perms: ['create'], protectSelf: false, protectTree: false, inPlace: false }, 'source');
+      return ['create'];
+    });
+  }
+
+  // ---------------------------------------------------------------- acting on the decision
+
+  /** The deepest known directory (a directory root or a file root's parent) that `dirComps` starts with. */
+  private anchorFor(r: Resolved, dirComps: readonly string[]): { anchor: Anchor; rest: string[] } {
+    let best: { anchor: Anchor; rest: string[]; depth: number } | undefined;
+    for (const root of r.containing) {
+      const rc = comps(root.parsed);
+      const base = root.isFile ? rc.slice(0, -1) : rc;
+      if (base.length > dirComps.length || !base.every((part, i) => dirComps[i] === part)) {
+        continue;
+      }
+      if (best !== undefined && best.depth >= base.length) {
+        continue;
+      }
+      const anchor: Anchor = root.isFile
+        ? { path: formatPath({ prefix: root.parsed.prefix, parts: root.parsed.parts.slice(0, -1) }), dev: root.parentDev, ino: root.parentIno }
+        : { path: root.canonical, dev: root.dev, ino: root.ino };
+      best = { anchor, rest: dirComps.slice(base.length), depth: base.length };
+    }
+    if (best === undefined) {
+      throw new RaceError(`no registered directory leads to ${r.cText}`);
+    }
+    return best;
+  }
+
+  /** Opens the parent directory of C (or C itself with `self`) through its root, without following links. */
+  private openParent(r: Resolved, self = false): { dir: DirRef; missing: string[] } {
+    const all = comps(r.c);
+    const dirComps = self ? all : all.slice(0, -1);
+    const { anchor, rest } = this.anchorFor(r, dirComps);
+    const { dir, reached } = openDir(anchor, rest);
+    return { dir, missing: rest.slice(reached) };
+  }
+
+  /** Like {@link openParent}, but every directory up to C must exist. */
+  private openExisting(evaluation: Evaluation, r: Resolved, self = false): DirRef {
+    const { dir, missing } = this.openParent(r, self);
+    if (missing.length > 0) {
+      dir.close();
+      this.fail(evaluation, 'not-found');
+    }
+    return dir;
+  }
+
+  private leafName(r: Resolved): string {
+    return r.c.parts[r.c.parts.length - 1] as string;
+  }
+
+  /** Maps a failure while acting to an FsGuardError of the operation. */
+  private actError(evaluation: Evaluation, error: unknown): FsGuardError {
+    if (error instanceof FsGuardError) {
+      return error;
+    }
+    const options = { target: evaluation.targetN, cause: error };
+    if (error instanceof RaceError) {
+      return new FsGuardError('race-detected', evaluation.op, evaluation.sourceN, { ...options, detail: `the file system changed between check and use (${error.message})` });
+    }
+    if (error instanceof TreeStop) {
+      return new FsGuardError(error.code, evaluation.op, evaluation.sourceN, { target: evaluation.targetN, detail: error.detail });
+    }
+    const errno = errnoOf(error);
+    if (errno === 'ENXIO' || errno === 'EOPNOTSUPP' || errno === 'ENODEV') {
+      return new FsGuardError('special-file', evaluation.op, evaluation.sourceN, options);
+    }
+    if (errno === 'ELOOP' || errno === 'EMLINK' || errno === 'EFTYPE') {
+      // The decision saw no link here, so one appeared meanwhile.
+      return new FsGuardError('race-detected', evaluation.op, evaluation.sourceN, { ...options, detail: 'a link appeared between check and use' });
+    }
+    return fromSystemError(error, evaluation.op, evaluation.sourceN, { target: evaluation.targetN });
+  }
+
+  private fail(evaluation: Evaluation, code: ErrorCode, detail?: string): never {
+    throw new FsGuardError(code, evaluation.op, evaluation.sourceN, { target: evaluation.targetN, ...(detail === undefined ? {} : { detail }) });
+  }
+
+  /** Checks an opened handle (spec 8): type, link count for in-place changes, identity. */
+  private checkHandle(evaluation: Evaluation, stat: Stat, expected: Stat | undefined, inPlace: boolean): void {
+    if (stat.isDirectory()) {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    if (!stat.isFile()) {
+      this.fail(evaluation, 'special-file');
+    }
+    if (inPlace && stat.nlink > 1n) {
+      this.fail(evaluation, 'hard-link');
+    }
+    if (expected !== undefined && !sameIdentity(stat, expected)) {
+      throw new RaceError('the opened file is not the checked one');
+    }
+  }
+
+  /** Opens C for reading through its verified parent. */
+  private openForRead(evaluation: Evaluation, r: Resolved): number {
+    if (r.kind === undefined) {
+      this.fail(evaluation, 'not-found');
+    }
+    if (r.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    const dir = this.openExisting(evaluation, r);
+    try {
+      const opened = openEntrySync(dir, this.leafName(r), C.O_RDONLY);
+      try {
+        this.checkHandle(evaluation, opened.stat, r.stat, false);
+      } catch (error) {
+        closeQuietly(opened.fd);
+        throw error;
+      }
+      return opened.fd;
+    } finally {
+      dir.close();
+    }
   }
 
   // ---------------------------------------------------------------- reading
 
   /** Reads a whole file. */
   readSync(path: string): Buffer {
-    const side = this.prepareRead('read', path);
-    const fd = this.openVerifiedSync('read', side.path, C.O_RDONLY, side.stat);
+    const evaluation = this.evaluateSimple('read', path);
+    this.gate(evaluation);
     try {
-      return fs.readFileSync(fd);
+      const fd = this.openForRead(evaluation, evaluation.source as Resolved);
+      try {
+        return readAllSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
     } catch (error) {
-      throw fromSystemError(error, 'read', side.path);
-    } finally {
-      fs.closeSync(fd);
+      throw this.actError(evaluation, error);
     }
   }
 
   /** Reads a whole file. */
   async read(path: string): Promise<Buffer> {
-    const side = this.prepareRead('read', path);
-    const handle = await this.openVerified('read', side.path, C.O_RDONLY, side.stat);
+    const evaluation = this.evaluateSimple('read', path);
+    await this.gateAsync(evaluation);
     try {
-      return await handle.readFile();
+      const fd = this.openForRead(evaluation, evaluation.source as Resolved);
+      try {
+        return await readAllAsync(fd);
+      } finally {
+        await fdCall(fd, 'close');
+      }
     } catch (error) {
-      throw fromSystemError(error, 'read', side.path);
-    } finally {
-      await handle.close();
+      throw this.actError(evaluation, error);
     }
   }
 
@@ -787,1651 +1926,1421 @@ export class Guard {
     return (await this.read(path)).toString(encoding);
   }
 
+  private doListDir(evaluation: Evaluation, input: string): DirEntry[] {
+    const r = evaluation.source as Resolved;
+    if (r.kind === undefined) {
+      this.fail(evaluation, 'not-found');
+    }
+    if (r.kind !== 'dir') {
+      this.fail(evaluation, 'not-a-directory');
+    }
+    const resolver = this.resolver();
+    const dir = this.openExisting(evaluation, r, true);
+    try {
+      if (r.stat !== undefined && !sameIdentity(dir, r.stat)) {
+        throw new RaceError('the directory changed between check and use');
+      }
+      const names = listNames(dir);
+      dir.verify();
+      const cparts = comps(r.c);
+      const prefix = (IS_WINDOWS ? /[\\/]$/ : /\/$/).test(input) ? input : input + (IS_WINDOWS ? '\\' : '/');
+      const entries: DirEntry[] = [];
+      for (const name of names) {
+        if (isMarkerName(name) || resolver.deniedParts([...cparts, name], r.containing)) {
+          continue;
+        }
+        const st = lstatOrUndefined(dir.entry(name));
+        if (st === undefined) {
+          continue;
+        }
+        entries.push({ name, path: prefix + name, kind: entryKind(dir, name, st) });
+      }
+      return entries.sort((a, b) => nameCompare(a.name, b.name));
+    } finally {
+      dir.close();
+    }
+  }
+
   /** Lists a directory, sorted by name, without denied entries and the ownership marker. */
   listDirSync(path: string): DirEntry[] {
-    const evaluation = this.decide({ op: 'list_dir', path });
-    const side = evaluation.source;
-    if (side.stat === undefined) {
-      throw new FsGuardError('not-found', 'list_dir', side.path);
-    }
-    if (!side.stat.isDirectory()) {
-      throw new FsGuardError('not-a-directory', 'list_dir', side.path);
-    }
-    this.verifyParent('list_dir', side.path);
-    let names: string[];
+    const evaluation = this.evaluateSimple('list_dir', path);
+    this.gate(evaluation);
     try {
-      names = fs.readdirSync(side.path);
+      return this.doListDir(evaluation, String(path));
     } catch (error) {
-      throw fromSystemError(error, 'list_dir', side.path);
+      throw this.actError(evaluation, error);
     }
-    const after = lstatOrUndefined(side.path);
-    if (after === undefined || !isRealDir(after) || !sameFile(after, side.stat)) {
-      throw new FsGuardError('race-detected', 'list_dir', side.path);
-    }
-    const entries: DirEntry[] = [];
-    for (const name of names) {
-      if (name === MARKER_NAME) {
-        continue;
-      }
-      const entryPath = joinPath(side.path, name);
-      if (this.pathDenied(entryPath)) {
-        continue;
-      }
-      const stat = lstatOrUndefined(entryPath);
-      if (stat === undefined) {
-        continue;
-      }
-      entries.push({ name, path: entryPath, kind: kindOf(stat) });
-    }
-    return entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   }
 
   /** Lists a directory, sorted by name, without denied entries and the ownership marker. */
   async listDir(path: string): Promise<DirEntry[]> {
-    return this.listDirSync(path);
+    const evaluation = this.evaluateSimple('list_dir', path);
+    await this.gateAsync(evaluation);
+    try {
+      return this.doListDir(evaluation, String(path));
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
-  /** Metadata of an entry; a final link is not followed. */
-  metadataSync(path: string): Metadata {
-    const side = this.decide({ op: 'metadata', path }).source;
-    const stat = side.stat;
-    if (stat === undefined) {
-      throw new FsGuardError('not-found', 'metadata', side.path);
+  private doMetadata(evaluation: Evaluation): Metadata {
+    const r = evaluation.source as Resolved;
+    if (r.stat === undefined || r.kind === undefined) {
+      return this.fail(evaluation, 'not-found');
     }
-    const kind = kindOf(stat);
     return {
-      kind,
-      size: kind === 'file' ? Number(stat.size) : 0,
-      modified: stat.mtime,
-      readonly: (Number(stat.mode) & 0o200) === 0,
+      kind: r.kind,
+      size: r.kind === 'file' ? Number(r.stat.size) : 0,
+      modified: new Date(Number(r.stat.mtimeMs)),
+      readonly: (Number(r.stat.mode) & 0o200) === 0,
     };
   }
 
   /** Metadata of an entry; a final link is not followed. */
+  metadataSync(path: string): Metadata {
+    const evaluation = this.evaluateSimple('metadata', path);
+    this.gate(evaluation);
+    return this.doMetadata(evaluation);
+  }
+
+  /** Metadata of an entry; a final link is not followed. */
   async metadata(path: string): Promise<Metadata> {
-    return this.metadataSync(path);
+    const evaluation = this.evaluateSimple('metadata', path);
+    await this.gateAsync(evaluation);
+    return this.doMetadata(evaluation);
   }
 
   /** Whether an entry exists (a dangling link exists). A path outside the roots is an error. */
   existsSync(path: string): boolean {
-    return this.decide({ op: 'exists', path }).source.stat !== undefined;
+    const evaluation = this.evaluateSimple('exists', path);
+    this.gate(evaluation);
+    return (evaluation.source as Resolved).kind !== undefined;
   }
 
   /** Whether an entry exists (a dangling link exists). A path outside the roots is an error. */
   async exists(path: string): Promise<boolean> {
-    return this.existsSync(path);
+    const evaluation = this.evaluateSimple('exists', path);
+    await this.gateAsync(evaluation);
+    return (evaluation.source as Resolved).kind !== undefined;
   }
 
   // ---------------------------------------------------------------- writing
 
+  /** Creates missing directories below `dir`, each opened without following links. */
+  private createMissing(dir: DirRef, missing: readonly string[]): DirRef {
+    let current = dir;
+    for (const name of missing) {
+      let next: DirRef | undefined;
+      try {
+        try {
+          fs.mkdirSync(current.entry(name));
+        } catch (error) {
+          if (errnoOf(error) !== 'EEXIST') {
+            throw error;
+          }
+        }
+        next = current.child(name);
+      } finally {
+        current.close();
+      }
+      if (next === undefined) {
+        throw new RaceError(`${joinPath(dir.path, name)} disappeared after it was created`);
+      }
+      current = next;
+    }
+    return current;
+  }
+
+  /** Opens the parent of C for a write, creating missing parents if allowed. */
+  private writableParent(evaluation: Evaluation, r: Resolved, createParents: boolean): DirRef {
+    const { dir, missing } = this.openParent(r);
+    if (missing.length === 0) {
+      return dir;
+    }
+    const first = missing[0] as string;
+    if (lstatOrUndefined(dir.entry(first)) !== undefined) {
+      // A missing parent whose name is taken is a dangling link: never create through it.
+      dir.close();
+      this.fail(evaluation, 'link-in-path', `${joinPath(dir.path, first)} is a link that leads nowhere`);
+    }
+    if (!createParents) {
+      dir.close();
+      this.fail(evaluation, 'not-found', 'the parent directory does not exist');
+    }
+    return this.createMissing(dir, missing);
+  }
+
+  /** Creates the temporary sibling of an atomic replacement. */
+  private createTemp(dir: DirRef, name: string, mode: number | undefined): { temp: string; fd: number; stat: Stat } {
+    const temp = tempName(name);
+    const opened = openEntrySync(dir, temp, C.O_WRONLY | C.O_CREAT | C.O_EXCL, mode === undefined ? 0o666 : 0o600);
+    try {
+      if (mode !== undefined && !IS_WINDOWS) {
+        fs.fchmodSync(opened.fd, mode & 0o777);
+      }
+    } catch (error) {
+      closeQuietly(opened.fd);
+      discardCreated(dir, temp, opened.stat, false);
+      throw error;
+    }
+    return { temp, fd: opened.fd, stat: opened.stat };
+  }
+
+  /**
+   * Atomic replacement (spec 6.2): a temporary sibling with the data, flushed, then renamed over
+   * the target. `mode` is the mode the result gets (POSIX); undefined means a new file.
+   */
+  private atomicReplaceSync(evaluation: Evaluation, dir: DirRef, name: string, fill: (fd: number) => void, mode: number | undefined, replace: boolean, fsync: boolean, expected: Stat | undefined): void {
+    const t = this.createTemp(dir, name, mode);
+    let open = true;
+    let committed = false;
+    try {
+      fill(t.fd);
+      if (fsync) {
+        fs.fsyncSync(t.fd);
+      }
+      open = false;
+      fs.closeSync(t.fd);
+      this.commit(evaluation, dir, t.temp, name, replace, expected, t.stat);
+      committed = true;
+    } finally {
+      if (!committed) {
+        if (open) {
+          closeQuietly(t.fd);
+        }
+        discardCreated(dir, t.temp, t.stat, false);
+      }
+    }
+    if (fsync) {
+      syncDir(dir);
+    }
+  }
+
+  /** Promise form of {@link atomicReplaceSync}. */
+  private async atomicReplace(evaluation: Evaluation, dir: DirRef, name: string, fill: (fd: number) => Promise<void>, mode: number | undefined, replace: boolean, fsync: boolean, expected: Stat | undefined): Promise<void> {
+    const t = this.createTemp(dir, name, mode);
+    let open = true;
+    let committed = false;
+    try {
+      await fill(t.fd);
+      if (fsync) {
+        await fdCall(t.fd, 'fsync');
+      }
+      open = false;
+      await fdCall(t.fd, 'close');
+      this.commit(evaluation, dir, t.temp, name, replace, expected, t.stat);
+      committed = true;
+    } finally {
+      if (!committed) {
+        if (open) {
+          closeQuietly(t.fd);
+        }
+        discardCreated(dir, t.temp, t.stat, false);
+      }
+    }
+    if (fsync) {
+      syncDir(dir);
+    }
+  }
+
+  /**
+   * Renames the finished temporary file over the target. A target that did not exist is never
+   * replaced (a hard link fails if it appeared meanwhile); an existing one must still be the
+   * regular file that was checked.
+   */
+  private commit(evaluation: Evaluation, dir: DirRef, temp: string, name: string, replace: boolean, expected: Stat | undefined, tempStat: Stat): void {
+    dir.verify();
+    const tempNow = lstatOrUndefined(dir.entry(temp));
+    if (tempNow === undefined || !sameIdentity(tempNow, tempStat)) {
+      throw new RaceError('the temporary file was replaced');
+    }
+    const current = lstatOrUndefined(dir.entry(name));
+    if (replace && current !== undefined) {
+      if (current.isSymbolicLink()) {
+        throw new RaceError('the target became a link');
+      }
+      if (current.isDirectory()) {
+        this.fail(evaluation, 'is-a-directory');
+      }
+      if (!current.isFile()) {
+        this.fail(evaluation, 'special-file');
+      }
+      if (expected !== undefined && !sameIdentity(current, expected)) {
+        throw new RaceError('the target changed between check and use');
+      }
+      fs.renameSync(dir.entry(temp), dir.entry(name));
+    } else if (replace) {
+      fs.renameSync(dir.entry(temp), dir.entry(name));
+    } else {
+      if (current !== undefined || !renameNoReplace(dir.entry(temp), dir.entry(name))) {
+        this.fail(evaluation, 'already-exists');
+      }
+    }
+    dir.verify();
+  }
+
+  /** Opens an existing file for an in-place change, or creates it, and checks the handle. */
+  private openInPlace(evaluation: Evaluation, dir: DirRef, name: string, flags: number, expected: Stat | undefined, create: boolean): { fd: number; stat: Stat } {
+    const opened = openEntrySync(dir, name, flags | (create ? C.O_CREAT | C.O_EXCL : 0), 0o666);
+    try {
+      if (!create) {
+        this.checkHandle(evaluation, opened.stat, expected, true);
+      }
+      return opened;
+    } catch (error) {
+      closeQuietly(opened.fd);
+      throw error;
+    }
+  }
+
+  /** Copies the current target to `<target>.bak` atomically with the original's mode. */
+  private makeBackup(evaluation: Evaluation, r: Resolved, dir: DirRef, backup: Resolved): void {
+    const source = openEntrySync(dir, this.leafName(r), C.O_RDONLY);
+    try {
+      this.checkHandle(evaluation, source.stat, r.stat, false);
+      const bdir = this.openExisting(evaluation, backup);
+      try {
+        this.atomicReplaceSync(evaluation, bdir, this.leafName(backup), (fd) => copyFdSync(source.fd, fd), Number(source.stat.mode), backup.kind !== undefined, false, backup.stat);
+      } finally {
+        bdir.close();
+      }
+    } finally {
+      closeQuietly(source.fd);
+    }
+  }
+
+  /** Step 11 checks of a write, the verified parent directory and the backup. */
+  private prepareWrite(evaluation: Evaluation, backup: Resolved | undefined, options: WriteOptions): WritePlan {
+    const r = evaluation.source as Resolved;
+    if (r.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    if (r.kind !== undefined && !(options.overwrite ?? true)) {
+      this.fail(evaluation, 'already-exists');
+    }
+    const replace = r.kind !== undefined;
+    const dir = this.writableParent(evaluation, r, options.createParents ?? false);
+    try {
+      if (backup !== undefined) {
+        this.makeBackup(evaluation, r, dir, backup);
+      }
+    } catch (error) {
+      dir.close();
+      throw error;
+    }
+    return {
+      r,
+      dir,
+      name: this.leafName(r),
+      replace,
+      inPlace: options.atomic === false || this.governing(r)?.isFile === true,
+      fsync: options.fsync ?? true,
+      mode: replace && r.stat !== undefined ? Number(r.stat.mode) : undefined,
+    };
+  }
+
+  private afterWrite(plan: WritePlan, backup: Resolved | undefined, size: number): void {
+    const old = sizeOf(plan.r);
+    this.addUsage(plan.r, () => size - old);
+    if (backup !== undefined) {
+      this.addUsage(backup, () => old - sizeOf(backup));
+    }
+  }
+
   /** Writes a file, atomically by default (spec 6.2). */
   writeSync(path: string, data: string | Uint8Array, options: WriteOptions = {}): void {
-    const plan = this.prepareWrite(path, data, options);
-    if (plan === undefined) {
+    const buffer = toBuffer(data);
+    const { evaluation, backup } = this.evaluateWrite(path, options, buffer.length);
+    this.gate(evaluation);
+    if (this.dryRun) {
       return;
     }
-    const { side, buffer, inPlace, fsync } = plan;
-    const before = side.stat;
-    if (inPlace) {
-      const fd = this.openVerifiedSync('write', side.path, before ? C.O_WRONLY : C.O_WRONLY | C.O_CREAT | C.O_EXCL, before);
+    try {
+      const plan = this.prepareWrite(evaluation, backup, options);
       try {
-        if (before) {
-          fs.ftruncateSync(fd, 0);
+        if (plan.inPlace) {
+          const opened = this.openInPlace(evaluation, plan.dir, plan.name, C.O_WRONLY, plan.r.stat, !plan.replace);
+          try {
+            if (plan.replace) {
+              fs.ftruncateSync(opened.fd, 0);
+            }
+            writeAllSync(opened.fd, buffer);
+            if (plan.fsync) {
+              fs.fsyncSync(opened.fd);
+            }
+          } finally {
+            fs.closeSync(opened.fd);
+          }
+        } else {
+          this.atomicReplaceSync(evaluation, plan.dir, plan.name, (fd) => writeAllSync(fd, buffer), plan.mode, plan.replace, plan.fsync, plan.r.stat);
         }
-        writeAllSync(fd, buffer);
-        if (fsync) {
-          fs.fsyncSync(fd);
-        }
-      } catch (error) {
-        throw fromSystemError(error, 'write', side.path);
       } finally {
-        fs.closeSync(fd);
+        plan.dir.close();
       }
-    } else {
-      const temp = this.createTempSiblingSync('write', side.path);
-      try {
-        if (before && !IS_WINDOWS) {
-          fs.fchmodSync(temp.fd, Number(before.mode & 0o7777n));
-        }
-        writeAllSync(temp.fd, buffer);
-        if (fsync) {
-          fs.fsyncSync(temp.fd);
-        }
-      } catch (error) {
-        fs.closeSync(temp.fd);
-        this.discardTemp(temp.path);
-        throw fromSystemError(error, 'write', side.path);
-      }
-      fs.closeSync(temp.fd);
-      this.commitTemp('write', temp.path, side.path, options.overwrite ?? true, fsync);
+      this.afterWrite(plan, backup, buffer.length);
+    } catch (error) {
+      throw this.actError(evaluation, error);
     }
-    this.addUsage(side.root, plan.delta);
   }
 
   /** Writes a file, atomically by default (spec 6.2). */
   async write(path: string, data: string | Uint8Array, options: WriteOptions = {}): Promise<void> {
-    const plan = this.prepareWrite(path, data, options);
-    if (plan === undefined) {
+    const buffer = toBuffer(data);
+    const { evaluation, backup } = this.evaluateWrite(path, options, buffer.length);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
       return;
     }
-    const { side, buffer, inPlace, fsync } = plan;
-    const before = side.stat;
-    if (inPlace) {
-      const handle = await this.openVerified('write', side.path, before ? C.O_WRONLY : C.O_WRONLY | C.O_CREAT | C.O_EXCL, before);
+    try {
+      const plan = this.prepareWrite(evaluation, backup, options);
       try {
-        if (before) {
-          await handle.truncate(0);
+        if (plan.inPlace) {
+          const opened = this.openInPlace(evaluation, plan.dir, plan.name, C.O_WRONLY, plan.r.stat, !plan.replace);
+          try {
+            if (plan.replace) {
+              fs.ftruncateSync(opened.fd, 0);
+            }
+            await writeAllAsync(opened.fd, buffer);
+            if (plan.fsync) {
+              await fdCall(opened.fd, 'fsync');
+            }
+          } finally {
+            await fdCall(opened.fd, 'close');
+          }
+        } else {
+          await this.atomicReplace(evaluation, plan.dir, plan.name, (fd) => writeAllAsync(fd, buffer), plan.mode, plan.replace, plan.fsync, plan.r.stat);
         }
-        await handle.writeFile(buffer);
-        if (fsync) {
-          await handle.sync();
-        }
-      } catch (error) {
-        throw fromSystemError(error, 'write', side.path);
       } finally {
-        await handle.close();
+        plan.dir.close();
       }
-    } else {
-      const temp = this.createTempSiblingSync('write', side.path);
-      try {
-        if (before && !IS_WINDOWS) {
-          const mode = Number(before.mode & 0o7777n);
-          await fdCall((done) => fs.fchmod(temp.fd, mode, done));
-        }
-        await writeAllFd(temp.fd, buffer);
-        if (fsync) {
-          await fdCall((done) => fs.fsync(temp.fd, done));
-        }
-      } catch (error) {
-        fs.closeSync(temp.fd);
-        this.discardTemp(temp.path);
-        throw fromSystemError(error, 'write', side.path);
-      }
-      await fdCall((done) => fs.close(temp.fd, done));
-      this.commitTemp('write', temp.path, side.path, options.overwrite ?? true, fsync);
+      this.afterWrite(plan, backup, buffer.length);
+    } catch (error) {
+      throw this.actError(evaluation, error);
     }
-    this.addUsage(side.root, plan.delta);
+  }
+
+  /** Step 11 checks of an append, then the opened file. */
+  private openForAppend(evaluation: Evaluation, options: AppendOptions): { r: Resolved; fd: number } {
+    const r = evaluation.source as Resolved;
+    if (r.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    if (r.kind === undefined && !(options.create ?? true)) {
+      this.fail(evaluation, 'not-found');
+    }
+    const dir = this.writableParent(evaluation, r, false);
+    try {
+      return { r, fd: this.openInPlace(evaluation, dir, this.leafName(r), C.O_WRONLY | C.O_APPEND, r.stat, r.kind === undefined).fd };
+    } finally {
+      dir.close();
+    }
   }
 
   /** Appends to a file, creating it unless `create` is false. */
   appendSync(path: string, data: string | Uint8Array, options: AppendOptions = {}): void {
-    const plan = this.prepareAppend(path, data, options);
-    if (plan === undefined) {
+    const buffer = toBuffer(data);
+    const evaluation = this.evaluateAppend(path, buffer.length);
+    this.gate(evaluation);
+    if (this.dryRun) {
       return;
     }
-    const { side, buffer } = plan;
-    const flags = C.O_WRONLY | C.O_APPEND | (side.stat ? 0 : C.O_CREAT | C.O_EXCL);
-    const fd = this.openVerifiedSync('append', side.path, flags, side.stat);
     try {
-      writeAllSync(fd, buffer);
+      const { r, fd } = this.openForAppend(evaluation, options);
+      try {
+        writeAllSync(fd, buffer);
+      } finally {
+        fs.closeSync(fd);
+      }
+      this.addUsage(r, () => buffer.length);
     } catch (error) {
-      throw fromSystemError(error, 'append', side.path);
-    } finally {
-      fs.closeSync(fd);
+      throw this.actError(evaluation, error);
     }
-    this.addUsage(side.root, buffer.length);
   }
 
   /** Appends to a file, creating it unless `create` is false. */
   async append(path: string, data: string | Uint8Array, options: AppendOptions = {}): Promise<void> {
-    const plan = this.prepareAppend(path, data, options);
-    if (plan === undefined) {
+    const buffer = toBuffer(data);
+    const evaluation = this.evaluateAppend(path, buffer.length);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
       return;
     }
-    const { side, buffer } = plan;
-    const flags = C.O_WRONLY | C.O_APPEND | (side.stat ? 0 : C.O_CREAT | C.O_EXCL);
-    const handle = await this.openVerified('append', side.path, flags, side.stat);
     try {
-      await handle.writeFile(buffer);
+      const { r, fd } = this.openForAppend(evaluation, options);
+      try {
+        await writeAllAsync(fd, buffer);
+      } finally {
+        await fdCall(fd, 'close');
+      }
+      this.addUsage(r, () => buffer.length);
     } catch (error) {
-      throw fromSystemError(error, 'append', side.path);
-    } finally {
-      await handle.close();
+      throw this.actError(evaluation, error);
     }
-    this.addUsage(side.root, buffer.length);
+  }
+
+  private doCreateDir(evaluation: Evaluation, options: CreateDirOptions): void {
+    const r = evaluation.source as Resolved;
+    const existOk = options.existOk ?? false;
+    if (r.kind !== undefined) {
+      if (r.kind === 'dir' && existOk) {
+        return;
+      }
+      this.fail(evaluation, 'already-exists');
+    }
+    const dir = this.writableParent(evaluation, r, options.parents ?? false);
+    let created: DirRef | undefined;
+    try {
+      const name = this.leafName(r);
+      try {
+        fs.mkdirSync(dir.entry(name));
+      } catch (error) {
+        if (errnoOf(error) === 'EEXIST') {
+          const st = lstatOrUndefined(dir.entry(name));
+          if (st !== undefined && st.isDirectory() && !st.isSymbolicLink() && existOk) {
+            return;
+          }
+          this.fail(evaluation, 'already-exists');
+        }
+        throw error;
+      }
+      created = dir.child(name);
+      if (created === undefined) {
+        throw new RaceError('the new directory disappeared');
+      }
+      if (options.marker) {
+        this.writeMarker(created);
+      }
+    } finally {
+      created?.close();
+      dir.close();
+    }
+  }
+
+  private markerContent(): Buffer {
+    return Buffer.from(`fsguard-owned:${this.markerIdValue}\n`, 'utf8');
+  }
+
+  private writeMarker(dir: DirRef): void {
+    const opened = openEntrySync(dir, MARKER_NAME, C.O_WRONLY | C.O_CREAT | C.O_EXCL, 0o666);
+    try {
+      writeAllSync(opened.fd, this.markerContent());
+    } finally {
+      fs.closeSync(opened.fd);
+    }
+  }
+
+  /** True if `dir` holds a valid marker of this guard (spec 10.2): regular file, one link, exact name and content. */
+  private hasValidMarker(dir: DirRef, names: readonly string[]): boolean {
+    if (!names.includes(MARKER_NAME)) {
+      return false;
+    }
+    const expected = this.markerContent();
+    let opened: { fd: number; stat: Stat } | undefined;
+    try {
+      opened = openEntrySync(dir, MARKER_NAME, C.O_RDONLY);
+      if (!opened.stat.isFile() || opened.stat.nlink !== 1n || Number(opened.stat.size) !== expected.length) {
+        return false;
+      }
+      return readAllSync(opened.fd).equals(expected);
+    } catch {
+      return false;
+    } finally {
+      if (opened !== undefined) {
+        closeQuietly(opened.fd);
+      }
+    }
   }
 
   /** Creates a directory (spec 6.2). */
   createDirSync(path: string, options: CreateDirOptions = {}): void {
-    const side = this.decide({ op: 'create_dir', path }).source;
-    // Spec 9.2: a dry run reports success once the decision allows it.
+    const evaluation = this.evaluateCreateDir(path);
+    this.gate(evaluation);
     if (this.dryRun) {
       return;
     }
-    if (side.stat !== undefined) {
-      if (options.existOk && isRealDir(side.stat)) {
-        return;
-      }
-      throw new FsGuardError('already-exists', 'create_dir', side.path);
-    }
-    this.ensureParentDirs('create_dir', side.path, options.parents ?? false);
-    this.makeDirVerified('create_dir', side.path, options.existOk ?? false);
-    if (options.marker) {
-      this.writeMarker(side.path);
+    try {
+      this.doCreateDir(evaluation, options);
+    } catch (error) {
+      throw this.actError(evaluation, error);
     }
   }
 
   /** Creates a directory (spec 6.2). */
   async createDir(path: string, options: CreateDirOptions = {}): Promise<void> {
-    this.createDirSync(path, options);
+    const evaluation = this.evaluateCreateDir(path);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doCreateDir(evaluation, options);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
   // ---------------------------------------------------------------- copy and rename
 
-  /** Copies a regular file; the destination is written atomically. */
+  /** Step 11 checks of a copy, then the opened source and the destination's directory. */
+  private prepareCopy(evaluation: Evaluation, options: OverwriteOptions): { s: Resolved; d: Resolved; replace: boolean; fd: number; mode: number; dir: DirRef } {
+    const s = evaluation.source as Resolved;
+    const d = evaluation.target as Resolved;
+    if (s.kind === undefined) {
+      this.fail(evaluation, 'not-found');
+    }
+    if (s.kind === 'dir' || d.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    if (d.kind !== undefined && !(options.overwrite ?? false)) {
+      this.fail(evaluation, 'already-exists');
+    }
+    if (!d.parentExists) {
+      this.fail(evaluation, 'not-found', 'the destination directory does not exist');
+    }
+    const fd = this.openForRead(evaluation, s);
+    try {
+      const mode = Number(fs.fstatSync(fd, { bigint: true }).mode);
+      const dir = this.openExisting(evaluation, d);
+      return { s, d, replace: d.kind !== undefined, fd, mode, dir };
+    } catch (error) {
+      closeQuietly(fd);
+      throw error;
+    }
+  }
+
+  /** Copies a regular file; the destination is written atomically with the source's mode (spec 6.3). */
   copySync(source: string, target: string, options: OverwriteOptions = {}): void {
-    const plan = this.prepareCopy(source, target, options);
-    if (plan === undefined) {
-      return;
-    }
-    const { from, to, fsync } = plan;
-    const sourceFd = this.openVerifiedSync('copy', from.path, C.O_RDONLY, from.stat);
-    try {
-      if (to.root?.isFile) {
-        const fd = this.openVerifiedSync('copy', to.path, to.stat ? C.O_WRONLY : C.O_WRONLY | C.O_CREAT | C.O_EXCL, to.stat);
-        try {
-          if (to.stat) {
-            fs.ftruncateSync(fd, 0);
-          }
-          copyFdSync(sourceFd, fd);
-          fs.fsyncSync(fd);
-        } catch (error) {
-          throw fromSystemError(error, 'copy', from.path, { target: to.path });
-        } finally {
-          fs.closeSync(fd);
-        }
-      } else {
-        const temp = this.createTempSiblingSync('copy', to.path);
-        try {
-          if (!IS_WINDOWS && from.stat) {
-            fs.fchmodSync(temp.fd, Number(from.stat.mode & 0o7777n));
-          }
-          copyFdSync(sourceFd, temp.fd);
-          if (fsync) {
-            fs.fsyncSync(temp.fd);
-          }
-        } catch (error) {
-          fs.closeSync(temp.fd);
-          this.discardTemp(temp.path);
-          throw fromSystemError(error, 'copy', from.path, { target: to.path });
-        }
-        fs.closeSync(temp.fd);
-        this.commitTemp('copy', temp.path, to.path, options.overwrite ?? false, fsync);
-      }
-    } finally {
-      fs.closeSync(sourceFd);
-    }
-    this.addUsage(to.root, plan.delta);
-  }
-
-  /** Copies a regular file; the destination is written atomically. */
-  async copy(source: string, target: string, options: OverwriteOptions = {}): Promise<void> {
-    const plan = this.prepareCopy(source, target, options);
-    if (plan === undefined) {
-      return;
-    }
-    const { from, to, fsync } = plan;
-    const sourceHandle = await this.openVerified('copy', from.path, C.O_RDONLY, from.stat);
-    try {
-      if (to.root?.isFile) {
-        const handle = await this.openVerified('copy', to.path, to.stat ? C.O_WRONLY : C.O_WRONLY | C.O_CREAT | C.O_EXCL, to.stat);
-        try {
-          if (to.stat) {
-            await handle.truncate(0);
-          }
-          await copyHandleToFd(sourceHandle, handle.fd);
-          await handle.sync();
-        } catch (error) {
-          throw fromSystemError(error, 'copy', from.path, { target: to.path });
-        } finally {
-          await handle.close();
-        }
-      } else {
-        const temp = this.createTempSiblingSync('copy', to.path);
-        try {
-          if (!IS_WINDOWS && from.stat) {
-            const mode = Number(from.stat.mode & 0o7777n);
-            await fdCall((done) => fs.fchmod(temp.fd, mode, done));
-          }
-          await copyHandleToFd(sourceHandle, temp.fd);
-          if (fsync) {
-            await fdCall((done) => fs.fsync(temp.fd, done));
-          }
-        } catch (error) {
-          fs.closeSync(temp.fd);
-          this.discardTemp(temp.path);
-          throw fromSystemError(error, 'copy', from.path, { target: to.path });
-        }
-        await fdCall((done) => fs.close(temp.fd, done));
-        this.commitTemp('copy', temp.path, to.path, options.overwrite ?? false, fsync);
-      }
-    } finally {
-      await sourceHandle.close();
-    }
-    this.addUsage(to.root, plan.delta);
-  }
-
-  /** Moves or renames a file, link or directory; never copies across volumes. */
-  renameSync(source: string, target: string, options: OverwriteOptions = {}): void {
-    const overwrite = options.overwrite ?? false;
-    const evaluation = this.decide({ op: 'rename', path: source, target, overwrite });
-    // Spec 9.2: a dry run reports success once the decision allows it.
+    const evaluation = this.evaluateCopy(source, target, options);
+    this.gate(evaluation);
     if (this.dryRun) {
       return;
     }
-    const from = evaluation.source;
-    const to = evaluation.target as Side;
-    const fail = (code: ErrorCode, failing: string): never => {
-      throw new FsGuardError(code, 'rename', from.path, { target: to.path, failing });
-    };
-    if (from.stat === undefined) {
-      return fail('not-found', from.path);
-    }
-    const caseRename = to.stat !== undefined && sameFile(to.stat, from.stat);
-    if (to.stat !== undefined && !caseRename) {
-      if (!overwrite) {
-        fail('already-exists', to.path);
-      }
-      if (isRealDir(to.stat)) {
-        fail('is-a-directory', to.path);
-      }
-      if (isRealDir(from.stat)) {
-        fail('already-exists', to.path);
-      }
-    }
-    this.requireParentDir('rename', to.path, { target: from.path });
-    this.verifyParent('rename', from.path);
-    this.verifyParent('rename', to.path);
-    const now = lstatOrUndefined(from.path);
-    if (now === undefined || !sameFile(now, from.stat)) {
-      fail('race-detected', from.path);
-    }
-    if (!overwrite && !caseRename && lstatOrUndefined(to.path) !== undefined) {
-      fail('already-exists', to.path);
-    }
-    const crossRoot = from.root !== to.root;
-    const movedBytes = crossRoot ? this.entryBytes(from) : 0;
     try {
-      fs.renameSync(from.path, to.path);
+      const c = this.prepareCopy(evaluation, options);
+      try {
+        this.atomicReplaceSync(evaluation, c.dir, this.leafName(c.d), (out) => copyFdSync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+      } finally {
+        c.dir.close();
+        fs.closeSync(c.fd);
+      }
+      const size = sizeOf(c.s);
+      this.addUsage(c.d, () => size - (c.replace ? sizeOf(c.d) : 0));
     } catch (error) {
-      throw fromSystemError(error, 'rename', from.path, { target: to.path, failing: to.path });
-    }
-    const after = lstatOrUndefined(to.path);
-    if (after === undefined || !sameFile(after, from.stat)) {
-      fail('race-detected', to.path);
-    }
-    if (crossRoot) {
-      this.addUsage(from.root, -movedBytes);
-      const replaced = to.stat && to.stat.isFile() && !caseRename ? Number(to.stat.size) : 0;
-      this.addUsage(to.root, movedBytes - replaced);
-    } else if (to.stat?.isFile() && !caseRename) {
-      this.addUsage(to.root, -Number(to.stat.size));
+      throw this.actError(evaluation, error);
     }
   }
 
-  /** Moves or renames a file, link or directory; never copies across volumes. */
+  /** Copies a regular file; the destination is written atomically with the source's mode (spec 6.3). */
+  async copy(source: string, target: string, options: OverwriteOptions = {}): Promise<void> {
+    const evaluation = this.evaluateCopy(source, target, options);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      const c = this.prepareCopy(evaluation, options);
+      try {
+        await this.atomicReplace(evaluation, c.dir, this.leafName(c.d), (out) => copyFdAsync(c.fd, out), c.mode, c.replace, true, c.d.stat);
+      } finally {
+        c.dir.close();
+        await fdCall(c.fd, 'close');
+      }
+      const size = sizeOf(c.s);
+      this.addUsage(c.d, () => size - (c.replace ? sizeOf(c.d) : 0));
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  private doRename(evaluation: Evaluation, options: OverwriteOptions): void {
+    const s = evaluation.source as Resolved;
+    const d = evaluation.target as Resolved;
+    if (s.kind === undefined) {
+      this.fail(evaluation, 'not-found');
+    }
+    if (d.kind !== undefined && !(options.overwrite ?? false)) {
+      this.fail(evaluation, 'already-exists');
+    }
+    if (d.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
+    }
+    if (d.kind !== undefined && s.kind === 'dir') {
+      this.fail(evaluation, 'not-a-directory');
+    }
+    if (!d.parentExists) {
+      this.fail(evaluation, 'not-found', 'the destination directory does not exist');
+    }
+    const sdir = this.openExisting(evaluation, s);
+    try {
+      const ddir = this.openExisting(evaluation, d);
+      try {
+        this.moveEntry(evaluation, sdir, this.leafName(s), s.stat, ddir, this.leafName(d), d.kind === undefined ? undefined : d.stat);
+      } finally {
+        ddir.close();
+      }
+    } finally {
+      sdir.close();
+    }
+    if (s.kind === 'dir') {
+      this.invalidateUsage(s);
+      this.invalidateUsage(d);
+    } else {
+      const size = sizeOf(s);
+      this.addUsage(s, (root) => (d.containing.includes(root) ? 0 : -size));
+      this.addUsage(d, (root) => (s.containing.includes(root) ? 0 : size) - (d.kind !== undefined ? sizeOf(d) : 0));
+    }
+  }
+
+  /**
+   * Moves an entry between verified directories. The source must still be the checked entry; a
+   * destination that did not exist is not replaced if it appears meanwhile.
+   */
+  private moveEntry(evaluation: Evaluation, sdir: DirRef, sname: string, sstat: Stat | undefined, ddir: DirRef, dname: string, dstat: Stat | undefined): void {
+    sdir.verify();
+    ddir.verify();
+    const now = lstatOrUndefined(sdir.entry(sname));
+    if (now === undefined) {
+      this.fail(evaluation, 'not-found');
+    }
+    if (sstat !== undefined && !sameIdentity(now, sstat)) {
+      throw new RaceError('the source changed between check and use');
+    }
+    const dnow = lstatOrUndefined(ddir.entry(dname));
+    if (dstat === undefined && dnow !== undefined) {
+      this.fail(evaluation, 'already-exists');
+    }
+    if (dstat !== undefined && (dnow === undefined || !sameIdentity(dnow, dstat))) {
+      throw new RaceError('the destination changed between check and use');
+    }
+    // Hard links are only used for regular files: link(2) follows a symbolic link on some systems.
+    if (dstat === undefined && now.isFile()) {
+      if (!renameNoReplace(sdir.entry(sname), ddir.entry(dname))) {
+        this.fail(evaluation, 'already-exists');
+      }
+    } else {
+      fs.renameSync(sdir.entry(sname), ddir.entry(dname));
+    }
+    sdir.verify();
+    ddir.verify();
+  }
+
+  /** Moves or renames a file, link or directory (spec 6.3). */
+  renameSync(source: string, target: string, options: OverwriteOptions = {}): void {
+    const evaluation = this.evaluateRename(source, target, options);
+    this.gate(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doRename(evaluation, options);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  /** Moves or renames a file, link or directory (spec 6.3). */
   async rename(source: string, target: string, options: OverwriteOptions = {}): Promise<void> {
-    this.renameSync(source, target, options);
+    const evaluation = this.evaluateRename(source, target, options);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doRename(evaluation, options);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
   // ---------------------------------------------------------------- deleting
 
-  /** Deletes a file or link (also a directory link, as a link). */
-  deleteFileSync(path: string, options: DeleteOptions = {}): void {
-    const side = this.decide({ op: 'delete_file', path }).source;
-    // Spec 9.2: a dry run reports success once the decision allows it.
-    if (this.dryRun) {
-      return;
+  private deletePrecheck(evaluation: Evaluation, op: 'delete_file' | 'delete_dir'): Resolved {
+    const r = evaluation.source as Resolved;
+    if (r.kind === undefined) {
+      this.fail(evaluation, 'not-found');
     }
-    const stat = side.stat;
-    if (stat === undefined) {
-      throw new FsGuardError('not-found', 'delete_file', side.path);
+    if (op === 'delete_file' && r.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
     }
-    if (isRealDir(stat)) {
-      throw new FsGuardError('is-a-directory', 'delete_file', side.path);
+    if (op === 'delete_dir' && r.kind !== 'dir') {
+      this.fail(evaluation, 'not-a-directory');
     }
-    if (this.trashActive(side, options.permanent)) {
-      this.moveToTrash('delete_file', side);
-      return;
-    }
-    this.unlinkVerified('delete_file', side.path, stat);
-    if (stat.isFile()) {
-      this.addUsage(side.root, -Number(stat.size));
-    }
+    return r;
   }
 
-  /** Deletes a file or link (also a directory link, as a link). */
-  async deleteFile(path: string, options: DeleteOptions = {}): Promise<void> {
-    this.deleteFileSync(path, options);
-  }
-
-  /** Deletes an empty directory; one holding only the ownership marker counts as empty. */
-  deleteDirSync(path: string, options: DeleteOptions = {}): void {
-    const side = this.decide({ op: 'delete_dir', path, permanent: options.permanent ?? false }).source;
-    // Spec 9.2: a dry run reports success once the decision allows it.
-    if (this.dryRun) {
-      return;
-    }
-    const stat = side.stat;
-    if (stat === undefined) {
-      throw new FsGuardError('not-found', 'delete_dir', side.path);
-    }
-    if (!isRealDir(stat)) {
-      throw new FsGuardError('not-a-directory', 'delete_dir', side.path);
-    }
-    let names: string[];
+  /** Moves an entry into the trash (spec 10.5), creating the trash directory on first use. */
+  private moveToTrash(evaluation: Evaluation, r: Resolved, plan: TrashPlan): void {
+    const { dir, missing } = this.openParent(plan.trash, true);
+    const trashDir = missing.length === 0 ? dir : this.createMissing(dir, missing);
     try {
-      names = fs.readdirSync(side.path);
-    } catch (error) {
-      throw fromSystemError(error, 'delete_dir', side.path);
-    }
-    if (names.some((name) => name !== MARKER_NAME)) {
-      throw new FsGuardError('directory-not-empty', 'delete_dir', side.path);
-    }
-    if (this.trashActive(side, options.permanent)) {
-      this.moveToTrash('delete_dir', side);
-      return;
-    }
-    this.verifyParent('delete_dir', side.path);
-    const now = lstatOrUndefined(side.path);
-    if (now === undefined || !sameFile(now, stat)) {
-      throw new FsGuardError('race-detected', 'delete_dir', side.path);
-    }
-    try {
-      if (names.includes(MARKER_NAME)) {
-        fs.unlinkSync(joinPath(side.path, MARKER_NAME));
+      const sdir = this.openExisting(evaluation, r);
+      try {
+        this.moveEntry(evaluation, sdir, this.leafName(r), r.stat, trashDir, plan.name, undefined);
+      } finally {
+        sdir.close();
       }
-      fs.rmdirSync(side.path);
-    } catch (error) {
-      throw fromSystemError(error, 'delete_dir', side.path);
+    } finally {
+      trashDir.close();
+    }
+    if (r.kind === 'dir') {
+      this.invalidateUsage(r);
+      this.invalidateUsage(plan.trash);
+    } else {
+      const size = sizeOf(r);
+      this.addUsage(r, (root) => (plan.trash.containing.includes(root) ? 0 : -size));
+      this.addUsage(plan.trash, (root) => (r.containing.includes(root) ? 0 : size));
     }
   }
 
-  /** Deletes an empty directory; one holding only the ownership marker counts as empty. */
+  /** Removes the entry C, which must still be the checked one. */
+  private removeChecked(evaluation: Evaluation, r: Resolved, isDir: boolean): void {
+    const dir = this.openExisting(evaluation, r);
+    try {
+      dir.verify();
+      const name = this.leafName(r);
+      const now = lstatOrUndefined(dir.entry(name));
+      if (now === undefined) {
+        this.fail(evaluation, 'not-found');
+      }
+      if (r.stat !== undefined && !sameIdentity(now, r.stat)) {
+        throw new RaceError('the entry changed between check and use');
+      }
+      if (isDir) {
+        try {
+          fs.rmdirSync(dir.entry(name));
+        } catch (error) {
+          const code = errnoOf(error);
+          if (code === 'ENOTEMPTY' || code === 'EEXIST') {
+            this.fail(evaluation, 'directory-not-empty');
+          }
+          throw error;
+        }
+      } else {
+        unlinkEntry(dir, name, r.kind as EntryKind);
+      }
+      dir.verify();
+    } finally {
+      dir.close();
+    }
+  }
+
+  private doDeleteFile(evaluation: Evaluation, trash: TrashPlan | undefined): void {
+    const r = this.deletePrecheck(evaluation, 'delete_file');
+    if (trash !== undefined) {
+      this.moveToTrash(evaluation, r, trash);
+      return;
+    }
+    this.removeChecked(evaluation, r, false);
+    this.addUsage(r, () => -sizeOf(r));
+  }
+
+  /** Deletes a file, link or special file (spec 6.4). */
+  deleteFileSync(path: string, options: DeleteOptions = {}): void {
+    const { evaluation, trash } = this.evaluateDelete('delete_file', path, options);
+    this.gate(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doDeleteFile(evaluation, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  /** Deletes a file, link or special file (spec 6.4). */
+  async deleteFile(path: string, options: DeleteOptions = {}): Promise<void> {
+    const { evaluation, trash } = this.evaluateDelete('delete_file', path, options);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doDeleteFile(evaluation, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  private doDeleteDir(evaluation: Evaluation, trash: TrashPlan | undefined): void {
+    const r = this.deletePrecheck(evaluation, 'delete_dir');
+    const self = this.openExisting(evaluation, r, true);
+    try {
+      if (r.stat !== undefined && !sameIdentity(self, r.stat)) {
+        throw new RaceError('the directory changed between check and use');
+      }
+      const names = listNames(self);
+      // A valid ownership marker alone counts as empty (spec 10.2).
+      const onlyMarker = names.length === 1 && this.hasValidMarker(self, names);
+      if (names.length > 0 && !onlyMarker) {
+        this.fail(evaluation, 'directory-not-empty');
+      }
+      if (onlyMarker && trash === undefined) {
+        self.verify();
+        fs.unlinkSync(self.entry(MARKER_NAME));
+      }
+    } finally {
+      self.close();
+    }
+    if (trash !== undefined) {
+      this.moveToTrash(evaluation, r, trash);
+      return;
+    }
+    this.removeChecked(evaluation, r, true);
+  }
+
+  /** Deletes an empty directory; a valid ownership marker alone counts as empty (spec 6.4). */
+  deleteDirSync(path: string, options: DeleteOptions = {}): void {
+    const { evaluation, trash } = this.evaluateDelete('delete_dir', path, options);
+    this.gate(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doDeleteDir(evaluation, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  /** Deletes an empty directory; a valid ownership marker alone counts as empty (spec 6.4). */
   async deleteDir(path: string, options: DeleteOptions = {}): Promise<void> {
-    this.deleteDirSync(path, options);
+    const { evaluation, trash } = this.evaluateDelete('delete_dir', path, options);
+    await this.gateAsync(evaluation);
+    if (this.dryRun) {
+      return;
+    }
+    try {
+      this.doDeleteDir(evaluation, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
   /**
-   * Deletes recursively without following links, in two phases: every entry is checked and
-   * counted first, and nothing is deleted if any entry is denied or a limit is exceeded.
+   * Phase 1 of delete_tree (spec 6.4): walks the tree without following links and checks every
+   * entry; throws {@link TreeStop} at the first problem. Nothing is changed.
    */
-  deleteTreeSync(path: string, options: DeleteTreeOptions = {}): DeleteStats {
-    const contentsOnly = options.contentsOnly ?? false;
-    const limits = {
-      maxFiles: options.maxFiles ?? this.maxDeleteFiles,
-      maxBytes: options.maxBytes ?? this.maxDeleteBytes,
+  private treePhase1(resolver: Resolver, r: Resolved, top: DirRef, options: { contentsOnly: boolean; maxFiles: number; maxBytes: number }): DeleteStats {
+    const mounts = readMountPoints();
+    const stats: DeleteStats = { files: 0, dirs: options.contentsOnly ? 0 : 1, bytes: 0 };
+    const topParts = comps(r.c);
+    const limit = (): void => {
+      if (stats.files > options.maxFiles || stats.bytes > options.maxBytes) {
+        throw new TreeStop('delete-limit-exceeded', `more than ${options.maxFiles} files or ${options.maxBytes} bytes`);
+      }
     };
-    const request: Request = { op: 'delete_tree', path, contentsOnly, permanent: options.permanent ?? false };
-    let evaluation = this.evaluate(request);
-    let stats: DeleteStats = { files: 0, dirs: 0, bytes: 0 };
-    let scanError: FsGuardError | undefined;
-    const side = evaluation.source;
-    if (evaluation.code === 'allowed' && side.stat !== undefined) {
-      try {
-        if (isRealDir(side.stat) && (options.requireMarker ?? this.requireMarker)) {
-          const marker = lstatOrUndefined(joinPath(side.path, MARKER_NAME));
-          if (marker === undefined || !marker.isFile() || marker.isSymbolicLink()) {
-            throw new FsGuardError('marker-missing', 'delete_tree', side.path);
+    const walk = (dir: DirRef, rel: string[]): void => {
+      const names = listNames(dir);
+      const validMarker = this.hasValidMarker(dir, names);
+      for (const name of names) {
+        const childRel = [...rel, name];
+        const st = lstatOrUndefined(dir.entry(name));
+        if (st === undefined) {
+          continue;
+        }
+        const display = joinPath(r.cText, ...childRel);
+        if (isMarkerName(name)) {
+          if (!(name === MARKER_NAME && validMarker)) {
+            throw new TreeStop('denied-by-pattern', `${display} is named like the ownership marker but is not a valid marker`);
           }
+        } else if (resolver.deniedParts([...topParts, ...childRel], r.containing)) {
+          throw new TreeStop('denied-by-pattern', `${display} matches a deny pattern`);
         }
-        stats = this.scanTree(side, contentsOnly, limits);
-      } catch (error) {
-        if (!(error instanceof FsGuardError)) {
-          throw error;
-        }
-        scanError = error;
-        evaluation = { ...evaluation, code: error.code };
-      }
-    }
-    this.emit(request, evaluation);
-    if (scanError !== undefined) {
-      throw scanError;
-    }
-    if (evaluation.code !== 'allowed') {
-      throw this.errorFor(request, evaluation);
-    }
-    if (side.stat === undefined) {
-      if (options.missingOk) {
-        return stats;
-      }
-      throw new FsGuardError('not-found', 'delete_tree', side.path);
-    }
-    if (this.dryRun) {
-      return stats;
-    }
-    if (this.trashActive(side, options.permanent)) {
-      if (contentsOnly && isRealDir(side.stat)) {
-        for (const name of fs.readdirSync(side.path)) {
-          const child = this.tryResolve(joinPath(side.path, name), 'delete_tree');
-          if (typeof child !== 'string' && child.stat !== undefined) {
-            this.moveToTrash('delete_tree', child);
+        const kind = entryKind(dir, name, st);
+        if (kind === 'dir') {
+          if (resolver.dirRootWithIdentity(st) !== undefined) {
+            throw new TreeStop('root-protected', `${display} is a registered root`);
           }
+          if (st.dev !== dir.dev || (mounts !== undefined && mounts.has(display))) {
+            throw new TreeStop('cross-device', `${display} is on another device or a mount point`);
+          }
+          stats.dirs += 1;
+          const child = dir.child(name);
+          if (child === undefined) {
+            continue;
+          }
+          try {
+            walk(child, childRel);
+          } finally {
+            child.close();
+          }
+        } else {
+          if (resolver.fileRootAt(dir, name) !== undefined) {
+            throw new TreeStop('root-protected', `${display} is a registered root`);
+          }
+          stats.files += 1;
+          if (kind === 'file') {
+            stats.bytes += Number(st.size);
+          }
+          limit();
         }
-      } else {
-        this.moveToTrash('delete_tree', side);
       }
-      return stats;
-    }
-    this.removeTree(side, contentsOnly, limits);
-    this.invalidateUsage(side.path);
+    };
+    walk(top, []);
+    limit();
     return stats;
   }
 
+  /** Phase 2: deletes bottom-up through verified directories, checking entries that appeared. */
+  private treePhase2(resolver: Resolver, r: Resolved, top: DirRef): void {
+    const topParts = comps(r.c);
+    const remove = (dir: DirRef, rel: string[]): void => {
+      const names = listNames(dir);
+      const validMarker = this.hasValidMarker(dir, names);
+      for (const name of names) {
+        const childRel = [...rel, name];
+        const st = lstatOrUndefined(dir.entry(name));
+        if (st === undefined) {
+          continue;
+        }
+        const denied = isMarkerName(name) ? !(name === MARKER_NAME && validMarker) : resolver.deniedParts([...topParts, ...childRel], r.containing);
+        if (denied) {
+          throw new TreeStop('denied-by-pattern', 'an entry that appeared during the delete matches a deny pattern');
+        }
+        const kind = entryKind(dir, name, st);
+        if (kind === 'dir') {
+          if (resolver.dirRootWithIdentity(st) !== undefined || st.dev !== dir.dev) {
+            throw new TreeStop('root-protected', 'a registered root or a mount appeared in the tree');
+          }
+          const child = dir.child(name);
+          if (child === undefined) {
+            continue;
+          }
+          try {
+            remove(child, childRel);
+          } finally {
+            child.close();
+          }
+          dir.verify();
+          fs.rmdirSync(dir.entry(name));
+        } else {
+          if (resolver.fileRootAt(dir, name) !== undefined) {
+            throw new TreeStop('root-protected', 'a registered root appeared in the tree');
+          }
+          dir.verify();
+          unlinkEntry(dir, name, kind);
+        }
+      }
+      dir.verify();
+    };
+    remove(top, []);
+  }
+
+  private doDeleteTree(evaluation: Evaluation, options: DeleteTreeOptions, trash: TrashPlan | undefined): DeleteStats {
+    const r = evaluation.source as Resolved;
+    const contentsOnly = options.contentsOnly ?? false;
+    const requireMarker = options.requireMarker ?? this.requireMarker;
+    const maxFiles = options.maxFiles ?? this.maxDeleteFiles;
+    const maxBytes = options.maxBytes ?? this.maxDeleteBytes;
+    if (r.kind === undefined) {
+      if (options.missingOk) {
+        return { files: 0, dirs: 0, bytes: 0 };
+      }
+      return this.fail(evaluation, 'not-found');
+    }
+    if (r.kind !== 'dir') {
+      if (requireMarker) {
+        this.fail(evaluation, 'marker-missing', 'only a directory can carry the ownership marker');
+      }
+      if (contentsOnly) {
+        this.fail(evaluation, 'not-a-directory');
+      }
+      const size = sizeOf(r);
+      if (maxFiles < 1 || size > maxBytes) {
+        this.fail(evaluation, 'delete-limit-exceeded');
+      }
+      if (!this.dryRun) {
+        this.doDeleteFile(evaluation, trash);
+      }
+      return { files: 1, dirs: 0, bytes: size };
+    }
+    const resolver = this.resolver();
+    const mounts = readMountPoints();
+    if (!contentsOnly && mounts !== undefined && mounts.has(r.cText)) {
+      this.fail(evaluation, 'cross-device', `${r.cText} is a mount point`);
+    }
+    const toTrash = this.trashInput !== undefined && !(options.permanent ?? false);
+    const top = this.openExisting(evaluation, r, true);
+    let stats: DeleteStats;
+    try {
+      if (r.stat !== undefined && !sameIdentity(top, r.stat)) {
+        throw new RaceError('the directory changed between check and use');
+      }
+      if (requireMarker && !this.hasValidMarker(top, listNames(top))) {
+        this.fail(evaluation, 'marker-missing');
+      }
+      stats = this.treePhase1(resolver, r, top, { contentsOnly, maxFiles, maxBytes });
+      if (this.dryRun) {
+        return stats;
+      }
+      if (toTrash && contentsOnly) {
+        // Each child goes into the trash on its own, checked like a delete of its own.
+        for (const name of listNames(top)) {
+          this.trashChild(evaluation, resolver, r, name);
+        }
+        return stats;
+      }
+      if (!toTrash) {
+        this.treePhase2(resolver, r, top);
+        this.invalidateUsage(r);
+      }
+    } finally {
+      top.close();
+    }
+    if (trash !== undefined) {
+      this.moveToTrash(evaluation, r, trash);
+    } else if (!contentsOnly) {
+      this.removeChecked(evaluation, r, true);
+    }
+    return stats;
+  }
+
+  /** delete_tree with contents_only into the trash: every child is checked and moved on its own. */
+  private trashChild(evaluation: Evaluation, resolver: Resolver, top: Resolved, name: string): void {
+    let child: Resolved;
+    let plan: TrashPlan;
+    try {
+      child = this.resolveSide(resolver, joinPath(top.cText, name), 'source');
+      plan = this.checkTrash(resolver, child, child.kind === 'dir' ? scanTree(child.cText) : undefined);
+    } catch (error) {
+      if (error instanceof Denial) {
+        this.fail(evaluation, error.code, error.detail);
+      }
+      throw error;
+    }
+    this.moveToTrash(evaluation, child, plan);
+  }
+
   /**
-   * Deletes recursively without following links, in two phases: every entry is checked and
-   * counted first, and nothing is deleted if any entry is denied or a limit is exceeded.
+   * Deletes recursively in two phases (spec 6.4): every entry is checked first, nothing is
+   * deleted if anything is denied, a root or mount point lies in the tree, or a limit is hit.
+   */
+  deleteTreeSync(path: string, options: DeleteTreeOptions = {}): DeleteStats {
+    const { evaluation, trash } = this.evaluateDelete('delete_tree', path, options);
+    this.gate(evaluation);
+    try {
+      return this.doDeleteTree(evaluation, options, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  /**
+   * Deletes recursively in two phases (spec 6.4): every entry is checked first, nothing is
+   * deleted if anything is denied, a root or mount point lies in the tree, or a limit is hit.
    */
   async deleteTree(path: string, options: DeleteTreeOptions = {}): Promise<DeleteStats> {
-    return this.deleteTreeSync(path, options);
+    const { evaluation, trash } = this.evaluateDelete('delete_tree', path, options);
+    await this.gateAsync(evaluation);
+    try {
+      return this.doDeleteTree(evaluation, options, trash);
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
   // ---------------------------------------------------------------- streams
 
-  /**
-   * Opens a file descriptor through the guard (spec 6.5). Modes `r`, `w`, `a`, `x`, `r+`. In
-   * dry-run mode writing modes open the null device.
-   */
-  openSync(path: string, mode: OpenMode = 'r'): number {
-    const plan = this.prepareOpen(path, mode);
-    if (plan.devNull) {
-      return fs.openSync(os.devNull, 'r+');
+  private openPrecheck(evaluation: Evaluation, mode: BaseMode): Resolved {
+    const r = evaluation.source as Resolved;
+    if (r.kind === 'dir') {
+      this.fail(evaluation, 'is-a-directory');
     }
-    const fd = this.openVerifiedSync('open', plan.side.path, plan.flags, plan.side.stat);
-    if (plan.truncate) {
-      try {
-        fs.ftruncateSync(fd, 0);
-      } catch (error) {
-        fs.closeSync(fd);
-        throw fromSystemError(error, 'open', plan.side.path);
-      }
+    if (r.kind === undefined && (mode === 'r' || mode === 'r+')) {
+      this.fail(evaluation, 'not-found');
     }
-    return fd;
+    if (r.kind !== undefined && mode === 'x') {
+      this.fail(evaluation, 'already-exists');
+    }
+    return r;
   }
 
-  /** Opens a `FileHandle` through the guard (spec 6.5). */
-  async open(path: string, mode: OpenMode = 'r'): Promise<fsp.FileHandle> {
-    const plan = this.prepareOpen(path, mode);
-    if (plan.devNull) {
-      return fsp.open(os.devNull, 'r+');
+  private openFlags(mode: BaseMode, create: boolean): number {
+    const extra = create ? C.O_CREAT | C.O_EXCL : 0;
+    switch (mode) {
+      case 'r':
+        return C.O_RDONLY;
+      case 'r+':
+        return C.O_RDWR;
+      case 'a':
+        return C.O_WRONLY | C.O_APPEND | extra;
+      default:
+        return C.O_WRONLY | extra;
     }
-    const handle = await this.openVerified('open', plan.side.path, plan.flags, plan.side.stat);
-    if (plan.truncate) {
+  }
+
+  /** Opens a file and returns its descriptor (spec 6.5). The caller closes it. */
+  openSync(path: string, mode: OpenMode = 'r'): number {
+    const base = normalizeMode(mode);
+    const evaluation = this.evaluateOpen(path, base);
+    this.gate(evaluation);
+    if (this.dryRun && base !== 'r') {
+      return fs.openSync(NULL_DEVICE, 'r+');
+    }
+    try {
+      const r = this.openPrecheck(evaluation, base);
+      const create = r.kind === undefined;
+      const dir = this.writableParent(evaluation, r, false);
       try {
-        await handle.truncate(0);
-      } catch (error) {
-        await handle.close();
-        throw fromSystemError(error, 'open', plan.side.path);
+        const opened = openEntrySync(dir, this.leafName(r), this.openFlags(base, create), 0o666);
+        try {
+          if (!create) {
+            this.checkHandle(evaluation, opened.stat, r.stat, base !== 'r');
+          }
+          if (base === 'w' && !create) {
+            fs.ftruncateSync(opened.fd, 0);
+          }
+        } catch (error) {
+          closeQuietly(opened.fd);
+          throw error;
+        }
+        if (base !== 'r') {
+          this.invalidateUsage(r);
+        }
+        return opened.fd;
+      } finally {
+        dir.close();
       }
+    } catch (error) {
+      throw this.actError(evaluation, error);
     }
-    return handle;
+  }
+
+  /** Opens a file and returns a `FileHandle` (spec 6.5). The caller closes it. */
+  async open(path: string, mode: OpenMode = 'r'): Promise<fsp.FileHandle> {
+    const base = normalizeMode(mode);
+    const evaluation = this.evaluateOpen(path, base);
+    await this.gateAsync(evaluation);
+    if (this.dryRun && base !== 'r') {
+      return fsp.open(NULL_DEVICE, 'r+');
+    }
+    try {
+      const r = this.openPrecheck(evaluation, base);
+      const create = r.kind === undefined;
+      const dir = this.writableParent(evaluation, r, false);
+      try {
+        dir.verify();
+        const name = this.leafName(r);
+        const spec = openSpec(dir, name, this.openFlags(base, create));
+        const handle = await fsp.open(spec.path, spec.flags, 0o666);
+        try {
+          const stat = await handle.stat({ bigint: true });
+          verifyOpened(dir, name, stat);
+          if (!create) {
+            this.checkHandle(evaluation, stat, r.stat, base !== 'r');
+          }
+          if (base === 'w' && !create) {
+            await handle.truncate(0);
+          }
+        } catch (error) {
+          await handle.close().catch(() => undefined);
+          throw error;
+        }
+        if (base !== 'r') {
+          this.invalidateUsage(r);
+        }
+        return handle;
+      } finally {
+        dir.close();
+      }
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
   }
 
   // ---------------------------------------------------------------- temp
 
   /**
-   * Creates a private temp root `fsguard-<random>` in the system temp directory, registered
-   * read-write as `temp`, and returns its path. Calling it again returns the same path.
+   * Creates a private temp root `fsguard-<random>` in the system temp directory (mode 0700),
+   * registered read-write as `temp`, and returns its path. Calling it again returns the same path.
    */
   enableTemp(): string {
+    return this.enableTempUnder(os.tmpdir());
+  }
+
+  /** {@link enableTemp} in another parent directory; used by the test helper's mirror guard (spec 13.2). */
+  private enableTempUnder(parent: string): string {
     if (this.tempPath !== undefined) {
       return this.tempPath;
     }
-    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'fsguard-'));
+    if (this.roots.some((root) => root.name === 'temp')) {
+      throw new FsGuardError('invalid-policy', 'add_root', 'temp', { detail: 'a root named "temp" already exists' });
+    }
+    const dir = fs.mkdtempSync(nodePath.join(parent, 'fsguard-'));
     try {
-      this.addRoot(dir, 'read-write', { name: 'temp' });
+      if (!IS_WINDOWS) {
+        fs.chmodSync(dir, 0o700);
+      }
+      this.register('add_root', dir, 'read-write', { name: 'temp' }, { grant: false, temp: true });
     } catch (error) {
       fs.rmdirSync(dir);
       throw error;
     }
-    const root = this.roots.find((entry) => entry.name === 'temp') as RootEntry;
+    const root = this.roots.find((entry) => entry.temp) as RootEntry;
     this.tempPath = root.canonical;
-    this.tempOwned = true;
     guardsWithTemp.add(this);
     installExitHook();
     return this.tempPath;
   }
 
-  /** Creates an empty file in the temp root and returns its path. */
-  tempFileSync(prefix = '', suffix = ''): string {
-    const path = safeJoin(this.enableTemp(), `${prefix}${hex(8)}${suffix}`);
-    const side = this.decide({ op: 'temp_file', path }).source;
-    const fd = this.openVerifiedSync('temp_file', side.path, C.O_WRONLY | C.O_CREAT | C.O_EXCL, undefined);
-    fs.closeSync(fd);
-    return side.path;
-  }
-
-  /** Creates an empty file in the temp root and returns its path. */
-  async tempFile(prefix = '', suffix = ''): Promise<string> {
-    return this.tempFileSync(prefix, suffix);
-  }
-
-  /** Creates a directory in the temp root and returns its path. */
-  tempDirSync(prefix = ''): string {
-    const path = safeJoin(this.enableTemp(), `${prefix}${hex(8)}`);
-    const side = this.decide({ op: 'temp_dir', path }).source;
-    this.makeDirVerified('temp_dir', side.path, false);
-    return side.path;
-  }
-
-  /** Creates a directory in the temp root and returns its path. */
-  async tempDir(prefix = ''): Promise<string> {
-    return this.tempDirSync(prefix);
-  }
-
-  /** Deletes the temp root created by {@link enableTemp} and unregisters it. */
-  close(): void {
-    const tempPath = this.tempPath;
-    if (tempPath === undefined) {
-      return;
+  /** A prefix or suffix is validated like one safe_join component without separators (spec 10.6). */
+  private checkAffix(op: Op, value: unknown, what: string): string {
+    if (typeof value !== 'string') {
+      throw new FsGuardError('invalid-path', op, String(value), { detail: `the ${what} must be a string` });
     }
-    const owned = this.tempOwned;
-    const root = this.roots.find((entry) => entry.key === pathKey(tempPath));
-    if (root !== undefined) {
-      this.removeRoot(root.name);
+    if (value === '') {
+      return value;
     }
-    this.tempPath = undefined;
-    this.tempOwned = false;
-    guardsWithTemp.delete(this);
-    if (owned) {
-      removeTreeUnchecked(tempPath);
-    }
-  }
-
-  [DISPOSE](): void {
-    this.close();
-  }
-
-  // ================================================================ internals
-
-  private explainRequest(op: ExplainOp, path: string, target?: string): Request {
-    if (op.startsWith('open:')) {
-      return { op: 'open', mode: normalizeMode(op.slice(5) as OpenMode), path };
-    }
-    const known: readonly string[] = [
-      'read',
-      'write',
-      'append',
-      'create_dir',
-      'list_dir',
-      'metadata',
-      'exists',
-      'copy',
-      'rename',
-      'delete_file',
-      'delete_dir',
-      'delete_tree',
-      'temp_file',
-      'temp_dir',
-    ];
-    if (!known.includes(op)) {
-      throw new TypeError(`fsguard: unknown operation ${JSON.stringify(op)}`);
-    }
-    const request: Request = { op: op as Op, path };
-    if (op === 'copy' || op === 'rename') {
-      if (target === undefined) {
-        throw new TypeError(`fsguard: ${op} needs a target`);
-      }
-      request.target = target;
-      request.overwrite = false;
-    }
-    if (op === 'write') {
-      request.overwrite = true;
-      request.atomic = true;
-    }
-    return request;
-  }
-
-  private toDecision(op: ExplainOp, evaluation: Evaluation): Decision {
-    const failing = evaluation.failing;
-    const allowed = evaluation.code === 'allowed';
-    return {
-      allowed,
-      code: evaluation.code,
-      op,
-      path: evaluation.source.path,
-      target: evaluation.target?.path,
-      root: failing.root?.name,
-      required: evaluation.required,
-      granted: evaluation.granted,
-      message: allowed
-        ? `${op} ${evaluation.source.path}: allowed by root ${failing.root?.name ?? '?'}`
-        : `${op} ${failing.path}: ${describeCode(evaluation.code)}`,
+    const fail = (code: ErrorCode): never => {
+      throw new FsGuardError(code, op, value, { detail: `invalid ${what} ${JSON.stringify(value)}` });
     };
+    if (value.includes('\0') || /[\\/]/.test(value) || Buffer.byteLength(value, 'utf8') > 200) {
+      fail('invalid-path');
+    }
+    if (value === '..') {
+      fail('parent-reference');
+    }
+    const code = checkWindowsComponent(value);
+    if (code !== null) {
+      fail(code);
+    }
+    return value;
   }
 
-  private errorFor(request: Request, evaluation: Evaluation): FsGuardError {
-    return new FsGuardError(evaluation.code as ErrorCode, request.op, evaluation.source.path, {
-      target: evaluation.target?.path ?? request.target,
-      failing: evaluation.failing.path,
-    });
+  private planTemp(op: 'temp_file' | 'temp_dir', prefix: unknown, suffix: unknown): Evaluation {
+    const p = this.checkAffix(op, prefix, 'prefix');
+    const s = this.checkAffix(op, suffix, 'suffix');
+    const temp = this.enableTemp();
+    return this.evaluateTemp(op, joinPath(temp, `${p}${hex(8)}${s}`));
   }
 
-  private emit(request: Request, evaluation: Evaluation): void {
-    if (this.hook === undefined) {
-      return;
-    }
-    this.hook({
-      op: request.op,
-      path: evaluation.source.path,
-      target: evaluation.target?.path ?? request.target,
-      allowed: evaluation.code === 'allowed',
-      code: evaluation.code,
-      root: evaluation.failing.root?.name ?? evaluation.source.root?.name,
-      dryRun: this.dryRun,
-    });
-  }
-
-  // Runs the decision pipeline, reports it to the hook and throws if denied.
-  private decide(request: Request): Evaluation {
-    const evaluation = this.evaluate(request);
-    this.emit(request, evaluation);
-    if (evaluation.code !== 'allowed') {
-      throw this.errorFor(request, evaluation);
-    }
-    return evaluation;
-  }
-
-  private evaluate(request: Request): Evaluation {
-    const source = this.tryResolve(request.path, request.op);
-    if (typeof source === 'string') {
-      const side: Side = { input: request.path, path: request.path, root: undefined, rel: [], stat: undefined };
-      return { code: source, source: side, target: undefined, failing: side, required: [], granted: [] };
-    }
-    const sourceCheck = this.checkSide(request, 'source', source, undefined);
-    if (sourceCheck.code !== 'allowed' || request.target === undefined) {
-      return { ...sourceCheck, source, target: undefined, failing: source };
-    }
-    const target = this.tryResolve(request.target, request.op);
-    if (typeof target === 'string') {
-      const side: Side = { input: request.target, path: request.target, root: undefined, rel: [], stat: undefined };
-      return { code: target, source, target: side, failing: side, required: [], granted: [] };
-    }
-    const targetCheck = this.checkSide(request, 'target', target, source);
-    return { ...targetCheck, source, target, failing: targetCheck.code === 'allowed' ? source : target };
-  }
-
-  // Spec 4.1 to 4.4: shape, normalization, resolution and root matching. Returns an error code for
-  // paths that are rejected before a root can be determined.
-  private tryResolve(input: string, op: Op = 'metadata'): Side | ErrorCode {
-    const parsed = parseInput(input);
-    if (!parsed.ok) {
-      return parsed.code;
-    }
-    const normalized = formatPath(parsed.path);
-    if (this.isProcPath(normalized)) {
-      return 'proc-path';
-    }
-    const { prefix, parts } = parsed.path;
-    let resolved: string;
+  private doTemp(evaluation: Evaluation, op: 'temp_file' | 'temp_dir'): string {
+    const r = evaluation.source as Resolved;
     try {
-      if (parts.length === 0) {
-        resolved = fs.realpathSync.native(normalized);
-      } else {
-        const parentParts = parts.slice(0, -1);
-        let depth = parentParts.length;
-        while (depth > 0 && !existsFollowing(formatPath({ prefix, parts: parentParts.slice(0, depth) }))) {
-          depth -= 1;
-        }
-        const ancestor = fs.realpathSync.native(formatPath({ prefix, parts: parentParts.slice(0, depth) }));
-        resolved = joinPath(ancestor, ...parentParts.slice(depth), parts[parts.length - 1] as string);
-      }
-    } catch (error) {
-      throw fromSystemError(error, op, normalized);
-    }
-    if (this.isProcPath(resolved)) {
-      return 'proc-path';
-    }
-    let stat: fs.BigIntStats | undefined;
-    try {
-      stat = lstatOrUndefined(resolved);
-      if (stat !== undefined && parts.length > 0) {
-        resolved = storedLeafName(resolved, stat);
-      }
-    } catch (error) {
-      throw fromSystemError(error, op, resolved);
-    }
-    const root = this.rootFor(resolved);
-    return {
-      input,
-      path: resolved,
-      root,
-      rel: root === undefined ? [] : relativeParts(root.canonical, resolved),
-      stat,
-    };
-  }
-
-  private isProcPath(path: string): boolean {
-    if (!IS_LINUX || !(path === '/proc' || path.startsWith('/proc/'))) {
-      return false;
-    }
-    return !this.roots.some((root) => root.canonical === '/proc' || root.canonical.startsWith('/proc/'));
-  }
-
-  private rootFor(path: string): RootEntry | undefined {
-    const key = pathKey(path);
-    let best: RootEntry | undefined;
-    for (const root of this.roots) {
-      const inside = root.isFile ? key === root.key : keyWithin(root.key, key);
-      if (inside && (best === undefined || root.key.length > best.key.length)) {
-        best = root;
-      }
-    }
-    return best;
-  }
-
-  private isDenied(root: RootEntry, rel: readonly string[]): boolean {
-    if (rel.length === 0) {
-      return false;
-    }
-    return root.deny.some((p) => patternDenies(p, rel)) || this.globalDeny.some((p) => patternDenies(p, rel));
-  }
-
-  private pathDenied(path: string): boolean {
-    const root = this.rootFor(path);
-    return root !== undefined && this.isDenied(root, relativeParts(root.canonical, path));
-  }
-
-  private hasDirRootBelow(path: string): boolean {
-    const key = pathKey(path);
-    return this.roots.some((root) => !root.isFile && root.key !== key && keyWithin(key, root.key));
-  }
-
-  // Spec 4.5 steps 3 to 9 for one side of a request.
-  private checkSide(
-    request: Request,
-    role: Role,
-    side: Side,
-    source: Side | undefined,
-  ): { code: DecisionCode; required: Perm[]; granted: Perm[] } {
-    const root = side.root;
-    if (root === undefined) {
-      return { code: 'outside-roots', required: [], granted: [] };
-    }
-    const granted = sortPerms(root.perms);
-    const result = (code: DecisionCode, required: Perm[] = []) => ({ code, required, granted });
-    if (this.isDenied(root, side.rel)) {
-      return result('denied-by-pattern');
-    }
-    const isRootItself = side.rel.length === 0 && !root.isFile;
-    const { op } = request;
-    if (
-      ((op === 'delete_dir' || op === 'rename') && isRootItself) ||
-      (op === 'delete_tree' && ((isRootItself && !request.contentsOnly) || this.hasDirRootBelow(side.path))) ||
-      ((op === 'delete_dir' || op === 'delete_tree') && this.wouldTrashItself(side, request.permanent)) ||
-      (op === 'rename' && role === 'source' && this.hasDirRootBelow(side.path))
-    ) {
-      return result('root-protected');
-    }
-    const stat = side.stat;
-    const exists = stat !== undefined;
-    const overwrite = request.overwrite ?? false;
-    const replaces = exists && overwrite;
-    if (stat?.isSymbolicLink()) {
-      const contentUse =
-        op === 'read' ||
-        op === 'list_dir' ||
-        op === 'open' ||
-        op === 'append' ||
-        (op === 'copy' && (role === 'source' || replaces)) ||
-        (op === 'write' && replaces);
-      if (contentUse) {
-        return result('link-in-path');
-      }
-    }
-    const required = this.requiredPerms(request, role, exists);
-    if (required.some((perm) => !root.perms.has(perm))) {
-      return result('permission-missing', required);
-    }
-    if (stat !== undefined && stat.isFile() && stat.nlink > 1n && this.isInPlace(request, role, root)) {
-      return result('hard-link', required);
-    }
-    const delta = this.quotaDelta(request, role, side, source);
-    if (delta !== undefined && root.quotaBytes !== undefined && !root.isFile) {
-      if (this.usageOf(root) + delta > root.quotaBytes) {
-        return result('quota-exceeded', required);
-      }
-    }
-    return result('allowed', required);
-  }
-
-  private requiredPerms(request: Request, role: Role, exists: boolean): Perm[] {
-    const replaces = exists && (request.overwrite ?? false);
-    switch (request.op) {
-      case 'read':
-      case 'list_dir':
-      case 'metadata':
-      case 'exists':
-        return ['read'];
-      case 'write':
-        return replaces ? ['modify'] : ['create'];
-      case 'append':
-        return exists ? ['modify'] : ['create'];
-      case 'create_dir':
-      case 'temp_file':
-      case 'temp_dir':
-        return ['create'];
-      case 'copy':
-        return role === 'source' ? ['read'] : replaces ? ['modify'] : ['create'];
-      case 'rename':
-        return role === 'source' ? ['rename'] : replaces ? ['modify'] : ['create'];
-      case 'delete_file':
-      case 'delete_dir':
-      case 'delete_tree':
-        return ['delete'];
-      case 'open':
-        switch (request.mode) {
-          case 'r':
-            return ['read'];
-          case 'r+':
-            return ['read', 'modify'];
-          case 'x':
-            return ['create'];
-          default:
-            return exists ? ['modify'] : ['create'];
-        }
-      default:
-        return [...ALL_PERMS];
-    }
-  }
-
-  private isInPlace(request: Request, role: Role, root: RootEntry): boolean {
-    switch (request.op) {
-      case 'append':
-        return true;
-      case 'write':
-        return (request.overwrite ?? false) && (request.atomic === false || root.isFile);
-      case 'open':
-        return request.mode === 'w' || request.mode === 'a' || request.mode === 'r+';
-      case 'copy':
-        return role === 'target' && (request.overwrite ?? false) && root.isFile;
-      default:
-        return false;
-    }
-  }
-
-  // Bytes the operation adds to the root of `side`, or undefined if quotas do not apply.
-  private quotaDelta(request: Request, role: Role, side: Side, source: Side | undefined): number | undefined {
-    const replaced = side.stat?.isFile() && (request.overwrite ?? false) ? Number(side.stat.size) : 0;
-    switch (request.op) {
-      case 'write':
-        return (request.bytes ?? 0) - replaced;
-      case 'append':
-        return request.bytes ?? 0;
-      case 'open':
-        return request.mode === 'r' ? undefined : 0;
-      case 'copy':
-        if (role !== 'target') {
-          return undefined;
-        }
-        return (source?.stat?.isFile() ? Number(source.stat.size) : 0) - replaced;
-      case 'rename':
-        if (role !== 'target' || source === undefined) {
-          return undefined;
-        }
-        if (source.root === side.root) {
-          return 0;
-        }
-        if (side.root?.quotaBytes === undefined) {
-          return 0;
-        }
-        return this.entryBytes(source) - replaced;
-      default:
-        return undefined;
-    }
-  }
-
-  private usageOf(root: RootEntry): number {
-    if (root.usage === undefined) {
-      root.usage = this.scanUsage(root.canonical);
-    }
-    return root.usage;
-  }
-
-  private scanUsage(dir: string): number {
-    let total = 0;
-    const stack = [dir];
-    while (stack.length > 0) {
-      const current = stack.pop() as string;
-      let names: string[];
+      const dir = this.openExisting(evaluation, r);
       try {
-        names = fs.readdirSync(current);
-      } catch {
+        const name = this.leafName(r);
+        if (op === 'temp_file') {
+          const opened = openEntrySync(dir, name, C.O_WRONLY | C.O_CREAT | C.O_EXCL, 0o600);
+          try {
+            if (!IS_WINDOWS) {
+              fs.fchmodSync(opened.fd, 0o600);
+            }
+          } finally {
+            fs.closeSync(opened.fd);
+          }
+        } else {
+          fs.mkdirSync(dir.entry(name), 0o700);
+          const created = dir.child(name);
+          if (created === undefined) {
+            throw new RaceError('the new directory disappeared');
+          }
+          created.close();
+          if (!IS_WINDOWS) {
+            fs.chmodSync(dir.entry(name), 0o700);
+          }
+        }
+      } finally {
+        dir.close();
+      }
+      return r.cText;
+    } catch (error) {
+      throw this.actError(evaluation, error);
+    }
+  }
+
+  /** Creates an empty file (mode 0600) in the temp root and returns its path. */
+  tempFileSync(prefix = '', suffix = ''): string {
+    const evaluation = this.planTemp('temp_file', prefix, suffix);
+    this.gate(evaluation);
+    return this.doTemp(evaluation, 'temp_file');
+  }
+
+  /** Creates an empty file (mode 0600) in the temp root and returns its path. */
+  async tempFile(prefix = '', suffix = ''): Promise<string> {
+    const evaluation = this.planTemp('temp_file', prefix, suffix);
+    await this.gateAsync(evaluation);
+    return this.doTemp(evaluation, 'temp_file');
+  }
+
+  /** Creates a directory (mode 0700) in the temp root and returns its path. */
+  tempDirSync(prefix = ''): string {
+    const evaluation = this.planTemp('temp_dir', prefix, '');
+    this.gate(evaluation);
+    return this.doTemp(evaluation, 'temp_dir');
+  }
+
+  /** Creates a directory (mode 0700) in the temp root and returns its path. */
+  async tempDir(prefix = ''): Promise<string> {
+    const evaluation = this.planTemp('temp_dir', prefix, '');
+    await this.gateAsync(evaluation);
+    return this.doTemp(evaluation, 'temp_dir');
+  }
+
+  /**
+   * Deletes the temp root, unregisters it and revokes every grant (spec 10.1, 10.6). Other roots
+   * stay registered.
+   */
+  close(): void {
+    const tempRoot = this.roots.find((root) => root.temp);
+    this.roots = this.roots.filter((root) => !root.temp && !root.grant);
+    this.tempPath = undefined;
+    guardsWithTemp.delete(this);
+    if (tempRoot !== undefined) {
+      removeOwnTree(tempRoot);
+    }
+  }
+}
+
+/** Removes the guard's own temp root without following links. */
+function removeOwnTree(root: RootEntry): void {
+  let top: DirRef;
+  try {
+    top = openDir({ path: root.canonical, dev: root.dev, ino: root.ino }, []).dir;
+  } catch {
+    return;
+  }
+  const remove = (dir: DirRef): void => {
+    let names: string[];
+    try {
+      names = listNames(dir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const st = lstatOrUndefined(dir.entry(name));
+      if (st === undefined) {
         continue;
       }
-      for (const name of names) {
-        const child = joinPath(current, name);
-        let stat: fs.BigIntStats | undefined;
-        try {
-          stat = lstatOrUndefined(child);
-        } catch {
-          continue;
-        }
-        if (stat === undefined) {
-          continue;
-        }
-        if (isRealDir(stat)) {
-          stack.push(child);
-        } else if (stat.isFile()) {
-          total += Number(stat.size);
-        }
-      }
-    }
-    return total;
-  }
-
-  private entryBytes(side: Side): number {
-    const stat = side.stat;
-    if (stat === undefined) {
-      return 0;
-    }
-    if (isRealDir(stat)) {
-      return this.scanUsage(side.path);
-    }
-    return stat.isFile() ? Number(stat.size) : 0;
-  }
-
-  private addUsage(root: RootEntry | undefined, delta: number): void {
-    if (root !== undefined && root.usage !== undefined) {
-      root.usage += delta;
-    }
-  }
-
-  private invalidateUsage(path: string): void {
-    const key = pathKey(path);
-    for (const root of this.roots) {
-      if (keyWithin(root.key, key) || keyWithin(key, root.key)) {
-        root.usage = undefined;
-      }
-    }
-  }
-
-  // ---------------------------------------------------------------- preparation
-
-  private prepareRead(op: Op, path: string): Side {
-    const side = this.decide({ op, path }).source;
-    if (side.stat === undefined) {
-      throw new FsGuardError('not-found', op, side.path);
-    }
-    if (side.stat.isDirectory()) {
-      throw new FsGuardError('is-a-directory', op, side.path);
-    }
-    return side;
-  }
-
-  private prepareWrite(
-    path: string,
-    data: string | Uint8Array,
-    options: WriteOptions,
-  ): { side: Side; buffer: Buffer; inPlace: boolean; fsync: boolean; delta: number } | undefined {
-    const buffer = toBuffer(data);
-    const overwrite = options.overwrite ?? true;
-    const atomic = options.atomic ?? true;
-    const evaluation = this.decide({ op: 'write', path, overwrite, atomic, bytes: buffer.length });
-    const side = evaluation.source;
-    const root = side.root as RootEntry;
-    const stat = side.stat;
-    // An argument error, independent of the file system, so a dry run reports it too.
-    const backup = options.backup ?? root.backup;
-    if (backup && root.isFile) {
-      throw new FsGuardError('unsupported', 'write', side.path, { detail: 'backups need a directory root' });
-    }
-    // Spec 9.2: a dry run reports success once the decision allows it.
-    if (this.dryRun) {
-      return undefined;
-    }
-    if (stat !== undefined) {
-      if (stat.isDirectory()) {
-        throw new FsGuardError('is-a-directory', 'write', side.path);
-      }
-      if (!overwrite) {
-        throw new FsGuardError('already-exists', 'write', side.path);
-      }
-    }
-    this.ensureParentDirs('write', side.path, options.createParents ?? false);
-    if (backup && stat?.isFile()) {
-      this.backupFile(side);
-    }
-    const replaced = stat?.isFile() ? Number(stat.size) : 0;
-    return {
-      side,
-      buffer,
-      inPlace: !atomic || root.isFile,
-      fsync: options.fsync ?? true,
-      delta: buffer.length - replaced,
-    };
-  }
-
-  private prepareAppend(
-    path: string,
-    data: string | Uint8Array,
-    options: AppendOptions,
-  ): { side: Side; buffer: Buffer } | undefined {
-    const buffer = toBuffer(data);
-    const side = this.decide({ op: 'append', path, bytes: buffer.length }).source;
-    // Spec 9.2: a dry run reports success once the decision allows it.
-    if (this.dryRun) {
-      return undefined;
-    }
-    if (side.stat?.isDirectory()) {
-      throw new FsGuardError('is-a-directory', 'append', side.path);
-    }
-    if (side.stat === undefined && options.create === false) {
-      throw new FsGuardError('not-found', 'append', side.path);
-    }
-    if (side.stat === undefined) {
-      this.requireParentDir('append', side.path);
-    }
-    return { side, buffer };
-  }
-
-  private prepareCopy(
-    source: string,
-    target: string,
-    options: OverwriteOptions,
-  ): { from: Side; to: Side; fsync: boolean; delta: number } | undefined {
-    const overwrite = options.overwrite ?? false;
-    const evaluation = this.decide({ op: 'copy', path: source, target, overwrite });
-    // Spec 9.2: a dry run reports success once the decision allows it.
-    if (this.dryRun) {
-      return undefined;
-    }
-    const from = evaluation.source;
-    const to = evaluation.target as Side;
-    const fail = (code: ErrorCode, failing: string, detail?: string): never => {
-      throw new FsGuardError(code, 'copy', from.path, { target: to.path, failing, detail });
-    };
-    if (from.stat === undefined) {
-      return fail('not-found', from.path);
-    }
-    if (from.stat.isDirectory()) {
-      return fail('is-a-directory', from.path);
-    }
-    if (!from.stat.isFile()) {
-      return fail('io-error', from.path, 'not a regular file');
-    }
-    if (to.stat !== undefined) {
-      if (!overwrite) {
-        fail('already-exists', to.path);
-      }
-      if (to.stat.isDirectory()) {
-        fail('is-a-directory', to.path);
-      }
-    }
-    this.requireParentDir('copy', to.path, { target: from.path });
-    const replaced = to.stat?.isFile() ? Number(to.stat.size) : 0;
-    return { from, to, fsync: true, delta: Number(from.stat.size) - replaced };
-  }
-
-  private prepareOpen(
-    path: string,
-    mode: OpenMode,
-  ): { side: Side; flags: number; truncate: boolean; devNull: boolean } {
-    const base = normalizeMode(mode);
-    const side = this.decide({ op: 'open', mode: base, path }).source;
-    // Spec 9.2: writing modes report success once the decision allows them.
-    if (this.dryRun && base !== 'r') {
-      return { side, flags: 0, truncate: false, devNull: true };
-    }
-    const stat = side.stat;
-    if (stat?.isDirectory()) {
-      throw new FsGuardError('is-a-directory', 'open', side.path);
-    }
-    if ((base === 'r' || base === 'r+') && stat === undefined) {
-      throw new FsGuardError('not-found', 'open', side.path);
-    }
-    if (base === 'x' && stat !== undefined) {
-      throw new FsGuardError('already-exists', 'open', side.path);
-    }
-    if (stat === undefined) {
-      this.requireParentDir('open', side.path);
-    }
-    const create = C.O_CREAT | C.O_EXCL;
-    switch (base) {
-      case 'r':
-        return { side, flags: C.O_RDONLY, truncate: false, devNull: false };
-      case 'r+':
-        return { side, flags: C.O_RDWR, truncate: false, devNull: false };
-      case 'x':
-        return { side, flags: C.O_WRONLY | create, truncate: false, devNull: false };
-      case 'a':
-        return { side, flags: C.O_WRONLY | C.O_APPEND | (stat ? 0 : create), truncate: false, devNull: false };
-      default:
-        // Truncation happens after the handle is verified, never through an unverified open.
-        return { side, flags: C.O_WRONLY | (stat ? 0 : create), truncate: stat !== undefined, devNull: false };
-    }
-  }
-
-  // ---------------------------------------------------------------- verified I/O
-
-  // Detects a parent directory that was replaced by a link after the decision.
-  private verifyParent(op: Op, path: string): void {
-    const parent = parentOf(path);
-    let real: string;
-    try {
-      real = fs.realpathSync.native(parent);
-    } catch (error) {
-      throw fromSystemError(error, op, path);
-    }
-    if (pathKey(real) !== pathKey(parent)) {
-      throw new FsGuardError('race-detected', op, path, { detail: `${parent} now resolves to ${real}` });
-    }
-  }
-
-  private verifyHandle(op: Op, path: string, opened: fs.BigIntStats, before: fs.BigIntStats | undefined): void {
-    const now = lstatOrUndefined(path);
-    if (now === undefined || now.isSymbolicLink() || !sameFile(now, opened) || (before && !sameFile(before, opened))) {
-      throw new FsGuardError('race-detected', op, path, { detail: 'the opened file is not the checked one' });
-    }
-    this.verifyParent(op, path);
-  }
-
-  private openVerifiedSync(op: Op, path: string, flags: number, before: fs.BigIntStats | undefined): number {
-    this.verifyParent(op, path);
-    let fd: number;
-    try {
-      fd = fs.openSync(path, flags | O_NOFOLLOW, 0o666);
-    } catch (error) {
-      throw fromSystemError(error, op, path);
-    }
-    try {
-      this.verifyHandle(op, path, fs.fstatSync(fd, { bigint: true }), before);
-    } catch (error) {
-      fs.closeSync(fd);
-      throw error;
-    }
-    return fd;
-  }
-
-  private async openVerified(
-    op: Op,
-    path: string,
-    flags: number,
-    before: fs.BigIntStats | undefined,
-  ): Promise<fsp.FileHandle> {
-    this.verifyParent(op, path);
-    let handle: fsp.FileHandle;
-    try {
-      handle = await fsp.open(path, flags | O_NOFOLLOW, 0o666);
-    } catch (error) {
-      throw fromSystemError(error, op, path);
-    }
-    try {
-      this.verifyHandle(op, path, await handle.stat({ bigint: true }), before);
-    } catch (error) {
-      await handle.close();
-      throw error;
-    }
-    return handle;
-  }
-
-  private createTempSiblingSync(op: Op, target: string): { fd: number; path: string } {
-    const path = joinPath(parentOf(target), `.${baseName(target)}.fsguard-${hex(6)}.tmp`);
-    const fd = this.openVerifiedSync(op, path, C.O_WRONLY | C.O_CREAT | C.O_EXCL, undefined);
-    return { fd, path };
-  }
-
-  private discardTemp(path: string): void {
-    try {
-      fs.unlinkSync(path);
-    } catch {
-      // The temporary file is ours; if it is already gone there is nothing to clean up.
-    }
-  }
-
-  private commitTemp(op: Op, temp: string, target: string, overwrite: boolean, fsync: boolean): void {
-    try {
-      this.verifyParent(op, target);
-      if (!overwrite && lstatOrUndefined(target) !== undefined) {
-        throw new FsGuardError('already-exists', op, target);
-      }
-      fs.renameSync(temp, target);
-    } catch (error) {
-      this.discardTemp(temp);
-      throw fromSystemError(error, op, target);
-    }
-    if (fsync) {
-      fsyncDirectory(parentOf(target));
-    }
-  }
-
-  private backupFile(side: Side): void {
-    const backupPath = `${side.path}.bak`;
-    const source = this.openVerifiedSync('write', side.path, C.O_RDONLY, side.stat);
-    try {
-      const temp = this.createTempSiblingSync('write', backupPath);
       try {
-        copyFdSync(source, temp.fd);
-        fs.fsyncSync(temp.fd);
-      } catch (error) {
-        fs.closeSync(temp.fd);
-        this.discardTemp(temp.path);
-        throw fromSystemError(error, 'write', backupPath);
-      }
-      fs.closeSync(temp.fd);
-      this.commitTemp('write', temp.path, backupPath, true, true);
-    } finally {
-      fs.closeSync(source);
-    }
-    // Backups are not tracked incrementally; the next quota check rescans.
-    if (side.root !== undefined) {
-      side.root.usage = undefined;
-    }
-  }
-
-  private unlinkVerified(op: Op, path: string, before: fs.BigIntStats): void {
-    this.verifyParent(op, path);
-    const now = lstatOrUndefined(path);
-    if (now === undefined || !sameFile(now, before)) {
-      throw new FsGuardError('race-detected', op, path);
-    }
-    try {
-      fs.unlinkSync(path);
-    } catch (error) {
-      throw fromSystemError(error, op, path);
-    }
-  }
-
-  private makeDirVerified(op: Op, path: string, existOk: boolean): void {
-    this.verifyParent(op, path);
-    try {
-      fs.mkdirSync(path);
-    } catch (error) {
-      if (existOk && errnoOf(error) === 'EEXIST' && isRealDir(lstatOrUndefined(path))) {
-        return;
-      }
-      throw fromSystemError(error, op, path);
-    }
-    const stat = lstatOrUndefined(path);
-    let real: string | undefined;
-    try {
-      real = fs.realpathSync.native(path);
-    } catch {
-      real = undefined;
-    }
-    if (!isRealDir(stat) || real === undefined || pathKey(real) !== pathKey(path)) {
-      throw new FsGuardError('race-detected', op, path, { detail: 'the new directory is not where it was checked' });
-    }
-  }
-
-  // The parent was resolved without links; a link there now means the file system changed.
-  private requireParentDir(op: Op, path: string, options: { target?: string } = {}): void {
-    const parent = parentOf(path);
-    const stat = lstatOrUndefined(parent);
-    const fail = (code: ErrorCode): never => {
-      throw new FsGuardError(code, op, options.target === undefined ? path : options.target, {
-        ...(options.target === undefined ? {} : { target: path }),
-        failing: code === 'not-found' ? path : parent,
-      });
-    };
-    if (stat === undefined) {
-      fail('not-found');
-    } else if (stat.isSymbolicLink()) {
-      fail('race-detected');
-    } else if (!stat.isDirectory()) {
-      fail('not-a-directory');
-    }
-  }
-
-  // Creates the missing parents of `path`, each checked like create_dir, or fails with not-found.
-  private ensureParentDirs(op: Op, path: string, create: boolean): void {
-    const missing: string[] = [];
-    let current = parentOf(path);
-    for (;;) {
-      const stat = lstatOrUndefined(current);
-      if (isRealDir(stat)) {
-        break;
-      }
-      if (stat?.isSymbolicLink()) {
-        throw new FsGuardError('race-detected', op, path, { failing: current });
-      }
-      if (stat !== undefined) {
-        throw new FsGuardError('not-a-directory', op, path, { failing: current });
-      }
-      missing.unshift(current);
-      const next = parentOf(current);
-      if (next === current) {
-        break;
-      }
-      current = next;
-    }
-    if (missing.length === 0) {
-      return;
-    }
-    if (!create) {
-      throw new FsGuardError('not-found', op, path, { failing: missing[missing.length - 1] });
-    }
-    for (const dir of missing) {
-      const evaluation = this.evaluate({ op: 'create_dir', path: dir });
-      if (evaluation.code !== 'allowed') {
-        throw new FsGuardError(evaluation.code as ErrorCode, op, path, { failing: dir });
-      }
-      this.makeDirVerified(op, evaluation.source.path, true);
-    }
-  }
-
-  private writeMarker(dir: string): void {
-    const fd = this.openVerifiedSync('create_dir', joinPath(dir, MARKER_NAME), C.O_WRONLY | C.O_CREAT | C.O_EXCL, undefined);
-    fs.closeSync(fd);
-  }
-
-  // ---------------------------------------------------------------- trees and trash
-
-  private checkTreeEntry(path: string): void {
-    const root = this.rootFor(path);
-    if (root === undefined) {
-      throw new FsGuardError('outside-roots', 'delete_tree', path);
-    }
-    const rel = relativeParts(root.canonical, path);
-    if (this.isDenied(root, rel)) {
-      throw new FsGuardError('denied-by-pattern', 'delete_tree', path);
-    }
-    if (rel.length === 0 && !root.isFile) {
-      throw new FsGuardError('root-protected', 'delete_tree', path);
-    }
-    if (!root.perms.has('delete')) {
-      throw new FsGuardError('permission-missing', 'delete_tree', path);
-    }
-  }
-
-  private scanTree(side: Side, contentsOnly: boolean, limits: { maxFiles: number; maxBytes: number }): DeleteStats {
-    const stats: DeleteStats = { files: 0, dirs: 0, bytes: 0 };
-    const stat = side.stat as fs.BigIntStats;
-    const exceed = () => {
-      if (stats.files > limits.maxFiles || stats.bytes > limits.maxBytes) {
-        throw new FsGuardError('delete-limit-exceeded', 'delete_tree', side.path, {
-          detail: `more than ${limits.maxFiles} files or ${limits.maxBytes} bytes; raise maxFiles/maxBytes if this is intended`,
-        });
-      }
-    };
-    if (!isRealDir(stat)) {
-      stats.files = 1;
-      stats.bytes = stat.isFile() ? Number(stat.size) : 0;
-      exceed();
-      return stats;
-    }
-    if (!contentsOnly) {
-      stats.dirs = 1;
-    }
-    const stack = [side.path];
-    while (stack.length > 0) {
-      const dir = stack.pop() as string;
-      let names: string[];
-      try {
-        names = fs.readdirSync(dir);
-      } catch (error) {
-        throw fromSystemError(error, 'delete_tree', dir);
-      }
-      for (const name of names) {
-        const child = joinPath(dir, name);
-        const childStat = lstatOrUndefined(child);
-        if (childStat === undefined) {
-          continue;
-        }
-        this.checkTreeEntry(child);
-        if (isRealDir(childStat)) {
-          stats.dirs += 1;
-          stack.push(child);
+        const kind = entryKind(dir, name, st);
+        if (kind === 'dir') {
+          const child = dir.child(name);
+          if (child !== undefined) {
+            try {
+              remove(child);
+            } finally {
+              child.close();
+            }
+          }
+          fs.rmdirSync(dir.entry(name));
         } else {
-          stats.files += 1;
-          if (childStat.isFile()) {
-            stats.bytes += Number(childStat.size);
-          }
+          unlinkEntry(dir, name, kind);
         }
-        exceed();
+      } catch {
+        // Best effort: keep going with the other entries.
       }
     }
-    return stats;
+  };
+  try {
+    remove(top);
+  } finally {
+    top.close();
   }
-
-  private removeTree(side: Side, contentsOnly: boolean, limits: { maxFiles: number; maxBytes: number }): void {
-    const stat = side.stat as fs.BigIntStats;
-    if (!isRealDir(stat)) {
-      this.unlinkVerified('delete_tree', side.path, stat);
-      return;
-    }
-    this.verifyParent('delete_tree', side.path);
-    const counted = { files: 0, bytes: 0 };
-    const removeContents = (dir: string, expected: fs.BigIntStats): void => {
-      const now = lstatOrUndefined(dir);
-      if (now === undefined || !isRealDir(now) || !sameFile(now, expected)) {
-        throw new FsGuardError('race-detected', 'delete_tree', dir);
-      }
-      let names: string[];
-      try {
-        names = fs.readdirSync(dir);
-      } catch (error) {
-        throw fromSystemError(error, 'delete_tree', dir);
-      }
-      for (const name of names) {
-        const child = joinPath(dir, name);
-        const childStat = lstatOrUndefined(child);
-        if (childStat === undefined) {
-          continue;
-        }
-        this.checkTreeEntry(child);
-        if (isRealDir(childStat)) {
-          removeContents(child, childStat);
-          try {
-            fs.rmdirSync(child);
-          } catch (error) {
-            throw fromSystemError(error, 'delete_tree', child);
-          }
-          continue;
-        }
-        counted.files += 1;
-        counted.bytes += childStat.isFile() ? Number(childStat.size) : 0;
-        if (counted.files > limits.maxFiles || counted.bytes > limits.maxBytes) {
-          throw new FsGuardError('delete-limit-exceeded', 'delete_tree', child, {
-            detail: 'entries appeared while deleting; stopped at the limit',
-          });
-        }
-        const parentNow = lstatOrUndefined(dir);
-        if (parentNow === undefined || !sameFile(parentNow, expected)) {
-          throw new FsGuardError('race-detected', 'delete_tree', dir);
-        }
-        try {
-          fs.unlinkSync(child);
-        } catch (error) {
-          throw fromSystemError(error, 'delete_tree', child);
-        }
-      }
-    };
-    removeContents(side.path, stat);
-    if (!contentsOnly) {
-      try {
-        fs.rmdirSync(side.path);
-      } catch (error) {
-        throw fromSystemError(error, 'delete_tree', side.path);
-      }
-    }
+  try {
+    fs.rmdirSync(root.canonical);
+  } catch {
+    // Something else holds an entry; leave the directory.
   }
-
-  // Spec 10.5: the trash cannot receive a tree that contains it (or itself).
-  private wouldTrashItself(side: Side, permanent: boolean | undefined): boolean {
-    return this.trashInput !== undefined && !permanent && keyWithin(pathKey(side.path), pathKey(this.trashInput));
-  }
-
-  private trashActive(side: Side, permanent: boolean | undefined): boolean {
-    if (this.trashInput === undefined || permanent) {
-      return false;
-    }
-    // Entries already in the trash are deleted for real.
-    return !keyWithin(pathKey(this.trashInput), pathKey(side.path));
-  }
-
-  private moveToTrash(op: Op, side: Side): void {
-    const trash = this.trashInput as string;
-    if (!isRealDir(lstatOrUndefined(trash))) {
-      this.ensureParentDirs(op, joinPath(trash, 'x'), true);
-    }
-    const destination = joinPath(trash, `${trashStamp()}-${hex(3)}-${baseName(side.path)}`);
-    const target = this.tryResolve(destination, op);
-    if (typeof target === 'string') {
-      throw new FsGuardError(target, op, side.path, { target: destination, failing: destination });
-    }
-    const check = this.checkSide({ op: 'create_dir', path: destination }, 'target', target, side);
-    if (check.code !== 'allowed') {
-      throw new FsGuardError(check.code as ErrorCode, op, side.path, { target: destination, failing: destination });
-    }
-    this.verifyParent(op, side.path);
-    this.verifyParent(op, destination);
-    const now = lstatOrUndefined(side.path);
-    if (now === undefined || side.stat === undefined || !sameFile(now, side.stat)) {
-      throw new FsGuardError('race-detected', op, side.path);
-    }
-    try {
-      fs.renameSync(side.path, destination);
-    } catch (error) {
-      throw fromSystemError(error, op, side.path, { target: destination });
-    }
-    if (side.root !== target.root) {
-      this.invalidateUsage(side.path);
-      this.invalidateUsage(destination);
-    }
-  }
-}
-
-// On Windows and macOS the last component may be an 8.3 short name or differ in letter case from
-// the stored name; deny patterns and root matching must see the stored name. A link is not
-// followed: its own name is looked up in the parent directory.
-function storedLeafName(path: string, stat: fs.BigIntStats): string {
-  if (!IS_WINDOWS && process.platform !== 'darwin') {
-    return path;
-  }
-  const parent = parentOf(path);
-  if (!stat.isSymbolicLink()) {
-    const real = fs.realpathSync.native(path);
-    if (pathKey(parentOf(real)) !== pathKey(parent)) {
-      throw new FsGuardError('race-detected', 'metadata', path, { detail: `${path} now resolves to ${real}` });
-    }
-    return joinPath(parent, baseName(real));
-  }
-  const names = fs.readdirSync(parent);
-  if (names.includes(baseName(path))) {
-    return path;
-  }
-  for (const name of names) {
-    const candidate = lstatOrUndefined(joinPath(parent, name));
-    if (candidate !== undefined && sameFile(candidate, stat)) {
-      return joinPath(parent, name);
-    }
-  }
-  return path;
-}
-
-// Deletes the guard-owned temp root: never follows links, no policy (it is the guard's own).
-function removeTreeUnchecked(dir: string): void {
-  const stat = lstatOrUndefined(dir);
-  if (stat === undefined) {
-    return;
-  }
-  if (!isRealDir(stat)) {
-    fs.unlinkSync(dir);
-    return;
-  }
-  for (const name of fs.readdirSync(dir)) {
-    removeTreeUnchecked(joinPath(dir, name));
-  }
-  fs.rmdirSync(dir);
 }

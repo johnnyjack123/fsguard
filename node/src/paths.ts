@@ -36,6 +36,9 @@ const FORBIDDEN_CHARS = '<>"|?*';
 
 /** Applies the Windows component rules (spec 4.1 rule 2.6); returns the failing code or null. */
 export function checkWindowsComponent(component: string): ErrorCode | null {
+  if (component.length > MAX_COMPONENT) {
+    return 'invalid-path';
+  }
   for (const ch of component) {
     if ((ch.codePointAt(0) ?? 0) < 0x20 || FORBIDDEN_CHARS.includes(ch)) {
       return 'invalid-path';
@@ -55,6 +58,17 @@ export function checkWindowsComponent(component: string): ErrorCode | null {
   return null;
 }
 
+/** Longest component: 255 UTF-16 code units on Windows, 255 UTF-8 bytes on POSIX (spec 4.1). */
+const MAX_COMPONENT = 255;
+
+/** Longest normalized path: 32 767 UTF-16 units in verbatim form, 4 095 bytes on POSIX (spec 4.2). */
+const MAX_WINDOWS_VERBATIM = 32767;
+const MAX_POSIX_BYTES = 4095;
+
+function utf8Length(text: string): number {
+  return Buffer.byteLength(text, 'utf8');
+}
+
 function normalizeParts(base: string[], parts: string[]): string[] {
   const out = [...base];
   for (const part of parts) {
@@ -72,18 +86,31 @@ function normalizeParts(base: string[], parts: string[]): string[] {
 
 type ParseResult = { ok: true; path: ParsedPath } | { ok: false; code: ErrorCode };
 
+// Two separators in any mix followed by "." or "?" and a separator, or "\\??\\" (spec 4.1 rule 2.1).
+const DEVICE_PREFIX = /^(?:[\\/][\\/][.?](?:[\\/]|$)|[\\/]\?\?[\\/])/;
+
 function parseWindows(input: string, checked: boolean): ParseResult {
-  let q = input.replace(/\//g, '\\');
-  if (q.startsWith('\\\\.\\') || q === '\\\\.' || q.startsWith('\\??\\')) {
-    return { ok: false, code: 'device-namespace' };
-  }
+  let q = input;
   if (q.startsWith('\\\\?\\')) {
+    // Only the exact verbatim prefix is unwrapped, and only once.
     const rest = q.slice(4);
     if (/^UNC\\/i.test(rest)) {
       q = `\\\\${rest.slice(4)}`;
-    } else if (/^[A-Za-z]:(\\|$)/.test(rest)) {
-      q = rest.length === 2 ? `${rest}\\` : rest;
+    } else if (/^[A-Za-z]:\\/.test(rest)) {
+      q = rest;
     } else {
+      return { ok: false, code: 'device-namespace' };
+    }
+    if (DEVICE_PREFIX.test(q)) {
+      return { ok: false, code: 'device-namespace' };
+    }
+  } else if (DEVICE_PREFIX.test(q)) {
+    return { ok: false, code: 'device-namespace' };
+  }
+  q = q.replace(/\//g, '\\');
+  if (q.startsWith('\\\\')) {
+    const server = q.slice(2).split('\\')[0] ?? '';
+    if (server === '.' || server === '?') {
       return { ok: false, code: 'device-namespace' };
     }
   }
@@ -138,9 +165,23 @@ function parseWindows(input: string, checked: boolean): ParseResult {
   return { ok: true, path: { prefix, parts: normalizeParts(base, body) } };
 }
 
-function parsePosix(input: string): ParseResult {
+function parsePosix(input: string, checked: boolean): ParseResult {
+  const body = input.split('/');
+  if (checked && body.some((part) => utf8Length(part) > MAX_COMPONENT)) {
+    return { ok: false, code: 'invalid-path' };
+  }
   const base = input.startsWith('/') ? [] : normalizeParts([], process.cwd().split('/'));
-  return { ok: true, path: { prefix: '', parts: normalizeParts(base, input.split('/')) } };
+  return { ok: true, path: { prefix: '', parts: normalizeParts(base, body) } };
+}
+
+/** True if the normalized path exceeds the length limit of spec 4.2. */
+function tooLong(path: ParsedPath): boolean {
+  const text = formatPath(path);
+  if (IS_WINDOWS) {
+    const verbatim = text.startsWith('\\\\') ? 8 + text.length - 2 : 4 + text.length;
+    return verbatim > MAX_WINDOWS_VERBATIM;
+  }
+  return utf8Length(text) > MAX_POSIX_BYTES;
 }
 
 /**
@@ -151,12 +192,21 @@ export function parseInput(input: string): ParseResult {
   if (typeof input !== 'string' || input === '' || input.includes('\0')) {
     return { ok: false, code: 'invalid-path' };
   }
-  return IS_WINDOWS ? parseWindows(input, true) : parsePosix(input);
+  try {
+    const result = IS_WINDOWS ? parseWindows(input, true) : parsePosix(input, true);
+    if (result.ok && tooLong(result.path)) {
+      return { ok: false, code: 'invalid-path' };
+    }
+    return result;
+  } catch {
+    // Nothing but a shape error may come out of path handling (spec 7).
+    return { ok: false, code: 'invalid-path' };
+  }
 }
 
 /** Parses a path that comes from the platform (current directory, realpath), without shape rules. */
 export function parseTrusted(path: string): ParsedPath {
-  const result = IS_WINDOWS ? parseWindows(path, false) : parsePosix(path);
+  const result = IS_WINDOWS ? parseWindows(path, false) : parsePosix(path, false);
   if (!result.ok) {
     throw new Error(`fsguard: cannot parse platform path ${path}`);
   }
@@ -242,7 +292,7 @@ export function safeJoin(base: string, ...parts: string[]): string {
       if (component === '..') {
         fail('parent-reference', part);
       }
-      const code = checkWindowsComponent(component);
+      const code = utf8Length(component) > MAX_COMPONENT ? 'invalid-path' : checkWindowsComponent(component);
       if (code !== null) {
         fail(code, part);
       }

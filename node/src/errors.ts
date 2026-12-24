@@ -4,6 +4,7 @@ export const ERROR_CODES = [
   'permission-missing',
   'denied-by-pattern',
   'link-in-path',
+  'special-file',
   'hard-link',
   'proc-path',
   'root-protected',
@@ -55,8 +56,10 @@ export type Op =
   | 'temp_file'
   | 'temp_dir'
   | 'safe_join'
+  | 'canonical'
   | 'add_root'
   | 'remove_root'
+  | 'grant'
   | 'load_policy'
   | 'kernel_sandbox';
 
@@ -65,6 +68,7 @@ const REASONS: Record<ErrorCode, string> = {
   'permission-missing': 'the root does not grant the required permission',
   'denied-by-pattern': 'matches a deny pattern',
   'link-in-path': 'the last component is a link',
+  'special-file': 'not a regular file, directory or link (a FIFO, socket or device)',
   'hard-link': 'in-place change of a file with several hard links',
   'proc-path': 'paths through /proc are not allowed',
   'root-protected': 'a registered root cannot be deleted or moved',
