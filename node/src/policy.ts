@@ -1,6 +1,7 @@
 import * as nodePath from 'node:path';
 import { FsGuardError } from './errors.js';
 import { checkJsonValue, decodeStrictUtf8, JsonError, parseStrictJson, type JsonValue } from './json.js';
+import { closestKey } from './options.js';
 import { IS_WINDOWS, isAbsolute } from './paths.js';
 import { patternProblem } from './patterns.js';
 import { parsePerms, type Perm } from './perms.js';
@@ -47,6 +48,27 @@ const TOP_KEYS = new Set([
   'temp',
 ]);
 const ROOT_KEYS = new Set(['path', 'name', 'perms', 'deny', 'quota_bytes', 'create', 'backup', 'allow_filesystem_root']);
+
+/**
+ * Every variable must be a string, used or not: an options object passed in their place, such as
+ * `{ dryRun: true }`, would otherwise be ignored (spec, Appendix A). Settings belong in the policy
+ * document.
+ */
+function checkVariables(vars: unknown): void {
+  if (vars === undefined) {
+    return;
+  }
+  if (vars === null || typeof vars !== 'object' || Array.isArray(vars)) {
+    invalid('the variables must be an object of strings');
+  }
+  for (const [name, value] of Object.entries(vars)) {
+    if (typeof value !== 'string') {
+      const key = closestKey(name, [...TOP_KEYS]);
+      const hint = key === undefined ? '' : ` (did you mean the policy key ${JSON.stringify(key)}?)`;
+      invalid(`variable ${JSON.stringify(name)} is not a string; settings belong in the policy document${hint}`);
+    }
+  }
+}
 
 function invalid(detail: string): never {
   throw new FsGuardError('invalid-policy', 'load_policy', '<policy>', { detail: `invalid policy: ${detail}` });
@@ -251,6 +273,7 @@ function parseDocument(document: unknown): JsonValue {
  * `baseDir`, the directory of the policy file; without one they are invalid.
  */
 export function parsePolicy(document: unknown, vars: Readonly<Record<string, string>>, baseDir: string | undefined): ParsedPolicy {
+  checkVariables(vars);
   const doc = parseDocument(document);
   if (!isObject(doc)) {
     invalid('the document must be a JSON object');

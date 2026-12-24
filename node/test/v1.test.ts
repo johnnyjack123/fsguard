@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FsGuardError, Guard, type GuardEvent } from '../src/index.js';
+import { checkOpenedName, openDir, RaceError } from '../src/fsx.js';
 import { trashName } from '../src/guard.js';
 import { sandbox } from './helpers.js';
 
@@ -229,6 +230,15 @@ test('unknown option names are invalid-policy and name the closest option', asyn
     throwsCode(() => guard.writeSync(file, 'x', options(null as unknown as object)), 'invalid-policy');
     await rejectsCode(guard.write(file, 'x', options({ atomc: false })), 'invalid-policy');
     await rejectsCode(guard.deleteTree(dir, options({ max_files: 1 })), 'invalid-policy');
+    // Variables are strings: an options object in their place would be ignored.
+    const policy = { version: 1, roots: [{ path: dir, perms: 'read-write' }] };
+    assert.match(message(() => Guard.fromPolicy(policy, options({ dryRun: true }))), /did you mean the policy key "dry_run"/);
+    throwsCode(() => Guard.fromPolicy(policy, options({ S: 5 })), 'invalid-policy');
+    assert.match(message(() => guard.applyKernelSandbox(options({ restrictreads: true }))), /did you mean "restrictReads"/);
+    assert.match(message(() => guard.nodePermissionFlags(options({ extraReads: ['/app'] }))), /did you mean "extraRead"/);
+    // required: true, as in Python and C#, fails instead of returning applied: false (spec 11).
+    throwsCode(() => guard.applyKernelSandbox({ required: true }), 'unsupported');
+    assert.equal(guard.applyKernelSandbox({ required: false }).applied, false);
     // Nothing happened, and valid options still work.
     assert.equal(fs.readFileSync(file, 'utf8'), 'a');
     guard.writeSync(file, 'b', { atomic: false, fsync: false });
@@ -322,6 +332,45 @@ test('in-place modifications open only the entry the decision saw', async () => 
       swap = () => fs.writeFileSync(fresh, 'appeared');
       throwsCode(run, 'race-detected');
       assert.equal(fs.readFileSync(fresh, 'utf8'), 'appeared');
+    }
+  } finally {
+    cleanup();
+  }
+});
+
+// Ancestors renamed after the open can push the directory's path past PATH_MAX, so that reading it
+// through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8): the name check fails
+// closed with race-detected.
+test('the name check fails closed when the directory path is too long', { skip: process.platform !== 'linux' }, () => {
+  const { dir: box, cleanup } = sandbox();
+  const levels = 17;
+  const short = (i: number): string => path.join(box, ...Array.from({ length: i + 1 }, (_, j) => `c${j}`));
+  const long = (i: number): string => `${String(i).padStart(2, '0')}${'l'.repeat(253)}`;
+  try {
+    const deep = short(levels - 1);
+    fs.mkdirSync(deep, { recursive: true });
+    fs.writeFileSync(path.join(deep, 'f.txt'), 'x');
+    const st = fs.statSync(deep, { bigint: true });
+    const { dir } = openDir({ path: deep, dev: st.dev, ino: st.ino }, []);
+    const fd = fs.openSync(path.join(deep, 'f.txt'), 'r+');
+    try {
+      checkOpenedName(dir, 'f.txt', fd);
+      // Bottom up, so every path renamed is still short; top down back for the same reason.
+      for (let i = levels - 1; i >= 0; i--) {
+        fs.renameSync(short(i), path.join(path.dirname(short(i)), long(i)));
+      }
+      try {
+        assert.throws(() => checkOpenedName(dir, 'f.txt', fd), RaceError);
+      } finally {
+        let at = box;
+        for (let i = 0; i < levels; i++) {
+          fs.renameSync(path.join(at, long(i)), path.join(at, `c${i}`));
+          at = path.join(at, `c${i}`);
+        }
+      }
+    } finally {
+      fs.closeSync(fd);
+      dir.close();
     }
   } finally {
     cleanup();

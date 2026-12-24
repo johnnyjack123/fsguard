@@ -728,10 +728,21 @@ export function verifyOpened(dir: DirRef, name: string, stat: Stat): void {
  * the link right after the open, leaving the handle with a link count of 1. On Linux the
  * directory's lock is taken by removing a name that does not exist, which waits for a removal in
  * progress until it has dropped the name, and then the descriptor's `/proc` path must still name an
- * entry of the directory that was not removed. Elsewhere {@link verifyOpened} compares the name's identity
- * with the handle (Node.js has no `fcntl(F_GETPATH)` on macOS).
+ * entry of the directory that was not removed. On macOS the name is looked up again and must be the
+ * opened file with a link count of 1 (Node.js has no `fcntl(F_GETPATH)`).
  */
 export function checkOpenedName(dir: DirRef, name: string, fd: number): void {
+  if (IS_MAC && !dir.raceFree) {
+    // After the link count on the handle: the name must still be the file's only name. Without
+    // fcntl, Node.js cannot ask which name the handle has; one link under the opened name leaves
+    // no name outside the roots.
+    const now = lstatOrUndefined(dir.entry(name));
+    const opened = fs.fstatSync(fd, { bigint: true });
+    if (now === undefined || now.isSymbolicLink() || !sameIdentity(now, opened) || now.nlink !== 1n) {
+      throw new RaceError(`${joinName(dir.path, name)} was removed, moved or linked while it was opened`);
+    }
+    return;
+  }
   if (!IS_LINUX || !(dir instanceof ProcDir)) {
     return;
   }
@@ -748,7 +759,14 @@ export function checkOpenedName(dir: DirRef, name: string, fd: number): void {
   if (removed) {
     throw new RaceError(`a lock name existed in ${dir.path}`);
   }
-  const base = fs.readlinkSync(parent, { encoding: 'buffer' });
+  let base: Buffer;
+  try {
+    base = fs.readlinkSync(parent, { encoding: 'buffer' });
+  } catch (error) {
+    // /proc was there when the directory was opened (ProcDir); renaming the directory's ancestors
+    // can push its path past PATH_MAX (ENAMETOOLONG). Fails closed.
+    throw new RaceError(`cannot read the path of ${dir.path}: ${(error as Error).message}`);
+  }
   const prefix = base.length === 1 && base[0] === 0x2f ? base : Buffer.concat([base, Buffer.from('/')]);
   let actual: Buffer;
   try {

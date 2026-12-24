@@ -13,6 +13,8 @@ export const OPTION_KEYS = {
   delete: ['permanent'],
   deleteTree: ['permanent', 'maxFiles', 'maxBytes', 'requireMarker', 'contentsOnly', 'missingOk'],
   confinement: ['classes', 'skip', 'workDir', 'keep', 'maxTreeFiles'],
+  kernelSandbox: ['restrictReads', 'required'],
+  permissionFlags: ['extraRead', 'extraWrite'],
 } as const;
 
 /** Settings that exist, but not as an option of the guard's constructor. */

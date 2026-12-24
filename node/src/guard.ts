@@ -1209,15 +1209,21 @@ export class Guard {
 
   /**
    * Node.js cannot apply a kernel sandbox to itself without a native addon. Start the process with
-   * the flags from {@link nodePermissionFlags} instead.
+   * the flags from {@link nodePermissionFlags} instead. With `required: true` (as in Python and
+   * C#, spec 11) the call fails with `unsupported` instead of returning `applied: false`.
    */
-  applyKernelSandbox(_options: { restrictReads?: boolean } = {}): SandboxReport {
+  applyKernelSandbox(options: { restrictReads?: boolean; required?: boolean } = {}): SandboxReport {
+    checkOptions('kernel_sandbox', '', options, OPTION_KEYS.kernelSandbox);
+    const reason =
+      'Node.js cannot use Landlock or other kernel sandboxes without a native addon; ' +
+      "start the process with Node's permission model (nodePermissionFlags()) instead";
+    if (options.required === true) {
+      throw new FsGuardError('unsupported', 'kernel_sandbox', '', { detail: reason });
+    }
     return {
       applied: false,
       abi: 0,
-      reason:
-        'Node.js cannot use Landlock or other kernel sandboxes without a native addon; ' +
-        "start the process with Node's permission model (nodePermissionFlags()) instead",
+      reason,
     };
   }
 
@@ -1229,6 +1235,7 @@ export class Guard {
    * the program itself is loaded from to `extraRead`.
    */
   nodePermissionFlags(options: { extraRead?: readonly string[]; extraWrite?: readonly string[] } = {}): string[] {
+    checkOptions('kernel_sandbox', '', options, OPTION_KEYS.permissionFlags);
     const read: string[] = [];
     const write: string[] = [];
     for (const root of this.roots) {
