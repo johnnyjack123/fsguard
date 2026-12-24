@@ -876,8 +876,11 @@ assert_confined(guard, options)           # raises/panics with the report if any
 | Python | `fsguard.testing` | `check_confinement(guard, **options)`, `assert_confined(guard, **options)` | `AssertionError` (subclass `ConfinementError`) |
 | Node.js | `fsguard/testing` | `checkConfinement(guard, options?)`, `assertConfined(guard, options?)` (promises) | `ConfinementError` (extends `AssertionError`) |
 | C++ | `<fsguard/testing.hpp>` | `fsguard::testing::check_confinement(guard, options)`, `assert_confined(guard, options)` | throws `fsguard::testing::ConfinementError` |
-| Dart | `package:fsguard/testing.dart` | `checkConfinement(guard, {…})`, `assertConfined(guard, {…})` | throws `ConfinementError` (a `TestFailure` when `package:test` is in use) |
+| Dart | `package:fsguard/testing.dart` | `checkConfinement(guard, {…})`, `assertConfined(guard, {…})` | throws `ConfinementError` (an `Error`; Appendix A) |
 | C# | `Fsguard.Testing` | `Confinement.Check(guard, options)`, `Confinement.Assert(guard, options)` | throws `ConfinementException` |
+
+Where the failure names a test framework's type, an implementation MAY use an error type of the
+library instead when the framework's type would need a runtime dependency on the framework.
 
 The helper reads the configuration with `describe()` (section 2) and **never calls an operation
 on the given guard and never touches its roots**. Implementations MAY also accept a policy document
@@ -998,6 +1001,11 @@ message that lists every failure; skips alone never fail it, but they are printe
 
 Option names are the spec's snake_case names (camelCase in Node.js and Dart, PascalCase
 properties of option objects in C#).
+
+Dart: `ConfinementError` extends `Error` rather than `package:test`'s `TestFailure`, which lives in
+`test_api`; `flutter_test` pins `test_api` to one version per Flutter release, so a runtime
+dependency on it would conflict with Flutter apps. Any thrown object fails a test in
+`package:test` and `flutter_test`; its `toString()` carries the report.
 
 ## Appendix B. Folding
 
