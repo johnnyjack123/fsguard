@@ -57,7 +57,7 @@ inline const Table& setup_kinds() {
 inline const Table& after_kinds() {
     static const Table v = {
         {"exists", {"exists"}},           {"missing", {"missing"}},     {"content", {"content", "equals"}},
-        {"count", {"count", "equals"}}, {"mode", {"mode", "equals"}},
+        {"count", {"count", "equals"}}, {"mode", {"mode", "equals"}},   {"names", {"names", "like"}},
     };
     return v;
 }
@@ -361,6 +361,8 @@ private:
             str_type(a, "equals", what);
         } else if (name == "count") {
             uint_type(a, "equals", what);
+        } else if (name == "names") {
+            str_type(a, "like", what);
         } else if (name == "mode") {
             const json::Value* eq = a.find("equals");
             unsigned bits = 0;

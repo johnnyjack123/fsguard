@@ -123,6 +123,9 @@ struct Ctx {
     std::vector<RootPtr> exempt;
     // Entries that arrive below the target (a directory moved by rename or into the trash).
     Subtree subtree;
+    // write: the call's backup option is known, so step 8 adds read when a backup is made.
+    bool backup_known = false;
+    std::optional<bool> backup;
 };
 
 // Identities of the leading parts of a path, looked up once each.
@@ -179,6 +182,8 @@ Fail limit_error(const std::filesystem::path& n, const DeleteStats& stats, std::
 std::vector<std::vector<Units>> collect_subtree(const Loc& loc);
 Loc loc_of(const Target& t);
 Perms requirement(Op op, Role role, bool exists, const Ctx& ctx);
+// Whether a write replaces a regular file and keeps a backup, so its target also needs read (10.3).
+bool makes_backup(Op op, Role role, const std::optional<Info>& info, const Ctx& ctx, const Root& root);
 std::string perm_list(Perms p);
 // add - sub as a signed delta, saturated.
 std::int64_t delta_of(std::uint64_t add, std::uint64_t sub);

@@ -8,6 +8,7 @@
 // FSGUARD_CONFORMANCE_FILTER=<regex> (or the second argument): only matching vector ids, without
 // the count check.
 // SPDX-License-Identifier: MIT OR Apache-2.0
+#include "internal.hpp"
 #include "json.hpp"
 #include "support.hpp"
 #include "vector_format.hpp"
@@ -31,6 +32,7 @@
 #endif
 
 namespace json = fsguard::detail::json;
+using Units = fsguard::detail::Units;
 
 namespace {
 
@@ -53,6 +55,34 @@ struct Failure : std::runtime_error {
 struct Vetoed : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+
+// The wildcard match of the after kind "names": '?' is one unit (a Unicode scalar value, an
+// unpaired surrogate or an invalid UTF-8 byte), '*' any run of units, anything else itself.
+bool like(const Units& name, const Units& pattern) {
+    constexpr std::size_t kNone = ~std::size_t{0};
+    std::size_t n = 0;
+    std::size_t p = 0;
+    std::size_t star = kNone;
+    std::size_t resume = 0;
+    while (n < name.size()) {
+        if (p < pattern.size() && pattern[p] == U'*') {
+            star = p++;
+            resume = n;
+        } else if (p < pattern.size() && (pattern[p] == U'?' || pattern[p] == name[n])) {
+            ++p;
+            ++n;
+        } else if (star != kNone) {
+            p = star + 1;
+            n = ++resume;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == U'*') {
+        ++p;
+    }
+    return p == pattern.size();
+}
 
 // ---- JSON helpers
 
@@ -233,6 +263,20 @@ void set_mode(const fs::path& p, unsigned mode) {
 
 // ---- capabilities
 
+// Whether FSGUARD_CONFORMANCE_EMPTY is set to the empty string (capability env-empty).
+bool env_set_and_empty() {
+#ifdef _WIN32
+    // The CRT's copy of the environment cannot tell an empty variable from a missing one.
+    wchar_t buf[2] = {};
+    SetLastError(ERROR_SUCCESS);
+    DWORD n = GetEnvironmentVariableW(L"FSGUARD_CONFORMANCE_EMPTY", buf, 2);
+    return n == 0 && GetLastError() == ERROR_SUCCESS;
+#else
+    const char* value = std::getenv("FSGUARD_CONFORMANCE_EMPTY");
+    return value != nullptr && *value == '\0';
+#endif
+}
+
 std::vector<std::string> detect_capabilities() {
     std::vector<std::string> caps;
     fs::path probe = support::make_sandbox("fsguard-conf-probe-");
@@ -274,6 +318,9 @@ std::vector<std::string> detect_capabilities() {
         caps.push_back("posix-modes");
     }
 #endif
+    if (env_set_and_empty()) {
+        caps.push_back("env-empty");
+    }
     support::remove_tree(probe);
     return caps;
 }
@@ -398,15 +445,15 @@ private:
 #endif
         } else if (get(e, "hardlink") != nullptr) {
             fs::path link = below(e, "hardlink");
-            fs::create_directories(link.parent_path());
-            fs::create_hard_link(below(e, "target"), link);
+            fs::create_directories(support::long_path(link.parent_path()));
+            fs::create_hard_link(support::long_path(below(e, "target")), support::long_path(link));
         } else if (get(e, "chmod") != nullptr) {
             unsigned mode = 0;
             vector_format::parse_mode(str_field(e, "mode"), mode);
             set_mode(below(e, "chmod"), mode);
         } else if (get(e, "file") != nullptr) {
             fs::path p = below(e, "file");
-            fs::create_directories(p.parent_path());
+            fs::create_directories(support::long_path(p.parent_path()));
             support::write_file(p, str_field(e, "content"));
             if (opt_bool(&e, "readonly").value_or(false)) {
                 // Read-only attribute on Windows, mode 0444 on POSIX; remove_tree clears it.
@@ -414,7 +461,7 @@ private:
                                 fs::perm_options::remove);
             }
         } else {
-            fs::create_directories(below(e, "dir"));
+            fs::create_directories(support::long_path(below(e, "dir")));
         }
     }
 
@@ -430,7 +477,7 @@ private:
             }
         } else if (get(a, "content") != nullptr) {
             const std::string rel = str_field(a, "content");
-            fs::path p = below(a, "content");
+            fs::path p = support::long_path(below(a, "content"));
             std::error_code ec;
             if (!fs::is_regular_file(fs::symlink_status(p, ec))) {
                 throw Failure("after: " + rel + " is not a regular file");
@@ -447,7 +494,7 @@ private:
             }
         } else if (get(a, "count") != nullptr) {
             const std::string rel = str_field(a, "count");
-            fs::path p = below(a, "count");
+            fs::path p = support::long_path(below(a, "count"));
             std::error_code ec;
             if (!fs::is_directory(fs::symlink_status(p, ec))) {
                 throw Failure("after: " + rel + " is not a directory");
@@ -463,6 +510,29 @@ private:
             if (count != expected) {
                 throw Failure("after: " + rel + " has " + std::to_string(count) + " entries, expected " +
                               std::to_string(expected));
+            }
+        } else if (get(a, "names") != nullptr) {
+            const std::string rel = str_field(a, "names");
+            fs::path p = support::long_path(below(a, "names"));
+            std::error_code ec;
+            if (!fs::is_directory(fs::symlink_status(p, ec))) {
+                throw Failure("after: " + rel + " is not a directory");
+            }
+            const Units pattern = fsguard::detail::units_of_utf8(str_field(a, "like"));
+            std::size_t count = 0;
+            for (fs::directory_iterator it(p, ec), end; !ec && it != end; it.increment(ec)) {
+                ++count;
+                const fsguard::detail::NString name = it->path().filename().native();
+                if (!like(fsguard::detail::units_of_native(name), pattern)) {
+                    throw Failure("after: " + rel + " has the entry " + json::dump(string_value(fsguard::detail::to_utf8(name))) +
+                                  ", which does not match " + json::dump(string_value(str_field(a, "like"))));
+                }
+            }
+            if (ec) {
+                throw Failure("after: cannot list " + rel);
+            }
+            if (count == 0) {
+                throw Failure("after: " + rel + " is empty");
             }
         } else if (get(a, "mode") != nullptr) {
             unsigned want = 0;

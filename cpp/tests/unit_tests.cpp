@@ -2,6 +2,7 @@
 // temp roots, grants, explain, errors, policy files, the JSON reader, threads and Landlock.
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #include "harness.hpp"
+#include "internal.hpp"
 #include "json.hpp"
 #include "support.hpp"
 
@@ -351,6 +352,86 @@ TEST(a_throwing_hook_vetoes_the_operation) {
     }
     CHECK(vetoed);
     CHECK(!support::entry_exists(sb / "a.txt"));
+}
+
+TEST(in_place_modifications_open_the_checked_file) {
+    Sandbox sb;
+    Guard g;
+    g.add_root(sb.dir, Perms::read_write());
+    // The hook runs after the decision and before the file system is touched: it puts another file
+    // at the checked name (the old one is kept, so its inode cannot be reused for the new one).
+    std::string armed;
+    bool put_back = true;
+    int moved = 0;
+    g.on_event([&](const fsguard::Event& e) {
+        if (!e.allowed || e.op != armed) {
+            return;
+        }
+        armed.clear();
+        if (support::entry_exists(sb / "f.txt")) {
+            fs::rename(sb / "f.txt", sb / ("old" + std::to_string(++moved) + ".txt").c_str());
+        }
+        if (put_back) {
+            support::write_file(sb / "f.txt", "other");
+        }
+    });
+    auto replaced = [&](const char* op) {
+        support::write_file(sb / "f.txt", "checked");
+        armed = op;
+    };
+    auto appears = [&](const char* op) {
+        support::remove_tree(sb / "f.txt");
+        armed = op;
+    };
+    fsguard::WriteOptions in_place;
+    in_place.atomic = false;
+    replaced("append");
+    CHECK_CODE(g.append(sb / "f.txt", "!"), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    replaced("write");
+    CHECK_CODE(g.write(sb / "f.txt", "new", in_place), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    replaced("open");
+    CHECK_CODE(g.open(sb / "f.txt", fsguard::OpenMode::read_write), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    replaced("open");
+    CHECK_CODE(g.open(sb / "f.txt", fsguard::OpenMode::write), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    // A missing file is only created exclusively, never opened once it appeared.
+    appears("append");
+    CHECK_CODE(g.append(sb / "f.txt", "!"), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    appears("open");
+    CHECK_CODE(g.open(sb / "f.txt", fsguard::OpenMode::append), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    appears("write");
+    CHECK_CODE(g.write(sb / "f.txt", "new", in_place), "race-detected");
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("other"));
+    // A checked file that is gone is not-found, and nothing is created in its place.
+    put_back = false;
+    for (const char* op : {"append", "write", "open"}) {
+        replaced(op);
+        if (std::string(op) == "append") {
+            CHECK_CODE(g.append(sb / "f.txt", "!"), "not-found");
+        } else if (std::string(op) == "write") {
+            CHECK_CODE(g.write(sb / "f.txt", "new", in_place), "not-found");
+        } else {
+            CHECK_CODE(g.open(sb / "f.txt", fsguard::OpenMode::append), "not-found");
+        }
+        CHECK(!support::entry_exists(sb / "f.txt"));
+    }
+    put_back = true;
+    // Undisturbed, the same calls work.
+    support::write_file(sb / "f.txt", "other");
+    g.append(sb / "f.txt", "!");
+    g.write(sb / "f.txt", "new", in_place);
+    {
+        fsguard::File f = g.open(sb / "f.txt", fsguard::OpenMode::append);
+        f.write("+");
+    }
+    CHECK_EQ(support::read_file(sb / "f.txt"), std::string("new+"));
+    g.append(sb / "g.txt", "g");
+    CHECK_EQ(support::read_file(sb / "g.txt"), std::string("g"));
 }
 
 // ---- dry run
@@ -748,6 +829,73 @@ TEST(trash_inside_the_deleted_tree_is_protected) {
     permanent.permanent = true;
     g.delete_tree(sb / "root/data", permanent);
     CHECK(!support::entry_exists(sb / "root/data"));
+}
+
+TEST(trash_names_are_shortened_to_the_component_limit) {
+    using fsguard::detail::from_utf8;
+    using fsguard::detail::NString;
+    using fsguard::detail::trash_name;
+    const NString prefix = from_utf8("20261224T120000Z-abcdef-");
+    auto shortened = [&](const std::string& name) { return trash_name(prefix, from_utf8(name)); };
+    auto expected = [&](const std::string& name) { return prefix + from_utf8(name); };
+    CHECK(shortened("a.txt") == expected("a.txt"));
+    CHECK(shortened(std::string(231, 'n')) == expected(std::string(231, 'n')));
+    CHECK(shortened(std::string(244, 't') + ".txt") == expected(std::string(227, 't') + ".txt"));
+    // An extension over 16 units, or a leading dot, is not kept apart.
+    CHECK(shortened(std::string(200, 't') + "." + std::string(40, 'x')) ==
+          expected(std::string(200, 't') + "." + std::string(30, 'x')));
+    CHECK(shortened("." + std::string(240, 'h')) == expected("." + std::string(230, 'h')));
+    CHECK(shortened(std::string(240, 'd') + ".0123456789abcde") ==
+          expected(std::string(215, 'd') + ".0123456789abcde"));
+    std::string emoji;
+    std::string e_acute;
+    for (int i = 0; i < 122; ++i) {
+        emoji += "\xF0\x9F\x98\x80";
+    }
+    for (int i = 0; i < 120; ++i) {
+        e_acute += "\xC3\xA9";
+    }
+#ifdef _WIN32
+    // UTF-16 units: a surrogate pair is never split.
+    std::string cut;
+    for (int i = 0; i < 113; ++i) {
+        cut += "\xF0\x9F\x98\x80";
+    }
+    CHECK(shortened(emoji + ".txt") == expected(cut + ".txt"));
+    CHECK(shortened(e_acute + ".txt") == expected(e_acute + ".txt"));
+    // An unpaired surrogate counts as one character.
+    NString lone(240, L'\xD800');
+    CHECK(trash_name(prefix, lone) == prefix + NString(231, L'\xD800'));
+#else
+    // UTF-8 bytes: a multi-byte sequence is never split, an invalid byte counts as one.
+    std::string cut;
+    for (int i = 0; i < 113; ++i) {
+        cut += "\xC3\xA9";
+    }
+    CHECK(shortened(e_acute + ".txt") == expected(cut + ".txt"));
+    CHECK(trash_name(prefix, NString(240, '\xFF')) == prefix + NString(231, '\xFF'));
+#endif
+    for (const std::string& name : {std::string(244, 't') + ".txt", emoji + ".txt", "." + std::string(240, 'h')}) {
+        CHECK(trash_name(prefix, from_utf8(name)).size() <= std::size_t{255});
+    }
+}
+
+TEST(a_backup_needs_read_on_the_target) {
+    Sandbox sb;
+    fs::create_directories(sb / "w");
+    support::write_file(sb / "w/x.txt", "secret");
+    Guard g;
+    fsguard::RootOptions o;
+    o.backup = true;
+    g.add_root(sb / "w", Perms::create() | Perms::modify(), o);
+    CHECK_CODE(g.write(sb / "w/x.txt", "new"), "permission-missing");
+    CHECK(!support::entry_exists(sb / "w/x.txt.bak"));
+    CHECK_EQ(support::read_file(sb / "w/x.txt"), std::string("secret"));
+    fsguard::WriteOptions no_backup;
+    no_backup.backup = false;
+    g.write(sb / "w/x.txt", "new", no_backup);
+    g.write(sb / "w/y.txt", "fresh");
+    CHECK(!support::entry_exists(sb / "w/y.txt.bak"));
 }
 
 // ---- threads

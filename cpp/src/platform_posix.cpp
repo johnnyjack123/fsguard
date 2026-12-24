@@ -103,6 +103,7 @@ Stat stat_from(const struct stat& st) {
     s.info.mode = mode & 07777;
     s.info.dev = static_cast<std::uint64_t>(st.st_dev);
     s.ino = static_cast<std::uint64_t>(st.st_ino);
+    s.info.id = Id{s.info.dev, 0, s.ino};
     return s;
 }
 
@@ -142,6 +143,7 @@ bool fstatat_try(int dir, const std::string& name, Stat& out, int& err) {
     const std::uint64_t mount_attr = STATX_ATTR_MOUNT_ROOT;
     out.info.mount_root = (sx.stx_attributes_mask & mount_attr) != 0 && (sx.stx_attributes & mount_attr) != 0;
     out.ino = sx.stx_ino;
+    out.info.id = Id{out.info.dev, 0, out.ino};
     return true;
 #else
     return fstatat_plain(dir, name.c_str(), out, err);
@@ -309,6 +311,78 @@ void clear_nonblock(int fd) {
     }
 }
 
+#ifdef __linux__
+// The target of /proc/self/fd/<fd> as raw bytes; nullopt if it cannot be read.
+std::optional<std::string> proc_fd_path(int fd) {
+    const std::string link = "/proc/self/fd/" + std::to_string(fd);
+    std::vector<char> buf(4096);
+    for (;;) {
+        ssize_t n = ::readlink(link.c_str(), buf.data(), buf.size());
+        if (n < 0) {
+            return std::nullopt;
+        }
+        if (static_cast<std::size_t>(n) < buf.size()) {
+            return std::string(buf.data(), static_cast<std::size_t>(n));
+        }
+        if (buf.size() >= 65536) {
+            return std::nullopt;
+        }
+        buf.resize(buf.size() * 2);
+    }
+}
+#endif
+
+// A process may hard-link an outside file to the name, let the guard open it and remove the link
+// before the count is read, which then reads 1. So an existing file modified in place must still
+// be reachable through the opened name before the first byte changes (spec 8, "Hard links on
+// POSIX").
+void check_name_in_place(int dir, int fd, const NString& name) {
+#if defined(__linux__)
+    // Removing a name that does not exist takes the directory's lock, which an unlink in progress
+    // holds until its name is gone from the cache; the kernel lowers the count before that.
+    const std::string lock = ".fsguard-lock-" + random_hex(32);
+    if (::unlinkat(dir, lock.c_str(), 0) == 0 || errno != ENOENT) {
+        race("cannot lock the directory of the opened file");
+    }
+    std::optional<std::string> parent = proc_fd_path(dir);
+    if (!parent) {
+        return; // without /proc the check is skipped (a documented limit)
+    }
+    // One component below the parent; on a case-insensitive directory the kernel may report
+    // another spelling of the name, so only a removed name (" (deleted)") is told apart.
+    const std::string prefix = *parent == "/" ? std::string("/") : *parent + "/";
+    std::optional<std::string> actual = proc_fd_path(fd);
+    if (!actual || actual->size() <= prefix.size() || actual->compare(0, prefix.size(), prefix) != 0) {
+        race("the opened name was moved");
+    }
+    const std::string component = actual->substr(prefix.size());
+    const std::string deleted = " (deleted)";
+    bool removed = component.size() >= deleted.size() &&
+                   component.compare(component.size() - deleted.size(), deleted.size(), deleted) == 0;
+    if (component.find('/') != std::string::npos || (removed && component != name)) {
+        race("the opened name was removed or moved");
+    }
+#elif defined(__APPLE__)
+    (void)name;
+    char file[MAXPATHLEN];
+    char parent[MAXPATHLEN];
+    // F_GETPATH fails with ENOENT once the name the file was opened through is gone. The last
+    // component is not compared: APFS may report another case or normalization of it.
+    if (::fcntl(fd, F_GETPATH, file) == -1 || ::fcntl(dir, F_GETPATH, parent) == -1) {
+        race("the opened name was removed");
+    }
+    const std::string path(file);
+    const std::size_t slash = path.rfind('/');
+    if (slash == std::string::npos || (slash == 0 ? std::string("/") : path.substr(0, slash)) != parent) {
+        race("the opened name was moved");
+    }
+#else
+    (void)dir;
+    (void)fd;
+    (void)name;
+#endif
+}
+
 // Opens name in dir without following a link and without blocking (a FIFO must never hang the
 // program), then checks the type on the descriptor (spec 8).
 Opened open_in(int dir, const NString& name, const OpenSpec& spec) {
@@ -348,40 +422,47 @@ Opened open_in(int dir, const NString& name, const OpenSpec& spec) {
     };
     int fd = -1;
     bool created = false;
-    if (spec.create == Create::no) {
+    if (spec.in_place && spec.seen) {
+        // A file that is gone by now is not-found; nothing is created in its place.
         fd = open(0);
         if (fd < 0) {
             fail_open(fd);
         }
-    } else if (spec.create == Create::create_new) {
+    } else if (spec.in_place) {
+        fd = open(O_CREAT | O_EXCL);
+        if (fd == -EEXIST) {
+            race("an entry appeared at the checked path");
+        }
+        if (fd < 0) {
+            fail_open(fd);
+        }
+        created = true;
+    } else if (spec.create == Create::no) {
+        fd = open(0);
+        if (fd < 0) {
+            fail_open(fd);
+        }
+    } else {
         fd = open(O_CREAT | O_EXCL);
         if (fd < 0) {
             fail_open(fd);
         }
         created = true;
-    } else {
-        for (;;) {
-            fd = open(0);
-            if (fd >= 0) {
-                break;
-            }
-            if (fd != -ENOENT) {
-                fail_open(fd);
-            }
-            fd = open(O_CREAT | O_EXCL);
-            if (fd >= 0) {
-                created = true;
-                break;
-            }
-            if (fd != -EEXIST) {
-                fail_open(fd);
-            }
-        }
     }
     Owned h(fd);
     Info inf = fstat_full(fd).info;
     if (inf.kind == Kind::other) {
         special();
+    }
+    if (spec.in_place && spec.seen) {
+        // Order of spec 8: type, link count and identity on the handle, then the name.
+        if (inf.kind == Kind::file && inf.nlink > 1) {
+            sys_fail(Code::hard_link, {}, "the file has another hard link");
+        }
+        if (inf.id != *spec.seen) {
+            race("the opened file is not the checked one");
+        }
+        check_name_in_place(dir, fd, name);
     }
     clear_nonblock(fd);
     return Opened{std::move(h), inf, created};

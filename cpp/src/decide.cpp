@@ -114,6 +114,11 @@ Perms requirement(Op op, Role role, bool exists, const Ctx& ctx) {
     }
 }
 
+bool makes_backup(Op op, Role role, const std::optional<Info>& info, const Ctx& ctx, const Root& root) {
+    return op == OpKind::write && role == Role::only && ctx.backup_known && ctx.overwrite && info &&
+           info->kind == Kind::file && ctx.backup.value_or(root.backup);
+}
+
 namespace {
 
 void walk_subtree(const plat::Dir& dir, std::vector<Units>& prefix, std::vector<std::vector<Units>>& out) {
@@ -347,6 +352,10 @@ Checked GuardImpl::check_one(const Policy& p, Op op, Role role, const std::files
 
     // 8. permission-missing
     Perms required = requirement(op, role, info.has_value(), ctx);
+    // A backup copies the old content into a new file, which may be readable elsewhere (10.3).
+    if (makes_backup(op, role, info, ctx, *t.root)) {
+        required |= Perms::read();
+    }
     if (!t.root->perms.contains(required)) {
         throw fail(Code::permission_missing)
             .with_detail("needs " + perm_list(required - t.root->perms) + ", root '" + t.root->name + "' grants " +
@@ -360,7 +369,8 @@ Checked GuardImpl::check_one(const Policy& p, Op op, Role role, const std::files
             in_place = true;
         } else if (op == OpKind::write && role == Role::only) {
             in_place = !ctx.atomic || t.root->is_file;
-        } else if (op == OpKind::copy && role == Role::dest) {
+        } else if ((op == OpKind::copy && role == Role::dest) || role == Role::backup) {
+            // A file root has no siblings, so copies and backups onto one are in place (6.2).
             in_place = t.root->is_file;
         } else if (op == OpKind::open) {
             in_place = op.mode == OpenMode::write || op.mode == OpenMode::append || op.mode == OpenMode::read_write;
@@ -525,6 +535,8 @@ Ctx query_ctx(const Policy& p, Op op) {
     ctx.overwrite = op == OpKind::write;
     ctx.atomic = true;
     ctx.add_bytes = 0;
+    // The write option backup defaults to the governing root's setting (6.7).
+    ctx.backup_known = op == OpKind::write;
     // A delete with a trash directory moves the entry there by default (10.5).
     ctx.to_trash = p.opts.trash_dir.has_value() &&
                    (op == OpKind::delete_file || op == OpKind::delete_dir || op == OpKind::delete_tree);
@@ -576,9 +588,9 @@ Decision GuardImpl::explain(Op op, const std::filesystem::path& raw,
     Decision d;
     try {
         Target t = resolve(p, op, main_raw);
-        bool exists = false;
+        std::optional<Info> info;
         try {
-            exists = plat::lstat(loc_of(t)).has_value();
+            info = plat::lstat(loc_of(t));
         } catch (const SysError&) {
         }
         Ctx rctx = ctx;
@@ -586,7 +598,11 @@ Decision GuardImpl::explain(Op op, const std::filesystem::path& raw,
             rctx.overwrite = false;
         }
         d.root = t.root->name;
-        d.required = requirement(op, role, exists, rctx).names();
+        Perms required = requirement(op, role, info.has_value(), rctx);
+        if (makes_backup(op, role, info, rctx, *t.root)) {
+            required |= Perms::read();
+        }
+        d.required = required.names();
         d.granted = t.root->perms.names();
     } catch (const Fail&) {
     }

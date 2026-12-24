@@ -79,28 +79,6 @@ inline fs::path below(const fs::path& base, const std::string& rel) {
     return p;
 }
 
-inline void write_file(const fs::path& p, const std::string& content) {
-    std::ofstream out(p, std::ios::binary | std::ios::trunc);
-    out.write(content.data(), static_cast<std::streamsize>(content.size()));
-    if (!out) {
-        throw std::runtime_error("cannot write " + fsguard::to_utf8(p));
-    }
-}
-
-inline std::string read_file(const fs::path& p) {
-    std::ifstream in(p, std::ios::binary);
-    if (!in) {
-        throw std::runtime_error("cannot read " + fsguard::to_utf8(p));
-    }
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
-// Whether a directory entry exists, without following a final link.
-inline bool entry_exists(const fs::path& p) {
-    std::error_code ec;
-    return fs::exists(fs::symlink_status(p, ec));
-}
-
 #ifdef _WIN32
 inline std::wstring verbatim(const fs::path& p) {
     std::wstring s = fs::absolute(p).native();
@@ -118,6 +96,39 @@ inline std::wstring verbatim(const fs::path& p) {
     return L"\\\\?\\" + s;
 }
 #endif
+
+// Plain file APIs on Windows reject paths over MAX_PATH unless the process is long-path aware;
+// vectors with names near the 255-unit limit need the verbatim form. Elsewhere: unchanged.
+inline fs::path long_path(const fs::path& p) {
+#ifdef _WIN32
+    if (p.native().size() >= 240) {
+        return fs::path(verbatim(p));
+    }
+#endif
+    return p;
+}
+
+inline void write_file(const fs::path& p, const std::string& content) {
+    std::ofstream out(long_path(p), std::ios::binary | std::ios::trunc);
+    out.write(content.data(), static_cast<std::streamsize>(content.size()));
+    if (!out) {
+        throw std::runtime_error("cannot write " + fsguard::to_utf8(p));
+    }
+}
+
+inline std::string read_file(const fs::path& p) {
+    std::ifstream in(long_path(p), std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("cannot read " + fsguard::to_utf8(p));
+    }
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+// Whether a directory entry exists, without following a final link.
+inline bool entry_exists(const fs::path& p) {
+    std::error_code ec;
+    return fs::exists(fs::symlink_status(long_path(p), ec));
+}
 
 // Removes a tree without following any link: links and junctions are removed as entries.
 inline void remove_tree(const fs::path& p) {

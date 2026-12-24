@@ -121,6 +121,16 @@ OpenSpec write_spec(Create create, bool append, unsigned mode) {
     return s;
 }
 
+// An in-place modification of what the decision saw (spec 8): that file, or a new one.
+OpenSpec in_place_spec(const std::optional<Info>& seen, bool append) {
+    OpenSpec s = write_spec(seen ? Create::no : Create::create_new, append, 0666);
+    s.in_place = true;
+    if (seen) {
+        s.seen = seen->id;
+    }
+    return s;
+}
+
 Fail pair_io(Op op, const Checked& a, const Checked& b, const SysError& e) {
     Fail f = io_fail(op, a.t.r.n.fs(), b.t.r.n.fs(), e);
     f.resolved(a.t.r.c.fs());
@@ -369,7 +379,7 @@ bool mount_point(const Checked& c, const Info& info, const plat::Dir& dir) {
 
 Checked GuardImpl::check_trash(const Policy& p, Op op, const Checked& src, const NString& name, std::uint64_t add,
                                Subtree subtree) const {
-    NString entry = from_utf8(utc_stamp() + "-" + random_hex(6) + "-") + name;
+    NString entry = trash_name(from_utf8(utc_stamp() + "-" + random_hex(6) + "-"), name);
     Ctx ctx;
     ctx.add_bytes = add;
     ctx.exempt = src.root_list();
@@ -536,6 +546,8 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const std::uint
     ctx.overwrite = opts.overwrite;
     ctx.atomic = opts.atomic;
     ctx.add_bytes = size;
+    ctx.backup_known = true;
+    ctx.backup = opts.backup;
     // The target, then the backup target (10.3), all before anything changes.
     auto [c, bak] = finish(g, *pol, op, [&] {
         Checked x = g.check_one(*pol, op, Role::only, path, ctx);
@@ -576,11 +588,13 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const std::uint
         try {
             if (b.t.root->is_file) {
                 // A backup that is itself a file root has no siblings for a temporary file.
-                plat::Opened out = plat::open_file(b.loc, write_spec(Create::if_missing, false, 0666));
+                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false));
                 if (!out.created && out.info.nlink > 1) {
                     throw b.fail(Code::hard_link, op);
                 }
-                plat::truncate_handle(out.h.get());
+                if (!out.created) {
+                    plat::truncate_handle(out.h.get());
+                }
                 copy_handle(src.h.get(), out.h.get());
             } else {
                 plat::Mode mode{true, src.info.mode};
@@ -593,8 +607,7 @@ void write_impl(GuardImpl& g, const std::filesystem::path& path, const std::uint
     }
     try {
         if (c.t.root->is_file || !opts.atomic) {
-            Create create = old ? Create::no : (opts.overwrite ? Create::if_missing : Create::create_new);
-            plat::Opened f = plat::open_file(c.loc, write_spec(create, false, 0666));
+            plat::Opened f = plat::open_file(c.loc, in_place_spec(c.info, false));
             if (!f.created && f.info.nlink > 1) {
                 throw c.fail(Code::hard_link, op);
             }
@@ -635,7 +648,7 @@ void append_impl(GuardImpl& g, const std::filesystem::path& path, const std::uin
         throw c.fail(Code::not_found, op);
     }
     try {
-        plat::Opened f = plat::open_file(c.loc, write_spec(opts.create ? Create::if_missing : Create::no, true, 0666));
+        plat::Opened f = plat::open_file(c.loc, in_place_spec(c.info, true));
         if (f.info.kind == Kind::dir) {
             throw c.fail(Code::is_a_directory, op);
         }
@@ -757,7 +770,7 @@ void Guard::copy(const std::filesystem::path& source, const std::filesystem::pat
         plat::Opened& src = *opened;
         try {
             if (b.t.root->is_file) {
-                plat::Opened out = plat::open_file(b.loc, write_spec(Create::if_missing, false, 0666));
+                plat::Opened out = plat::open_file(b.loc, in_place_spec(b.info, false));
                 if (!out.created && out.info.nlink > 1) {
                     throw pair_fail(op, a, b, Code::hard_link);
                 }
@@ -1100,11 +1113,11 @@ File Guard::open(const std::filesystem::path& path, OpenMode mode) const {
         OpenSpec spec;
         switch (mode) {
         case OpenMode::read: spec = read_spec(); break;
-        case OpenMode::write: spec = write_spec(Create::if_missing, false, 0666); break;
-        case OpenMode::append: spec = write_spec(Create::if_missing, true, 0666); break;
-        case OpenMode::create_new: spec = write_spec(Create::create_new, false, 0666); break;
+        case OpenMode::write:
+        case OpenMode::create_new: spec = in_place_spec(c.info, false); break;
+        case OpenMode::append: spec = in_place_spec(c.info, true); break;
         case OpenMode::read_write:
-            spec = write_spec(Create::no, false, 0666);
+            spec = in_place_spec(c.info, false);
             spec.read = true;
             break;
         }

@@ -434,7 +434,9 @@ std::optional<Info> lstat(const Loc& loc) {
     }
     Owned h(raw);
     verify(h.get(), full);
-    return info(h.get());
+    Info i = info(h.get());
+    i.id = id_of(h.get());
+    return i;
 }
 
 Opened open_file(const Loc& loc, const OpenSpec& spec) {
@@ -449,7 +451,7 @@ Opened open_file(const Loc& loc, const OpenSpec& spec) {
         access |= GENERIC_WRITE;
     }
     Owned pin;
-    if (spec.create != Create::no) {
+    if (spec.in_place ? !spec.seen : spec.create != Create::no) {
         pin = pin_parent(full);
     }
     // Without delete sharing nobody can remove or rename the opened name while it is held: removing
@@ -463,41 +465,32 @@ Opened open_file(const Loc& loc, const OpenSpec& spec) {
     };
     Owned h;
     bool created = false;
-    if (spec.create == Create::no) {
+    if (spec.in_place) {
+        // The entry the decision saw, never one that appeared or replaced it since (spec 8).
+        HANDLE raw = open(spec.seen ? OPEN_EXISTING : CREATE_NEW);
+        if (raw == INVALID_HANDLE_VALUE) {
+            DWORD e = GetLastError();
+            // A file that is gone by now is not-found; nothing is created in its place.
+            if (!spec.seen && map_win(e) == Code::already_exists) {
+                race("an entry appeared at the checked path");
+            }
+            fail_win(e);
+        }
+        h = Owned(raw);
+        created = !spec.seen;
+    } else if (spec.create == Create::no) {
         HANDLE raw = open(OPEN_EXISTING);
         if (raw == INVALID_HANDLE_VALUE) {
             fail_last();
         }
         h = Owned(raw);
-    } else if (spec.create == Create::create_new) {
+    } else {
         HANDLE raw = open(CREATE_NEW);
         if (raw == INVALID_HANDLE_VALUE) {
             fail_last();
         }
         h = Owned(raw);
         created = true;
-    } else {
-        for (;;) {
-            HANDLE raw = open(OPEN_EXISTING);
-            if (raw != INVALID_HANDLE_VALUE) {
-                h = Owned(raw);
-                break;
-            }
-            DWORD e = GetLastError();
-            if (map_win(e) != Code::not_found) {
-                fail_win(e);
-            }
-            raw = open(CREATE_NEW);
-            if (raw != INVALID_HANDLE_VALUE) {
-                h = Owned(raw);
-                created = true;
-                break;
-            }
-            e = GetLastError();
-            if (map_win(e) != Code::already_exists) {
-                fail_win(e);
-            }
-        }
     }
     try {
         verify(h.get(), full);
@@ -513,6 +506,15 @@ Opened open_file(const Loc& loc, const OpenSpec& spec) {
     }
     if (inf.kind == Kind::other) {
         sys_fail(Code::special_file, {}, "a FIFO, socket or device file");
+    }
+    if (spec.in_place && spec.seen) {
+        if (inf.kind == Kind::file && inf.nlink > 1) {
+            sys_fail(Code::hard_link, {}, "the file has another hard link");
+        }
+        inf.id = id_of(h.get());
+        if (inf.id != *spec.seen) {
+            race("the opened file is not the checked one");
+        }
     }
     return Opened{std::move(h), inf, created};
 }

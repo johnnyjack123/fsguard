@@ -243,6 +243,9 @@ struct Info {
     std::uint64_t dev = 0;
     // Linux STATX_ATTR_MOUNT_ROOT.
     bool mount_root = false;
+    // POSIX st_dev and st_ino; on Windows only where the entry was read for a decision or an
+    // in-place modification (volume serial and file id). In-place modifications compare it (spec 8).
+    Id id;
 };
 
 // A location: `base` is trusted (a root or a root's parent), `rel` is walked without links.
@@ -300,7 +303,7 @@ private:
     Handle h_;
 };
 
-enum class Create { no, if_missing, create_new };
+enum class Create { no, create_new };
 
 struct OpenSpec {
     bool read = false;
@@ -309,6 +312,12 @@ struct OpenSpec {
     Create create = Create::no;
     // Mode of a created file on POSIX (reduced by the umask).
     unsigned mode = 0666;
+    // An in-place modification opens the entry the decision saw (spec 8): with `seen` that file
+    // only, by name without creating it, with one link and, on POSIX, still under that name; without
+    // `seen` a new file, created exclusively. A file that is gone is not-found, anything else
+    // race-detected (`create` is then ignored).
+    bool in_place = false;
+    std::optional<Id> seen;
 };
 
 // Permission bits of a file written atomically (6.2, 6.3, 10.3): `keep` takes the replaced
@@ -384,6 +393,8 @@ std::optional<std::string> get_env(const std::string& name);
 } // namespace plat
 
 NString temp_name(const NString& name, const char* tag);
+// The trash name `<prefix><name>` (spec 10.5), with a long name shortened to fit 255 units.
+NString trash_name(const NString& prefix, const NString& name);
 
 struct SandboxRule {
     NPath path;

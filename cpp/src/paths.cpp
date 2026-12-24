@@ -523,4 +523,47 @@ NString temp_name(const NString& name, const char* tag) {
     return s;
 }
 
+namespace {
+
+// Length of one unit of units_of_native in the native encoding.
+std::size_t native_length(std::uint32_t u) {
+#ifdef _WIN32
+    return u >= 0x10000 && u <= 0x10FFFF ? 2 : 1;
+#else
+    if (u > 0x10FFFF) {
+        return 1; // a byte that is not valid UTF-8
+    }
+    return u < 0x80 ? 1 : u < 0x800 ? 2 : u < 0x10000 ? 3 : 4;
+#endif
+}
+
+} // namespace
+
+NString trash_name(const NString& prefix, const NString& name) {
+    // Windows counts UTF-16 code units, POSIX bytes (spec 4.1).
+    constexpr std::size_t kLimit = 255;
+    constexpr std::size_t kMaxExtension = 16;
+    if (prefix.size() + name.size() <= kLimit) {
+        return prefix + name;
+    }
+    NString ext;
+    std::size_t dot = name.rfind(static_cast<NChar>('.'));
+    if (dot != NString::npos && dot != 0 && name.size() - dot <= kMaxExtension) {
+        ext = name.substr(dot);
+    }
+    NString stem = name.substr(0, name.size() - ext.size());
+    std::size_t used = prefix.size() + ext.size();
+    std::size_t budget = used < kLimit ? kLimit - used : 0;
+    // Whole characters only: a surrogate pair or a UTF-8 sequence is never split.
+    std::size_t keep = 0;
+    for (std::uint32_t u : units_of_native(stem)) {
+        std::size_t len = native_length(u);
+        if (keep + len > budget) {
+            break;
+        }
+        keep += len;
+    }
+    return prefix + stem.substr(0, keep) + ext;
+}
+
 } // namespace fsguard::detail
