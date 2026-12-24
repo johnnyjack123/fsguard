@@ -120,7 +120,7 @@ solange `/proc` eingehängt ist (sonst fail-closed oder heutiges Verhalten). Auf
 `fcntl(F_GETPATH)` `ENOENT`, sobald der Name, über den die Datei geöffnet wurde, entfernt ist (in
 Lauf 51597984194 beobachtet); ein entsprechender Namenscheck ist also möglich, ob er dort eine
 Sperre braucht und das Fenster ganz schließt, ist nicht gemessen (der macOS-Job von Lauf
-51600014396 stand bei Abgabe noch in der Warteschlange). Praktisch hielt auf macOS schon Nodes
+51600014396 wurde nach langer Wartezeit ohne Lauf abgebrochen). Praktisch hielt auf macOS schon Nodes
 doppelte Prüfung (Identität aus der Entscheidung und `lstat` nach dem `fstat`): 0 Treffer in
 39 600 Versuchen.
 
@@ -344,7 +344,7 @@ TMPDIR=/mnt/cf/t python conformance/system/run.py --casefold ext4 --filter . con
 | 51596209853 | Ubuntu x64, macOS | `hardlink-v1` bei 3 000, nur Node: Linux 4 Treffer in 36 000 Versuchen, macOS 0 |
 | 51597246968 | Ubuntu x64 | `file-root-backup`, alle Sprachen (N-03); erste Namensprobe ohne Sperre |
 | 51597984194 | Ubuntu x64, macOS | Namensprobe mit Verzeichnissperre (Linux, N-01), `file-root-backup` nur Node (macOS, N-03) |
-| 51600014396 | Ubuntu x64 (macOS-Job bei Abgabe noch in der Warteschlange) | Namensprobe allein, Linux |
+| 51600014396 | Ubuntu x64 (macOS-Job ohne Lauf abgebrochen) | Namensprobe allein, Linux |
 
 Alle Läufe stammen vom Branch `audit/fs-v1-reverify`; ihre Logs und Ergebnisse liegen zusätzlich in
 `audit/v1/ci/`. Der Branch bleibt bestehen, weil er diesen Bericht trägt; er wird nicht gemergt und
