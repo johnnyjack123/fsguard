@@ -125,7 +125,7 @@ public sealed partial class Guard
     {
         var stem = name.Length <= 64 ? name : name[..(char.IsHighSurrogate(name[63]) ? 63 : 64)];
         var tmp = $".{stem}.fsguard-{RandomHex(4)}.tmp";
-        var handle = d.OpenFile(tmp, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive, mode is null ? NewFileMode : PrivateFileMode, out _);
+        var handle = d.OpenFile(tmp, FileFlags.Write | FileFlags.Create | FileFlags.Exclusive | FileFlags.ShareDelete, mode is null ? NewFileMode : PrivateFileMode, out _);
         var done = false;
         try
         {
@@ -1135,6 +1135,10 @@ public sealed partial class Guard
     /// without blocking and without truncation; its type and (for writing modes) link count were
     /// checked on the handle before mode <c>w</c> truncates.
     /// </summary>
+    /// <remarks>
+    /// On Windows a file opened in a writing mode cannot be deleted or renamed, by this guard or any
+    /// other program, until the returned stream is disposed (spec 8).
+    /// </remarks>
     public FileStream Open(string path, OpenMode mode = OpenMode.Read) =>
         Sync(Decide("open", path, null, new CheckArgs { Mode = mode.ToSpecName() }), p => OpenAct(p, mode));
 
