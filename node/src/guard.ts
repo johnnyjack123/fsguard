@@ -523,7 +523,7 @@ function tempName(name: string): string {
 }
 
 function listNames(dir: DirRef): string[] {
-  return fs.readdirSync(dir.raceFree ? dir.entry('.') : dir.path);
+  return fs.readdirSync(dir.byIdentity ? dir.entry('.') : dir.path);
 }
 
 /** The kind of a directory entry; Windows mount points and similar redirections count as links. */
@@ -585,7 +585,7 @@ function syncDir(dir: DirRef): void {
   }
   let fd: number | undefined;
   try {
-    fd = fs.openSync(dir.raceFree ? dir.entry('.') : dir.path, C.O_RDONLY);
+    fd = fs.openSync(dir.byIdentity ? dir.entry('.') : dir.path, C.O_RDONLY);
     fs.fsyncSync(fd);
   } catch {
     // Some file systems refuse fsync on directories; the data itself is already flushed.

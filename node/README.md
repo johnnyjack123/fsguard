@@ -88,16 +88,21 @@ the platform (spec 8):
 | Platform | Content operations (`read`, `write`, `append`, `copy`, `open`, temp files) | Namespace operations (`createDir`, `rename`, `deleteFile`, `deleteDir`, `deleteTree`, the final rename of an atomic write, copy or backup) |
 |---|---|---|
 | Linux (with `/proc`) | race-free | race-free |
-| macOS (with `/.vol`) | race-free | race-free |
-| macOS without `/.vol` | verified (`O_NOFOLLOW_ANY`) | checked |
+| macOS 11 and later | race-free (`O_NOFOLLOW_ANY`) | checked (narrowed by `/.vol`) |
+| macOS 10.15 | verified | checked (narrowed by `/.vol`) |
 | Linux without `/proc` | verified | checked |
 | Windows | verified (new files: pinned) | pinned |
 
-- **race-free**: every directory is opened component by component from the root, never following
-  a link, and checked against the root's identity. Operations act on names inside that directory:
-  on Linux through `/proc/self/fd/<fd>/<name>`, on macOS through `/.vol/<device>/<inode>/<name>`,
-  so a directory swapped for a link afterwards cannot redirect them. Setting
-  `FSGUARD_NODE_NO_VOLFS=1` turns the macOS volfs path off.
+- **race-free**: on Linux every directory is opened component by component from the root, never
+  following a link, and checked against the root's identity; operations act on names inside that
+  directory through `/proc/self/fd/<fd>/<name>`, so a directory swapped for a link afterwards
+  cannot redirect them. On macOS every open carries `O_NOFOLLOW_ANY`, so the kernel refuses a link
+  anywhere in the path.
+- **narrowed by `/.vol`** (macOS): namespace calls address directories as
+  `/.vol/<device>/<inode>/<name>`. The kernel translates that into the directory's current path and
+  looks it up, so a directory that moved is still found, but a link swapped in during that lookup
+  is followed: the window shrinks to the kernel's path lookup, and the level stays **checked**.
+  `FSGUARD_NODE_NO_VOLFS=1` turns the volfs path off.
 - **verified**: the opened handle (device and inode) is compared with the checked entry, and the
   parent directories are checked against their recorded identities before and after. A swap is
   reported as `race-detected` before a byte is read or written, and the handle is closed. Files the
