@@ -596,7 +596,9 @@ as a link, including volume mount points, which `fs.lstat` reports as directorie
 
 `on_event(callback)` installs one hook (replacing a previous one; none clears it). It is called
 once per operation, **after the decision and before the file system is touched**, also for denied
-operations. The event carries `op`, `path`, `target`, `allowed`, `code`, `root` and `dry_run`. If
+operations. The event carries `op`, `path`, `target`, `allowed`, `code`, `root` and `dry_run`.
+`dry_run` is the guard's option (9.2): a dry-run guard reports `true` on every event, including
+reads, listings and denied operations; a hook that only cares about changes filters on `op`. If
 the hook raises, the operation is aborted and the hook's error propagates; a hook can therefore
 veto operations. In languages where the hook reports failure by returning an error value instead of
 raising (Rust), the operation fails with the code `vetoed` and the hook's message. In Python and
@@ -731,10 +733,11 @@ data there is not reversible for the program.
 path (calling it again returns the same path). A root named `temp` that already exists makes
 `enable_temp` (and a policy with `temp: true`) fail with `invalid-policy`. `temp_file(prefix,
 suffix)` creates an empty file there exclusively (mode `0600`) and returns its path;
-`temp_dir(prefix)` creates a directory (mode `0700`). `prefix` and `suffix` are validated like one
-`safe_join` component (6.6) and MUST NOT contain a separator; otherwise `invalid-path`. `close()`
-(and the language's destructor or finalizer, best effort) deletes the temp root and unregisters
-it; `remove_root("temp")` is `invalid-policy`.
+`temp_dir(prefix)` creates a directory (mode `0700`). `temp_file` and `temp_dir` call
+`enable_temp()` first if the temp root is not enabled; a dry-run guard creates it for real (9.2).
+`prefix` and `suffix` are validated like one `safe_join` component (6.6) and MUST NOT contain a
+separator; otherwise `invalid-path`. `close()` (and the language's destructor or finalizer, best
+effort) deletes the temp root and unregisters it; `remove_root("temp")` is `invalid-policy`.
 
 ### 10.7 Policy files
 

@@ -64,6 +64,10 @@ work items are listed in `docs/AUDIT-FIXES.md`. The implementations follow befor
   `allow_filesystem_root`.
 - Python, Node.js, Dart and C# no longer revoke grants from a finalizer; revoke them explicitly.
 - `nodePermissionFlags()` is documented as covering whole roots only (L27).
+- `temp_file` and `temp_dir` enable the temp root on demand in every language (Rust required
+  `enable_temp` first).
+- The event field `dry_run` is the guard's option on every event, reads, listings and denied
+  operations included (C++ set it only for operations that change files).
 
 ## [0.1.0] - 2026-12-23
 
