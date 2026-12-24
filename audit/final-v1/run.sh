@@ -30,6 +30,10 @@ for mode in $FOCUS; do
         --json "$OUT/deep-race.json" "$DEEP" > "$OUT/deep-race.log" 2>&1
       grep -E 'FSGUARD-SYSTEM (PASS|FAIL|SKIP|summary)|hits|samples' "$OUT/deep-race.log" | head -80
       ;;
+    native-skip)
+      command -v strace >/dev/null || sudo apt-get install -y -q strace >/dev/null
+      python audit/final-v1/native_skip_probe.py "$LANGS" 2>&1 | tee "$OUT/native-skip.txt"
+      ;;
     py-poc)
       python audit/final-v1/py_name_check_poc.py 2>&1 | tee "$OUT/py-poc.txt"
       ;;
