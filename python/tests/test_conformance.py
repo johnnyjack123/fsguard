@@ -394,13 +394,15 @@ def _check_events(got: list[Event], expected: list[dict[str, Any]], where: str) 
                 raise VectorFailure(f"{where}: event {index} {event}: {key} is not {value!r}")
 
 
-def _phase2(guard: Guard, op: str, step: Mapping[str, Any]) -> dict[str, Any]:
-    """The operations of fsguard 1.0 that this package does not have yet.
+def _confinement(guard: Guard) -> dict[str, Any]:
+    from fsguard.testing import check_confinement
 
-    Phase 2 replaces the body: ``canonical`` returns ``{"path": guard.canonical(path)}``,
-    ``confinement`` returns ``{"failed": <failed probes of check_confinement(guard)>}``.
-    """
-    raise VectorFailure(f"unsupported op (phase 2): {op}")
+    report = check_confinement(guard)
+    failed = [r for r in report.results if r.status == "fail"]
+    if failed:
+        # The count is what the vector checks; the details make a failure readable.
+        print("\n".join(f"{r.id} [{r.instance}] step {r.step}: {r.reason}" for r in failed))
+    return {"failed": report.summary.failed}
 
 
 def _run_step(
@@ -466,6 +468,7 @@ def _run_step(
             quota_bytes=root.pop("quota_bytes", None),
             create=root.pop("create", False),
             backup=root.pop("backup", False),
+            allow_filesystem_root=root.pop("allow_filesystem_root", False),
         )
         if root:
             raise VectorFailure(f"add_root: root keys this runner cannot pass: {sorted(root)}")
@@ -490,8 +493,10 @@ def _run_step(
         new = Guard.from_policy(text, variables)
         guard.close()
         return new, {}
-    if op in ("canonical", "confinement"):
-        return guard, _phase2(guard, op, step)
+    if op == "canonical":
+        return guard, {"path": guard.canonical(path)}
+    if op == "confinement":
+        return guard, _confinement(guard)
     raise VectorFailure(f"unsupported vector feature: op {op}")
 
 

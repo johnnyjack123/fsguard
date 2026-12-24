@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Literal, TypeAlias
 
 Kind = Literal["file", "dir", "link", "other"]
+# Device and inode on POSIX; volume serial number and file id on Windows (spec 4.4).
+Identity: TypeAlias = "tuple[int, ...]"
 
 
 class Perm(enum.IntFlag):
@@ -68,6 +70,18 @@ def perm_names(perms: Perm) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
+class Stat:
+    """Internal: what the guard needs to know about an entry, read without following a link."""
+
+    kind: Kind
+    size: int
+    nlink: int
+    mtime: float
+    readonly: bool
+    mode: int
+
+
+@dataclass(frozen=True)
 class DirEntry:
     """One entry returned by ``Guard.list_dir``."""
 
@@ -121,6 +135,36 @@ class Event:
     code: str
     root: str | None
     dry_run: bool
+
+
+@dataclass(frozen=True)
+class RootDescription:
+    """One root in ``Guard.describe()`` (spec section 2)."""
+
+    name: str
+    path: str
+    kind: Literal["dir", "file"]
+    perms: tuple[str, ...]
+    deny: tuple[str, ...]
+    quota_bytes: int | None
+    backup: bool
+    grant: bool
+    temp: bool
+
+
+@dataclass(frozen=True)
+class GuardDescription:
+    """The configuration of a guard, returned by ``Guard.describe()``; touches nothing."""
+
+    roots: tuple[RootDescription, ...]
+    dry_run: bool
+    marker_id: str
+    require_marker: bool
+    max_delete_files: int
+    max_delete_bytes: int
+    trash_dir: str | None
+    temp_enabled: bool
+    deny: tuple[str, ...]
 
 
 @dataclass(frozen=True)

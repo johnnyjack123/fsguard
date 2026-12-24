@@ -11,6 +11,7 @@ import sys
 from collections.abc import Sequence
 
 from ._errors import _Rejected
+from ._fold import fold
 
 IS_WINDOWS = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
@@ -24,15 +25,42 @@ _DEVICE_NAMES = frozenset(
 )
 _FORBIDDEN = frozenset('<>"|?*')
 _DRIVE = re.compile(r"[A-Za-z]:")
+_SEPS = "\\/"
 
 MARKER_NAME = ".fsguard-owned"
+MARKER_FOLDED = fold(MARKER_NAME)
+
+MAX_COMPONENT = 255
+MAX_WINDOWS_PATH = 32767
+MAX_POSIX_PATH = 4095
 
 
-def component_code(comp: str) -> str | None:
-    """Check one name against the Windows rules (spec 4.1, rule 2.6); return the code or None."""
+def utf16_len(s: str) -> int:
+    return len(s.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def utf8_len(s: str) -> int:
+    return len(s.encode("utf-8", "surrogatepass"))
+
+
+def _posix_bytes(s: str) -> bytes:
+    """The bytes the OS gets for ``s``; a str that no byte string decodes to is invalid-path."""
+    try:
+        return os.fsencode(s)
+    except UnicodeError:
+        raise _Rejected("invalid-path", "not representable as a file name") from None
+
+
+def component_code(comp: str, *, utf8_limit: bool = False) -> str | None:
+    """Check one name against the Windows rules (spec 4.1, rule 2.6); return the code or None.
+
+    ``utf8_limit`` adds the 255-byte UTF-8 limit that ``safe_join`` applies on every platform.
+    """
     for ch in comp:
         if ord(ch) < 0x20 or ch in _FORBIDDEN:
             return "invalid-path"
+    if utf16_len(comp) > MAX_COMPONENT or (utf8_limit and utf8_len(comp) > MAX_COMPONENT):
+        return "invalid-path"
     if ":" in comp:
         return "alternate-data-stream"
     if comp.endswith((".", " ")):
@@ -42,16 +70,21 @@ def component_code(comp: str) -> str | None:
     return None
 
 
-def fold(s: str) -> str:
-    """Case-fold for Windows comparisons without changing the string's length."""
-    low = s.lower()
-    if len(low) == len(s):
-        return low
-    return "".join(c.lower() if len(c.lower()) == 1 else c for c in s)
+def is_marker_name(name: str) -> bool:
+    """Whether ``name`` is the reserved ownership-marker name under the folding (spec 10.2)."""
+    return fold(name) == MARKER_FOLDED
 
 
 # ---------------------------------------------------------------------------------------------
 # Normalization
+
+
+def _has_device_prefix(p: str) -> bool:
+    if p.startswith("\\??\\"):
+        return True
+    if len(p) >= 3 and p[0] in _SEPS and p[1] in _SEPS and p[2] in ".?":
+        return len(p) == 3 or p[3] in _SEPS
+    return False
 
 
 def _split_windows(p: str) -> tuple[str, list[str]] | None:
@@ -66,24 +99,33 @@ def _split_windows(p: str) -> tuple[str, list[str]] | None:
     return None
 
 
+def _cwd() -> str:
+    try:
+        return os.getcwd()
+    except OSError as exc:
+        raise _Rejected("invalid-path", f"no current directory: {exc}") from None
+
+
 def _normalize_windows(path: str) -> str:
-    p = path.replace("/", "\\")
-    upper = p.upper()
-    if (
-        p == "\\\\."
-        or p.startswith("\\\\.\\")
-        or p.startswith("\\??\\")
-        or upper.startswith("\\\\?\\GLOBALROOT")
-    ):
-        raise _Rejected("device-namespace")
-    if p == "\\\\?" or p.startswith("\\\\?\\"):
+    p = path
+    if _has_device_prefix(p):
         rest = p[4:]
-        if _DRIVE.match(rest) and (len(rest) == 2 or rest[2] == "\\"):
-            p = rest if len(rest) > 2 else rest + "\\"
-        elif rest.upper().startswith("UNC\\"):
+        if not p.startswith("\\\\?\\"):
+            raise _Rejected("device-namespace")
+        if _DRIVE.match(rest) and len(rest) >= 3 and rest[2] == "\\":
+            p = rest
+        elif rest[:4].upper() == "UNC\\":
             p = "\\\\" + rest[4:]
         else:
             raise _Rejected("device-namespace")
+        # Unwrapped once: what comes out must not be a device path again (spec 4.1 rule 2.2).
+        if _has_device_prefix(p):
+            raise _Rejected("device-namespace")
+        if p.startswith("\\\\"):
+            server = re.split(r"[\\/]", p[2:], maxsplit=1)[0]
+            if server in (".", "?"):
+                raise _Rejected("device-namespace")
+    p = p.replace("/", "\\")
     base: list[str]
     if _DRIVE.match(p):
         if len(p) == 2 or p[2] != "\\":
@@ -101,7 +143,7 @@ def _normalize_windows(path: str) -> str:
     elif p.startswith("\\"):
         raise _Rejected("ambiguous-path")
     else:
-        cwd = _strip_verbatim(os.getcwd()).replace("/", "\\")
+        cwd = strip_verbatim(_cwd()).replace("/", "\\")
         split = _split_windows(cwd)
         if split is None:
             raise _Rejected("invalid-path", "the current directory has an unexpected form")
@@ -112,7 +154,7 @@ def _normalize_windows(path: str) -> str:
             continue
         code = component_code(comp)
         if code is not None:
-            raise _Rejected(code, f"component {comp!r}")
+            raise _Rejected(code, f"component {comp[:80]!r}")
     parts: list[str] = []
     for comp in [*base, *user]:
         if comp in ("", "."):
@@ -122,12 +164,19 @@ def _normalize_windows(path: str) -> str:
                 parts.pop()
             continue
         parts.append(comp)
-    return join_parts(prefix, parts)
+    result = join_parts(prefix, parts)
+    if utf16_len(ext(result)) > MAX_WINDOWS_PATH:
+        raise _Rejected("invalid-path", "the path is longer than 32767 UTF-16 code units")
+    return result
 
 
 def _normalize_posix(path: str) -> str:
+    given = path.split("/")
+    for comp in given:
+        if len(_posix_bytes(comp)) > MAX_COMPONENT:
+            raise _Rejected("invalid-path", f"component {comp[:80]!r} is longer than 255 bytes")
     if not path.startswith("/"):
-        path = os.getcwd() + "/" + path
+        path = _cwd() + "/" + path
     parts: list[str] = []
     for comp in path.split("/"):
         if comp in ("", "."):
@@ -137,16 +186,36 @@ def _normalize_posix(path: str) -> str:
                 parts.pop()
             continue
         parts.append(comp)
-    return "/" + "/".join(parts)
+    result = "/" + "/".join(parts)
+    if len(_posix_bytes(result)) > MAX_POSIX_PATH:
+        raise _Rejected("invalid-path", "the path is longer than 4095 bytes")
+    return result
 
 
 def normalize(path: str) -> str:
-    """Validate the shape of ``path`` and return its lexically normalized absolute form."""
+    """Validate the shape of ``path`` and return its lexically normalized absolute form ``N``."""
+    if not isinstance(path, str):
+        raise _Rejected("invalid-path", "paths must be strings")
     if not path or "\0" in path:
         raise _Rejected("invalid-path")
+    try:
+        if IS_WINDOWS:
+            return _normalize_windows(path)
+        return _normalize_posix(path)
+    except _Rejected:
+        raise
+    except Exception as exc:
+        # Spec 7: nothing else may escape from path handling.
+        raise _Rejected("invalid-path", f"{type(exc).__name__}: {exc}") from None
+
+
+def check_length(path: str) -> None:
+    """Apply the length limit of spec 4.2 to a path the guard computed (a resolved path)."""
     if IS_WINDOWS:
-        return _normalize_windows(path)
-    return _normalize_posix(path)
+        if utf16_len(ext(path)) > MAX_WINDOWS_PATH:
+            raise _Rejected("invalid-path", "the resolved path is too long")
+    elif len(_posix_bytes(path)) > MAX_POSIX_PATH:
+        raise _Rejected("invalid-path", "the resolved path is too long")
 
 
 def join_parts(prefix: str, parts: Sequence[str]) -> str:
@@ -159,7 +228,7 @@ def join_parts(prefix: str, parts: Sequence[str]) -> str:
 
 
 def join(base: str, *names: str) -> str:
-    """Join a canonical directory path with plain names."""
+    """Join a normalized directory path with plain names."""
     if not names:
         return base
     if base.endswith(SEP):
@@ -167,38 +236,44 @@ def join(base: str, *names: str) -> str:
     return base + SEP + SEP.join(names)
 
 
+def split(path: str) -> tuple[str, tuple[str, ...]]:
+    """Split a normalized absolute path into its prefix and components."""
+    if IS_WINDOWS:
+        parts = _split_windows(path)
+        if parts is None:
+            raise _Rejected("invalid-path", f"unexpected path form {path!r}")
+        prefix, comps = parts
+        return prefix, tuple(c for c in comps if c)
+    return "/", tuple(c for c in path.split("/") if c)
+
+
 def split_parent(path: str) -> tuple[str, str | None]:
     """Split a normalized absolute path into parent and last component (None for a root)."""
-    if IS_WINDOWS:
-        if len(path) == 3 and path.endswith(":\\"):
-            return path, None
-        if path.startswith("\\\\") and path.count("\\") == 3:
-            return path, None
-        parent, _, name = path.rpartition("\\")
-        if len(parent) == 2 and parent.endswith(":"):
-            parent += "\\"
-        return parent, name
-    if path == "/":
+    prefix, comps = split(path)
+    if not comps:
         return path, None
-    parent, _, name = path.rpartition("/")
-    return parent or "/", name
+    return join_parts(prefix, comps[:-1]), comps[-1]
 
 
-def within(path: str, root: str) -> tuple[str, ...] | None:
-    """Return the components of ``path`` below ``root``, or None if it is not inside it."""
-    p, r = (fold(path), fold(root)) if IS_WINDOWS else (path, root)
-    if p == r:
-        return ()
-    prefix = r if r.endswith(SEP) else r + SEP
-    if p.startswith(prefix):
-        rest = path[len(prefix) :]
-        return tuple(rest.split(SEP)) if rest else ()
-    return None
+def is_fs_root(path: str) -> bool:
+    """Whether a normalized path is a file-system root (``/``, ``X:\\`` or a UNC share)."""
+    return not split(path)[1]
 
 
-def same_path(a: str, b: str) -> bool:
-    """Compare two canonical paths with the platform's case rules."""
+def lenient_prefix_equal(a: str, b: str) -> bool:
     return fold(a) == fold(b) if IS_WINDOWS else a == b
+
+
+def lenient_within(path: str, root: str) -> tuple[str, ...] | None:
+    """The components of ``path`` below ``root`` when the first components agree leniently."""
+    pp, pc = split(path)
+    rp, rc = split(root)
+    if not lenient_prefix_equal(pp, rp) or len(pc) < len(rc):
+        return None
+    for a, b in zip(pc, rc, strict=False):
+        if a != b and fold(a) != fold(b):
+            return None
+    return pc[len(rc) :]
 
 
 def is_proc(path: str) -> bool:
@@ -206,15 +281,12 @@ def is_proc(path: str) -> bool:
     return path == "/proc" or path.startswith("/proc/")
 
 
-def _strip_verbatim(p: str) -> str:
+def strip_verbatim(p: str) -> str:
     if p.startswith("\\\\?\\UNC\\"):
         return "\\\\" + p[8:]
     if p.startswith("\\\\?\\"):
         return p[4:]
     return p
-
-
-strip_verbatim = _strip_verbatim
 
 
 def ext(path: str) -> str:
@@ -226,6 +298,13 @@ def ext(path: str) -> str:
     if path.startswith("\\\\"):
         return "\\\\?\\UNC\\" + path[2:]
     return "\\\\?\\" + path
+
+
+def caller_join(given: str, name: str) -> str:
+    """``given`` exactly as the caller wrote it, joined with ``name`` (spec 6.1, list_dir)."""
+    if given.endswith(("\\", "/") if IS_WINDOWS else "/"):
+        return given + name
+    return given + SEP + name
 
 
 # ---------------------------------------------------------------------------------------------
@@ -241,32 +320,37 @@ def safe_join(base: str | os.PathLike[str], *parts: str) -> str:
     from ._errors import make_error
 
     base_s = os.fspath(base)
-    comps: list[str] = []
     try:
-        if not parts:
-            raise _Rejected("invalid-path", "nothing to join")
-        for part in parts:
-            if not isinstance(part, str):
-                raise TypeError("safe_join parts must be str")
-            if part == "":
-                raise _Rejected("invalid-path", "empty name")
-            p = part.replace("\\", "/")
-            if p.startswith("/") or _DRIVE.match(p):
-                raise _Rejected("absolute-path", f"{part!r}")
-            for comp in p.split("/"):
-                if comp in ("", "."):
-                    continue
-                if comp == "..":
-                    raise _Rejected("parent-reference", f"{part!r}")
-                code = component_code(comp)
-                if code is not None:
-                    raise _Rejected(code, f"{part!r}")
-                comps.append(comp)
-        if not comps:
-            raise _Rejected("invalid-path", "no name left after removing '.'")
+        comps = safe_components(parts)
     except _Rejected as rej:
         raise make_error(rej.code, "safe_join", base_s, None, rej.detail) from None
     return os.path.join(base_s, *comps)
+
+
+def safe_components(parts: Sequence[str]) -> list[str]:
+    comps: list[str] = []
+    if not parts:
+        raise _Rejected("invalid-path", "nothing to join")
+    for part in parts:
+        if not isinstance(part, str):
+            raise _Rejected("invalid-path", "safe_join parts must be str")
+        if part == "":
+            raise _Rejected("invalid-path", "empty name")
+        p = part.replace("\\", "/")
+        if p.startswith("/") or _DRIVE.match(p):
+            raise _Rejected("absolute-path", f"{part[:80]!r}")
+        for comp in p.split("/"):
+            if comp in ("", "."):
+                continue
+            if comp == "..":
+                raise _Rejected("parent-reference", f"{part[:80]!r}")
+            code = component_code(comp, utf8_limit=True)
+            if code is not None:
+                raise _Rejected(code, f"{part[:80]!r}")
+            comps.append(comp)
+    if not comps:
+        raise _Rejected("invalid-path", "no name left after removing '.'")
+    return comps
 
 
 # ---------------------------------------------------------------------------------------------
@@ -278,67 +362,116 @@ class _Globstar:
 
 
 _GLOBSTAR = _Globstar()
+# A token is a folded literal code point, or one of the wildcards "*" and "?" marked by True.
+_Token = tuple[bool, str]
 
 
-def _segment_regex(seg: str) -> re.Pattern[str]:
-    out = []
-    for ch in seg:
-        if ch == "*":
-            out.append(".*")
-        elif ch == "?":
-            out.append(".")
+def _compile_component(comp: str) -> list[_Token]:
+    tokens: list[_Token] = []
+    literal = ""
+
+    def flush() -> None:
+        nonlocal literal
+        if literal:
+            tokens.extend((False, c) for c in fold(literal))
+            literal = ""
+
+    for ch in comp:
+        if ch in "*?":
+            flush()
+            if not (ch == "*" and tokens and tokens[-1] == (True, "*")):
+                tokens.append((True, ch))
         else:
-            out.append(re.escape(ch))
-    return re.compile("".join(out), re.IGNORECASE | re.DOTALL)
+            literal += ch
+    flush()
+    return tokens
+
+
+def _match_component(tokens: Sequence[_Token], name: str) -> bool:
+    """Glob match of one folded name; backtracks to the last ``*``."""
+    p = n = 0
+    star_p, star_n = -1, 0
+    while n < len(name):
+        if p < len(tokens) and tokens[p] == (True, "*"):
+            star_p, star_n = p, n
+            p += 1
+        elif p < len(tokens) and (tokens[p] == (True, "?") or tokens[p] == (False, name[n])):
+            p += 1
+            n += 1
+        elif star_p >= 0:
+            star_n += 1
+            p, n = star_p + 1, star_n
+        else:
+            return False
+    while p < len(tokens) and tokens[p] == (True, "*"):
+        p += 1
+    return p == len(tokens)
+
+
+def check_deny_syntax(pattern: object) -> str:
+    """Return why ``pattern`` is not a valid deny pattern (spec 5), or an empty string."""
+    if not isinstance(pattern, str) or not pattern:
+        return "deny patterns must be non-empty strings"
+    if "\0" in pattern:
+        return f"deny pattern {pattern!r} contains NUL"
+    if pattern.startswith("!"):
+        return f"deny pattern {pattern!r}: negation is not supported"
+    if any(c in pattern for c in "[]{}"):
+        return f"deny pattern {pattern!r}: character classes and braces are not supported"
+    comps = [c for c in pattern.replace("\\", "/").split("/") if c]
+    if not comps:
+        return f"deny pattern {pattern!r} has no component"
+    if any(c in (".", "..") for c in comps):
+        return f"deny pattern {pattern!r}: '.' and '..' components are not allowed"
+    return ""
 
 
 class DenyPattern:
     """A compiled deny pattern (spec section 5)."""
 
     def __init__(self, pattern: str) -> None:
-        if not isinstance(pattern, str) or not pattern:
-            raise ValueError("deny patterns must be non-empty strings")
+        problem = check_deny_syntax(pattern)
+        if problem:
+            raise ValueError(problem)
         self.source = pattern
         p = pattern.replace("\\", "/")
-        anchored = p.startswith("/")
-        p = p.strip("/")
-        if "/" in p:
-            anchored = True
-        raw = [s for s in p.split("/") if s]
-        if not raw:
-            raise ValueError(f"deny pattern {pattern!r} matches nothing")
-        self.anchored = anchored
-        self.segments: list[re.Pattern[str] | _Globstar] = [
-            _GLOBSTAR if s == "**" else _segment_regex(s) for s in raw
+        comps = [c for c in p.split("/") if c]
+        self.anchored = p.startswith("/") or len(comps) > 1
+        self.segments: list[list[_Token] | _Globstar] = [
+            _GLOBSTAR if c == "**" else _compile_component(c) for c in comps
         ]
 
-    def matches(self, rel: Sequence[str]) -> bool:
-        if not rel:
+    def matches(self, folded: Sequence[str]) -> bool:
+        """Whether a relative path, given as folded components, is denied by this pattern."""
+        if not folded:
             return False
         if not self.anchored:
             seg = self.segments[0]
             if isinstance(seg, _Globstar):
                 return True
-            return any(seg.fullmatch(c) for c in rel)
-        return any(self._full(rel[:k]) for k in range(1, len(rel) + 1))
-
-    def _full(self, comps: Sequence[str]) -> bool:
+            return any(_match_component(seg, c) for c in folded)
         segs = self.segments
+        n = len(folded)
         memo: dict[tuple[int, int], bool] = {}
 
         def m(i: int, j: int) -> bool:
             key = (i, j)
-            if key in memo:
-                return memo[key]
+            hit = memo.get(key)
+            if hit is not None:
+                return hit
             if i == len(segs):
-                res = j == len(comps)
+                # Some prefix c1..cj with j >= 1 matched the whole pattern.
+                res = j >= 1
             else:
                 seg = segs[i]
                 if isinstance(seg, _Globstar):
-                    res = any(m(i + 1, k) for k in range(j, len(comps) + 1))
+                    res = any(m(i + 1, k) for k in range(j, n + 1))
                 else:
-                    res = j < len(comps) and seg.fullmatch(comps[j]) is not None and m(i + 1, j + 1)
+                    res = j < n and _match_component(seg, folded[j]) and m(i + 1, j + 1)
             memo[key] = res
             return res
 
         return m(0, 0)
+
+    def __repr__(self) -> str:
+        return f"DenyPattern({self.source!r})"
