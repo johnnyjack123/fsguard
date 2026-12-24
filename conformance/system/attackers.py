@@ -197,6 +197,12 @@ class Attacker:
                 with open(p, "wb") as f:
                     f.write(v)
 
+    def _first_pause_seen(self) -> bool:
+        try:
+            return any(n.startswith("pause.") for n in os.listdir(self.sync))
+        except OSError:
+            return False
+
     # The driver creates pause.<i> before iteration i and waits for paused.<i>.
     def paused(self) -> bool:
         if not self.sync:
@@ -326,6 +332,11 @@ class Attacker:
     def run_swaps(self, d: str) -> None:
         self._make_links()
         self.ex = _exchange_fn() if not IS_WIN else None
+        if self.sync:
+            # The driver loads the policy before its first pause. A swap during load_policy
+            # tests the policy check (a trash_dir that is a link), not the operation under test.
+            while not self.stop_flag.is_set() and not self._first_pause_seen():
+                time.sleep(0.0005)
         while not self.stop_flag.is_set():
             if self.paused():
                 continue

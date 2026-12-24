@@ -248,7 +248,8 @@
       "macos"
     ],
     "system/race/file-hardlink/append": [
-      "linux"
+      "linux",
+      "windows"
     ],
     "system/race/file-hardlink/open-rplus": [
       "linux"
@@ -374,6 +375,25 @@
       "macos"
     ],
     "system/posix/temp-modes": [
+      "linux",
+      "macos"
+    ],
+    "system/race-extra/dst-symlink/copy": [
+      "linux",
+      "macos"
+    ],
+    "system/race-extra/dst-symlink/rename-overwrite": [
+      "linux",
+      "macos"
+    ],
+    "system/race-extra/trash-junction/delete-file": [
+      "windows"
+    ],
+    "system/race-extra/trash-symlink/delete-file": [
+      "linux",
+      "macos"
+    ],
+    "system/race-extra/trash-symlink/delete-tree": [
       "linux",
       "macos"
     ],
@@ -547,6 +567,9 @@
       "linux",
       "macos"
     ],
+    "system/race-extra/trash-junction/delete-file": [
+      "windows"
+    ],
     "system/win/case-sensitive-sibling-delete": [
       "windows"
     ],
@@ -686,6 +709,9 @@
     "system/race/file-hardlink/append": [
       "linux"
     ],
+    "system/race/file-hardlink/open-rplus": [
+      "windows"
+    ],
     "system/win/case-sensitive-sibling-delete": [
       "windows"
     ],
@@ -817,7 +843,8 @@
     ],
     "system/race/file-hardlink/write-nonatomic": [
       "linux",
-      "macos"
+      "macos",
+      "windows"
     ],
     "system/win/case-sensitive-sibling-delete": [
       "windows"

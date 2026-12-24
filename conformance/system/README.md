@@ -114,9 +114,11 @@ must be removed from the list in the same change.
   bind mount, an assertion such as `same_file`, an attacker that crashed or made no swap), the
   line is FAIL even for a listed vector.
 - **Race vectors** listed as expected failures run up to `--race-xfail-n` iterations (default
-  3000) and stop at the first hit, so a rare race does not turn into a flaky XPASS. Unlisted race
-  vectors run `--race-n` iterations (40 in push and pull-request runs; the workflow's `race_n`
-  input sets it, `0` runs the full 300).
+  3000) and stop at the first hit. A listed race vector without a hit prints XFAIL with the reason
+  `race not reproduced`, never XPASS: a run cannot prove a race closed, and a flaky XPASS would
+  turn CI red at random. Remove the entry in the change that fixes the race; from then on every
+  hit is a FAIL. Unlisted race vectors run `--race-n` iterations (40 in push and pull-request
+  runs; the workflow's `race_n` input sets it, `0` runs the full 300).
 - Regenerate the list from CI logs (download the logs of all jobs of one run first):
 
   ```sh

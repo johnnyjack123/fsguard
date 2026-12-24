@@ -1068,7 +1068,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     emit("XFAIL" if xfailed else "FAIL", lang, vid, r["fails"][0],
                          ["- " + f for f in r["fails"]] + (notes if not xfailed or opts.verbose else []))
                 else:
-                    if xfailed:
+                    if xfailed and "race" in vec:
+                        # No hit in thousands of tries does not prove a race closed, and a flaky
+                        # XPASS would turn CI red at random; the entry goes when the fix lands.
+                        emit("XFAIL", lang, vid, "race not reproduced in this run (listed; remove the entry with the fix)", notes)
+                    elif xfailed:
                         emit("XPASS", lang, vid, "listed in expected-failures.json but passed", notes)
                     else:
                         emit("PASS", lang, vid, "", notes if opts.verbose else [])
