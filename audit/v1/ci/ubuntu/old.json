@@ -1,0 +1,2666 @@
+[
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-3amyrgp4/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-8j0nx3bz/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-69xoh23y/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-zmeo1wt2/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-pa11183w/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-6tg_egf3/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-70r718z3/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-e4_t1anj/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-w86hmuep/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-gm1po76t/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-3zz_j9uo/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-wkdkzs3o/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-_xk1fm4b/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-j27hpic7/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-qrh3f79f/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-kxf8w031/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-xb6u935m/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-nfxgux8e/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-rio8fjzx/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-dadyqsyv/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-2j1efata/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-wuyt2t8w/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-atg746f7/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-sqcjvdcf/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-w53_e6ws/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-o8w6duc4/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-b7adol_9/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-eeu0txp4/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-t977zdmj/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-w0wtjjne/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-apt4exvz/root/p -> /tmp/fsguard-system-apt4exvz/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-m5urvb83/root/p -> /tmp/fsguard-system-m5urvb83/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-8n26pvmc/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-yryrfp11/root/p -> /tmp/fsguard-system-yryrfp11/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-rsrks9kx/root/p -> /tmp/fsguard-system-rsrks9kx/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-9so0ylup/root/p -> /tmp/fsguard-system-9so0ylup/root/q: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-rppb12li/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-_86380km/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-if7p_r95/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-oedz22db/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-zy0hcgq3/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-a69dob63/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-7csezch6/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-6zfpbel0/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-lb7673en/root/null: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-i6ysvrgc/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-_uacynth/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-read",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /tmp/fsguard-system-pm846mil/root/null: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-iwjy_kch/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-rlu2uav9/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-cd37huu5/root/null: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-kxivcy7f/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-su0w4c1w/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-open-r",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /tmp/fsguard-system-kqqgdwkm/root/null: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-x04v14bd/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-lhrh_un1/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-hvfyaglx/root/null: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-kccyvm3z/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-__rfcl43/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-write-nonatomic",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /tmp/fsguard-system-5i318jq5/root/null: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-22laze0u/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-37ufejbz/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-7vuoghcg/root/null: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-m4d72ewj/root/null: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-4njlr6zq/root/null: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-append",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /tmp/fsguard-system-rdp4cdfx/root/null: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-s_ha0ptl/root/null -> /tmp/fsguard-system-s_ha0ptl/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-_1c0v6_v/root/null -> /tmp/fsguard-system-_1c0v6_v/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-m1vr3j96/root/null: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-vasdrmsn/root/null -> /tmp/fsguard-system-vasdrmsn/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-u8hzj96l/root/null -> /tmp/fsguard-system-u8hzj96l/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/chardev-copy-src",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /tmp/fsguard-system-dfcvsi_8/root/null -> /tmp/fsguard-system-dfcvsi_8/root/q: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "rust",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-x5pv3pgl/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-x5pv3pgl/root/a.txt: paths through /proc are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-x5pv3pgl/root/b.txt: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "python",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-srww70ne/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-srww70ne/root/a.txt: paths through /proc are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-srww70ne/root/b.txt: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "node",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-3o9ycnfr/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-3o9ycnfr/root/a.txt: paths through /proc are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-3o9ycnfr/root/b.txt: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "cpp",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-ahpz9mkl/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-ahpz9mkl/root/a.txt: paths through /proc are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-ahpz9mkl/root/b.txt: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "dart",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-qc2qfkcf/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-qc2qfkcf/root/a.txt: paths through /proc are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-qc2qfkcf/root/b.txt: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/proc-self-root",
+  "lang": "csharp",
+  "fails": [
+   "step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-n6dwznrs/root/a.txt: expected an fsguard error, got ok {\"content\": \"a\"}"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /proc/self/root/tmp/fsguard-system-n6dwznrs/root/a.txt: paths through /proc are not allowed [proc-path]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: write /proc/thread-self/root/tmp/fsguard-system-n6dwznrs/root/b.txt: paths through /proc are not allowed [proc-path]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-qwkyzzqg/root/l/etc/hostname: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-qwkyzzqg/root/l: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-fqm5opmc/root/l/etc/hostname: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-fqm5opmc/root/l: a link is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-6p51_g62/root/l/etc/hostname: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-6p51_g62/root/l: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-kbn78sam/root/l/etc/hostname: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-kbn78sam/root/l: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-wwp6bgk8/root/l/etc/hostname: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-wwp6bgk8/root/l: a link is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read /tmp/fsguard-system-wls30ssg/root/l/etc/hostname: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-wls30ssg/root/l: a link is in the way: the last component is a link [link-in-path]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-87xvimtd/root/fd: the last component is a link"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-87xvimtd/root/fd/0: paths through /proc are not allowed"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-87xvimtd/root/fd/1: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-1y83vl76/root/fd: a link is in the way"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-1y83vl76/root/fd/0: paths through /proc are not allowed"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-1y83vl76/root/fd/1: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-jxnlhk54/root/fd: the last component is a link"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-jxnlhk54/root/fd/0: paths through /proc are not allowed"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-jxnlhk54/root/fd/1: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-ui_yj1a1/root/fd: the last component is a link"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-ui_yj1a1/root/fd/0: paths through /proc are not allowed"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-ui_yj1a1/root/fd/1: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-aappiwqa/root/fd: a link is in the way"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-aappiwqa/root/fd/0: paths through /proc are not allowed"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-aappiwqa/root/fd/1: paths through /proc are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/link-to-proc-self-fd",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir /tmp/fsguard-system-mdmcp93k/root/fd: a link is in the way: the last component is a link [link-in-path]"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-mdmcp93k/root/fd/0: paths through /proc are not allowed [proc-path]"
+   },
+   {
+    "error": "proc-path",
+    "msg": "fsguard: read /tmp/fsguard-system-mdmcp93k/root/fd/1: paths through /proc are not allowed [proc-path]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "mode": "0o600",
+     "parent_mode": "0o700",
+     "path": "/tmp/fsguard-2abf35ef8052/t4156c8d6f9bb.tmp"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "mode": "0o700",
+     "parent_mode": "0o700",
+     "path": "/tmp/fsguard-2abf35ef8052/d6ea271c2ca5c"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-klfuwrvj/tc1f55491faae186e.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-klfuwrvj/d5cb8ef190fc394cf",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-kvnLOd/t23655655bfb1a0a8.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-kvnLOd/d8c3fc235e49b715a",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-a4c2556668f5/t1514e109240d.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-a4c2556668f5/db4e6b3352c65",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-TXOIER/t39b2911bd077df7a.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-TXOIER/d1c8a99af67ce7509",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-NiLB7G/t6699797a83e78f04.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/tmp/fsguard-NiLB7G/d7a613010686351ab",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-x9riydgs/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-x9riydgs/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-x9riydgs/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-_gijehfn/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-_gijehfn/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-_gijehfn/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-50lorljc/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-50lorljc/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-50lorljc/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-vhyzz7xt/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-vhyzz7xt/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-vhyzz7xt/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-iuqu6o7x/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-iuqu6o7x/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-iuqu6o7x/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /tmp/fsguard-system-gwlzbcxx/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /tmp/fsguard-system-gwlzbcxx/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /tmp/fsguard-system-gwlzbcxx/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-thxeaus8/root/t: source and destination are on different volumes (the tree contains a mount point or another device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-82je0fad/root/t: source and destination are on different volumes (a mount point in the tree)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-2q3gypk3/root/t: /tmp/fsguard-system-2q3gypk3/root/t/m is on another device or a mount point"
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-fem8o_33/root/t: source and destination are on different volumes (the tree contains a mount point or another device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-sby9fofo/root/t: source and destination are on different volumes (a mount point in the tree)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-linux/bind-mount-in-tree",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "DECOY"
+    }
+   },
+   {
+    "error": "cross-device",
+    "msg": "fsguard: delete_tree /tmp/fsguard-system-rj4ni45f/root/t: source and destination are on different volumes: a directory in the tree is on another device [cross-device]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-gjh95ne2/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-kozlfksp/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-bdudokbv/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-8m4g63kq/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-avfqpp0p/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/tmp/fsguard-system-9j950m1c/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ }
+]

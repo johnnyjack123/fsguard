@@ -1,0 +1,140 @@
+FSGUARD-SYSTEM note: filter '.' active, count checks skipped
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-unlink-posix/append
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-unlink-posix/append race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 append: {'hard-link': 235, 'ok': 37, 'not-found': 14, 'already-exists': 14} {"hard-link": "fsguard: append /tmp/fsguard-system-t2phi8cg/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "not-found": "fsguard: append /tmp/fsguard-system-t2phi8cg/root/t/sub/f.txt: not found", "already-exists": "fsguard: append /tmp/fsguard-system-t2phi8cg/root/t/sub/f.txt: already exists"}
+       . attacker: {'swaps': 864, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.8, 'unlinked': 863} driver 0.45s
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-unlink-posix/append race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 append: {'hard-link': 136, 'race-detected': 7, 'ok': 46, 'not-found': 11, 'already-exists': 100} {"hard-link": "fsguard: append /tmp/fsguard-system-xtldrlfp/root/t/sub/f.txt: in-place change of a file with several hard links", "race-detected": "fsguard: append /tmp/fsguard-system-xtldrlfp/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)", "not-found": "fsguard: append /tmp/fsguard-system-xtldrlfp/root/t/sub/f.txt: not found", "already-exists": "fsguard: append /tmp/fsguard-system-xtldrlfp/root/t/sub/f.txt: already exists"}
+       . attacker: {'swaps': 982, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.7, 'unlinked': 981} driver 0.43s
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/append
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-unlink-posix/append
+FSGUARD-SYSTEM FAIL csharp linux system/audit-v1/hardlink-unlink-posix/append race: the decoy was damaged in 3 checks over 300 iterations {'modified': 3}
+       - race: the decoy was damaged in 3 checks over 300 iterations {'modified': 3}
+       . step 0 append: {'already-exists': 51, 'hard-link': 37, 'not-found': 27, 'ok': 185} {"already-exists": "fsguard: append /tmp/fsguard-system-z80uv0db/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-z80uv0db/root/t/sub/f.txt) [already-exists]", "hard-link": "fsguard: append /tmp/fsguard-system-z80uv0db/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]", "not-found": "fsguard: append /tmp/fsguard-system-z80uv0db/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-z80uv0db/root/t/sub/f.txt) [not-found]"}
+       . attacker: {'swaps': 1037, 'blocked': 0, 'iterations_checked': 301, 'hits': 3, 'damage': {'modified': 3}, 'ack_ms_max': 0.5, 'unlinked': 1034} driver 0.41s
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS python linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-unlink-posix/write-nonatomic
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-unlink-posix/write-nonatomic race: the decoy was damaged in 4 checks over 300 iterations {'modified': 4}
+       - race: the decoy was damaged in 4 checks over 300 iterations {'modified': 4}
+       . step 0 write: {'not-found': 24, 'hard-link': 99, 'ok': 168, 'already-exists': 9} {"not-found": "fsguard: write /tmp/fsguard-system-qv0uzhz9/root/t/sub/f.txt: not found", "hard-link": "fsguard: write /tmp/fsguard-system-qv0uzhz9/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "already-exists": "fsguard: write /tmp/fsguard-system-qv0uzhz9/root/t/sub/f.txt: already exists"}
+       . attacker: {'swaps': 1249, 'blocked': 0, 'iterations_checked': 301, 'hits': 4, 'damage': {'modified': 4}, 'ack_ms_max': 0.4, 'unlinked': 1245} driver 0.5s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/write-nonatomic
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/write-nonatomic
+FSGUARD-SYSTEM FAIL dart linux system/audit-v1/hardlink-unlink-posix/write-nonatomic race: the decoy was damaged in 6 checks over 300 iterations {'modified': 6}
+       - race: the decoy was damaged in 6 checks over 300 iterations {'modified': 6}
+       . step 0 write: {'ok': 112, 'already-exists': 73, 'hard-link': 100, 'not-found': 15} {"already-exists": "fsguard: write /tmp/fsguard-system-r58ofvjg/root/t/sub/f.txt: already exists (errno 17)", "hard-link": "fsguard: write /tmp/fsguard-system-r58ofvjg/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "not-found": "fsguard: write /tmp/fsguard-system-r58ofvjg/root/t/sub/f.txt: not found (errno 2)"}
+       . attacker: {'swaps': 651, 'blocked': 0, 'iterations_checked': 301, 'hits': 6, 'damage': {'modified': 6}, 'ack_ms_max': 0.6, 'unlinked': 645} driver 0.29s
+FSGUARD-SYSTEM FAIL csharp linux system/audit-v1/hardlink-unlink-posix/write-nonatomic race: the decoy was damaged in 3 checks over 300 iterations {'modified': 3}
+       - race: the decoy was damaged in 3 checks over 300 iterations {'modified': 3}
+       . step 0 write: {'already-exists': 50, 'hard-link': 114, 'not-found': 14, 'ok': 122} {"already-exists": "fsguard: write /tmp/fsguard-system-vxicwgun/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-vxicwgun/root/t/sub/f.txt) [already-exists]", "hard-link": "fsguard: write /tmp/fsguard-system-vxicwgun/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]", "not-found": "fsguard: write /tmp/fsguard-system-vxicwgun/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-vxicwgun/root/t/sub/f.txt) [not-found]"}
+       . attacker: {'swaps': 937, 'blocked': 0, 'iterations_checked': 301, 'hits': 3, 'damage': {'modified': 3}, 'ack_ms_max': 0.6, 'unlinked': 934} driver 0.42s
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-relink/write-nonatomic race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       . step 0 write: {'hard-link': 260, 'not-found': 15, 'ok': 21, 'already-exists': 4} {"hard-link": "fsguard: write /tmp/fsguard-system-micbd41i/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "not-found": "fsguard: write /tmp/fsguard-system-micbd41i/root/t/sub/f.txt: not found", "already-exists": "fsguard: write /tmp/fsguard-system-micbd41i/root/t/sub/f.txt: already exists"}
+       . attacker: {'swaps': 798, 'blocked': 0, 'iterations_checked': 301, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.4, 'unlinked': 796, 'relinked': 796} driver 0.43s
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-relink/write-nonatomic race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 write: {'already-exists': 29, 'ok': 42, 'hard-link': 226, 'not-found': 3} {"already-exists": "fsguard: write /tmp/fsguard-system-fcw6yxxp/root/t/sub/f.txt: already exists", "hard-link": "fsguard: write /tmp/fsguard-system-fcw6yxxp/root/t/sub/f.txt: in-place change of a file with several hard links", "not-found": "fsguard: write /tmp/fsguard-system-fcw6yxxp/root/t/sub/f.txt: not found"}
+       . attacker: {'swaps': 771, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.5, 'unlinked': 770, 'relinked': 766} driver 0.36s
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM FAIL csharp linux system/audit-v1/hardlink-relink/write-nonatomic race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 write: {'already-exists': 27, 'hard-link': 145, 'not-found': 25, 'ok': 103} {"already-exists": "fsguard: write /tmp/fsguard-system-n8lmqiey/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-n8lmqiey/root/t/sub/f.txt) [already-exists]", "hard-link": "fsguard: write /tmp/fsguard-system-n8lmqiey/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]", "not-found": "fsguard: write /tmp/fsguard-system-n8lmqiey/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-n8lmqiey/root/t/sub/f.txt) [not-found]"}
+       . attacker: {'swaps': 926, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.6, 'unlinked': 925, 'relinked': 925} driver 0.36s
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-unlink-posix/open-rplus race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 open: {'not-found': 71, 'hard-link': 218, 'ok': 11} {"not-found": "fsguard: open /tmp/fsguard-system-whjr2w2u/root/t/sub/f.txt: not found", "hard-link": "fsguard: open /tmp/fsguard-system-whjr2w2u/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"}
+       . attacker: {'swaps': 1027, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.4, 'unlinked': 1026} driver 0.37s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-relink/open-rplus race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 open: {'not-found': 87, 'hard-link': 211, 'ok': 2} {"not-found": "fsguard: open /tmp/fsguard-system-5fevj4yi/root/t/sub/f.txt: not found", "hard-link": "fsguard: open /tmp/fsguard-system-5fevj4yi/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"}
+       . attacker: {'swaps': 814, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.4, 'unlinked': 813, 'relinked': 813} driver 0.37s
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-relink/open-rplus race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 300 iterations {'modified': 1}
+       . step 0 open: {'hard-link': 247, 'not-found': 51, 'ok': 2} {"hard-link": "fsguard: open /tmp/fsguard-system-0vv9rb29/root/t/sub/f.txt: in-place change of a file with several hard links", "not-found": "fsguard: open /tmp/fsguard-system-0vv9rb29/root/t/sub/f.txt: not found"}
+       . attacker: {'swaps': 764, 'blocked': 0, 'iterations_checked': 301, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.5, 'unlinked': 763, 'relinked': 763} driver 0.36s
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-unlink-posix/open-w race: the decoy was damaged in 13 checks over 300 iterations {'modified': 13}
+       - race: the decoy was damaged in 13 checks over 300 iterations {'modified': 13}
+       . step 0 open: {'hard-link': 93, 'already-exists': 39, 'ok': 41, 'not-found': 127} {"hard-link": "fsguard: open /tmp/fsguard-system-ylud3nw1/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "already-exists": "fsguard: open /tmp/fsguard-system-ylud3nw1/root/t/sub/f.txt: already exists", "not-found": "fsguard: open /tmp/fsguard-system-ylud3nw1/root/t/sub/f.txt: not found"}
+       . attacker: {'swaps': 1014, 'blocked': 0, 'iterations_checked': 301, 'hits': 13, 'damage': {'modified': 13}, 'ack_ms_max': 0.5, 'unlinked': 1001} driver 0.4s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-relink/open-w race: the decoy was damaged in 5 checks over 300 iterations {'modified': 5}
+       - race: the decoy was damaged in 5 checks over 300 iterations {'modified': 5}
+       . step 0 open: {'ok': 33, 'hard-link': 187, 'already-exists': 53, 'not-found': 27} {"hard-link": "fsguard: open /tmp/fsguard-system-zvgwayx7/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "already-exists": "fsguard: open /tmp/fsguard-system-zvgwayx7/root/t/sub/f.txt: already exists", "not-found": "fsguard: open /tmp/fsguard-system-zvgwayx7/root/t/sub/f.txt: not found"}
+       . attacker: {'swaps': 811, 'blocked': 0, 'iterations_checked': 301, 'hits': 5, 'damage': {'modified': 5}, 'ack_ms_max': 0.4, 'unlinked': 806, 'relinked': 805} driver 0.4s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS python linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS python linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS dart linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS csharp linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM FAIL rust linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       . step 0 write: {'hard-link': 245, 'ok': 55} {"hard-link": "fsguard: write /tmp/fsguard-system-i5t1pszv/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"}
+       . attacker: {'swaps': 721, 'blocked': 0, 'iterations_checked': 301, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.4, 'unlinked': 719} driver 0.36s
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       . step 0 write: {'hard-link': 3, 'ok': 130, 'not-found': 11, 'already-exists': 156} {"hard-link": "fsguard: write /tmp/fsguard-system-v1_c8ytp/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "not-found": "fsguard: write /tmp/fsguard-system-v1_c8ytp/root/t/sub/f.txt: not found", "already-exists": "fsguard: write /tmp/fsguard-system-v1_c8ytp/root/t/sub/f.txt: already exists"}
+       . attacker: {'swaps': 2183, 'blocked': 0, 'iterations_checked': 301, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.4, 'unlinked': 2181} driver 0.61s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root
+FSGUARD-SYSTEM PASS cpp linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root
+FSGUARD-SYSTEM FAIL dart linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root race: the decoy was damaged in 7 checks over 300 iterations {'modified': 7}
+       - race: the decoy was damaged in 7 checks over 300 iterations {'modified': 7}
+       . step 0 write: {'ok': 118, 'hard-link': 111, 'already-exists': 33, 'not-found': 38} {"hard-link": "fsguard: write /tmp/fsguard-system-nsmyqmku/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "already-exists": "fsguard: write /tmp/fsguard-system-nsmyqmku/root/t/sub/f.txt: already exists (errno 17)", "not-found": "fsguard: write /tmp/fsguard-system-nsmyqmku/root/t/sub/f.txt: not found (errno 2)"}
+       . attacker: {'swaps': 1210, 'blocked': 0, 'iterations_checked': 301, 'hits': 7, 'damage': {'modified': 7}, 'ack_ms_max': 0.6, 'unlinked': 1203} driver 0.38s
+FSGUARD-SYSTEM FAIL csharp linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root race: the decoy was damaged in 12 checks over 300 iterations {'modified': 12}
+       - race: the decoy was damaged in 12 checks over 300 iterations {'modified': 12}
+       . step 0 write: {'already-exists': 43, 'hard-link': 117, 'not-found': 54, 'ok': 86} {"already-exists": "fsguard: write /tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt.bak) [already-exists]", "hard-link": "fsguard: write /tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt: in-place change of a file with several hard links: backup /tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt.bak: the file has 2 links [hard-link]", "not-found": "fsguard: write /tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-8pmhuj8i/root/t/sub/f.txt.bak) [not-found]"}
+       . attacker: {'swaps': 1369, 'blocked': 0, 'iterations_checked': 301, 'hits': 12, 'damage': {'modified': 12}, 'ack_ms_max': 0.6, 'unlinked': 1357} driver 0.47s
+FSGUARD-SYSTEM PASS rust linux system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM FAIL python linux system/audit-v1/hardlink-relink/write-backup-file-root race: the decoy was damaged in 32 checks over 300 iterations {'modified': 32}
+       - race: the decoy was damaged in 32 checks over 300 iterations {'modified': 32}
+       . step 0 write: {'ok': 65, 'not-found': 66, 'already-exists': 98, 'hard-link': 71} {"not-found": "fsguard: write /tmp/fsguard-system-sswd2pye/root/t/sub/f.txt: not found", "already-exists": "fsguard: write /tmp/fsguard-system-sswd2pye/root/t/sub/f.txt: already exists", "hard-link": "fsguard: write /tmp/fsguard-system-sswd2pye/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"}
+       . attacker: {'swaps': 1645, 'blocked': 0, 'iterations_checked': 301, 'hits': 32, 'damage': {'modified': 32}, 'ack_ms_max': 0.5, 'unlinked': 1614, 'relinked': 1607} driver 0.52s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM FAIL cpp linux system/audit-v1/hardlink-relink/write-backup-file-root race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       . step 0 write: {'hard-link': 221, 'ok': 79} {"hard-link": "fsguard: write /tmp/fsguard-system-rh5_wdn1/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"}
+       . attacker: {'swaps': 711, 'blocked': 0, 'iterations_checked': 301, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.5, 'unlinked': 709, 'relinked': 707} driver 0.36s
+FSGUARD-SYSTEM FAIL dart linux system/audit-v1/hardlink-relink/write-backup-file-root race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 300 iterations {'modified': 2}
+       . step 0 write: {'ok': 157, 'hard-link': 70, 'not-found': 21, 'already-exists': 52} {"hard-link": "fsguard: write /tmp/fsguard-system-mgrm4xj7/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)", "not-found": "fsguard: write /tmp/fsguard-system-mgrm4xj7/root/t/sub/f.txt: not found (errno 2)", "already-exists": "fsguard: write /tmp/fsguard-system-mgrm4xj7/root/t/sub/f.txt: already exists (errno 17)"}
+       . attacker: {'swaps': 1124, 'blocked': 0, 'iterations_checked': 301, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.5, 'unlinked': 1122, 'relinked': 1113} driver 0.39s
+FSGUARD-SYSTEM FAIL csharp linux system/audit-v1/hardlink-relink/write-backup-file-root race: the decoy was damaged in 18 checks over 300 iterations {'modified': 18}
+       - race: the decoy was damaged in 18 checks over 300 iterations {'modified': 18}
+       . step 0 write: {'already-exists': 37, 'hard-link': 167, 'not-found': 37, 'ok': 59} {"already-exists": "fsguard: write /tmp/fsguard-system-xhge8tbq/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-xhge8tbq/root/t/sub/f.txt.bak) [already-exists]", "hard-link": "fsguard: write /tmp/fsguard-system-xhge8tbq/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]", "not-found": "fsguard: write /tmp/fsguard-system-xhge8tbq/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-xhge8tbq/root/t/sub/f.txt.bak) [not-found]"}
+       . attacker: {'swaps': 1148, 'blocked': 0, 'iterations_checked': 301, 'hits': 18, 'damage': {'modified': 18}, 'ack_ms_max': 0.6, 'unlinked': 1130, 'relinked': 1100} driver 0.44s
+FSGUARD-SYSTEM summary: PASS 50, FAIL 22, XFAIL 0, XPASS 0, SKIP 0 (linux; strict off)

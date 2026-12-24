@@ -1,0 +1,29 @@
+FSGUARD-SYSTEM note: filter 'audit-v1/(hardlink|file-root-backup)' active, count checks skipped
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-unlink-posix/append race: the decoy was damaged in 2 checks over 3000 iterations {'modified': 2}
+       - race: the decoy was damaged in 2 checks over 3000 iterations {'modified': 2}
+       . step 0 append: {'already-exists': 741, 'race-detected': 131, 'hard-link': 1303, 'ok': 536, 'not-found': 289} {"already-exists": "fsguard: append /tmp/fsguard-system-w_qe5o7x/root/t/sub/f.txt: already exists", "race-detected": "fsguard: append /tmp/fsguard-system-w_qe5o7x/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)", "hard-link": "fsguard: append /tmp/fsguard-system-w_qe5o7x/root/t/sub/f.txt: in-place change of a file with several hard links", "not-found": "fsguard: append /tmp/fsguard-system-w_qe5o7x/root/t/sub/f.txt: not found"}
+       . attacker: {'swaps': 12408, 'blocked': 0, 'iterations_checked': 3001, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.3, 'unlinked': 12406, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': "b'DECOYPWNED'"}}, {'at': None, 'final': False, 'changed': {'f.txt': "b'DECOYPWNED'"}}]} driver 1.49s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-unlink-posix/write-nonatomic race: the decoy was damaged in 1 checks over 3000 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 3000 iterations {'modified': 1}
+       . step 0 write: {'ok': 495, 'already-exists': 518, 'not-found': 260, 'hard-link': 1579, 'race-detected': 148} {"already-exists": "fsguard: write /tmp/fsguard-system-x_0b1cm3/root/t/sub/f.txt: already exists", "not-found": "fsguard: write /tmp/fsguard-system-x_0b1cm3/root/t/sub/f.txt: not found", "hard-link": "fsguard: write /tmp/fsguard-system-x_0b1cm3/root/t/sub/f.txt: in-place change of a file with several hard links", "race-detected": "fsguard: write /tmp/fsguard-system-x_0b1cm3/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"}
+       . attacker: {'swaps': 14555, 'blocked': 0, 'iterations_checked': 3001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.2, 'unlinked': 14554, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': "b'PWNED'"}}]} driver 1.47s
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/hardlink-relink/write-nonatomic race: the decoy was damaged in 1 checks over 3000 iterations {'modified': 1}
+       - race: the decoy was damaged in 1 checks over 3000 iterations {'modified': 1}
+       . step 0 write: {'already-exists': 556, 'ok': 440, 'not-found': 80, 'hard-link': 1894, 'race-detected': 30} {"already-exists": "fsguard: write /tmp/fsguard-system-d0djhjrm/root/t/sub/f.txt: already exists", "not-found": "fsguard: write /tmp/fsguard-system-d0djhjrm/root/t/sub/f.txt: not found", "hard-link": "fsguard: write /tmp/fsguard-system-d0djhjrm/root/t/sub/f.txt: in-place change of a file with several hard links", "race-detected": "fsguard: write /tmp/fsguard-system-d0djhjrm/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"}
+       . attacker: {'swaps': 8367, 'blocked': 0, 'iterations_checked': 3001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.3, 'unlinked': 8366, 'relinked': 8278, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': "b'PWNED'"}}]} driver 1.21s
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-rplus
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-w
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/open-a
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-unlink-posix/write-backup-file-root
+FSGUARD-SYSTEM PASS node linux system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS node linux system/audit-v1/file-root-backup/no-temp-outside
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/file-root-backup/folder-not-writable step 0 write /A/f.txt: expected ok, got io-error fsguard: write /tmp/fsguard-system-m4hwwdgj/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-6b0e10ebe532.tmp'
+       - step 0 write /A/f.txt: expected ok, got io-error fsguard: write /tmp/fsguard-system-m4hwwdgj/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-6b0e10ebe532.tmp'
+       - step 1 read /A/f.txt.bak: expected content='one', got 'old'
+       - content of A/f.txt is 'one', expected 'two'
+       - content of A/f.txt.bak is 'old', expected 'one'
+FSGUARD-SYSTEM summary: PASS 10, FAIL 4, XFAIL 0, XPASS 0, SKIP 0 (linux; strict off)

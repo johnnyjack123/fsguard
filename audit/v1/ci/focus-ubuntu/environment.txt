@@ -1,0 +1,13 @@
+Linux ip-10-0-137-164 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+0022
+uid=1001(runner) gid=1001(runner) groups=1001(runner),4(adm),100(users),116(docker),999(systemd-journal)
+/dev/mapper/cow-root  145G   58G   87G  40% /
+1
+1
+1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+v24.22.3
+Python 3.12.16
+Dart SDK version: 3.14.5 (stable) (Tue Dec 22 00:00:35 2026 -0800) on "linux_x64"
+11.0.100
+cmake version 3.31.6

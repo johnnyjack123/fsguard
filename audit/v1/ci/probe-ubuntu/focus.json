@@ -1,0 +1,61 @@
+[
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.04,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/folder-not-writable",
+  "lang": "node",
+  "fails": [
+   "step 0 write /A/f.txt: expected ok, got io-error fsguard: write /tmp/fsguard-system-ijx2uiid/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-fcb138017736.tmp'",
+   "step 1 read /A/f.txt.bak: expected content='one', got 'old'",
+   "content of A/f.txt is 'one', expected 'two'",
+   "content of A/f.txt.bak is 'old', expected 'one'"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.04,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write /tmp/fsguard-system-ijx2uiid/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-fcb138017736.tmp'"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "old"
+    }
+   }
+  ]
+ }
+]

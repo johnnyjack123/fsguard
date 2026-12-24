@@ -1,0 +1,511 @@
+[
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'race-detected': 28, 'already-exists': 89, 'ok': 2669, 'not-found': 208, 'hard-link': 6} {\"race-detected\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3100290/f.txt changed while it was opened)\", \"already-exists\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-syst",
+   "attacker: {'swaps': 3166, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 5.1, 'unlinked': 3166} driver 6.26s"
+  ],
+  "elapsed": 6.26,
+  "raw": [
+   {
+    "counts": {
+     "race-detected": 28,
+     "already-exists": 89,
+     "ok": 2669,
+     "not-found": 208,
+     "hard-link": 6
+    },
+    "msgs": {
+     "race-detected": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3100290/f.txt changed while it was opened)",
+     "already-exists": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-hu2in6m1/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3166,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 5.1,
+   "unlinked": 3166
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 68, 'ok': 2597, 'not-found': 308, 'race-detected': 22, 'hard-link': 5} {\"already-exists\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3111963/f.txt changed while it was opened)\", \"hard-link\": \"fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-syst",
+   "attacker: {'swaps': 3037, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.7, 'unlinked': 3037, 'relinked': 3032} driver 5.82s"
+  ],
+  "elapsed": 5.82,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 68,
+     "ok": 2597,
+     "not-found": 308,
+     "race-detected": 22,
+     "hard-link": 5
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3111963/f.txt changed while it was opened)",
+     "hard-link": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-w7pogrwt/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3037,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.7,
+   "unlinked": 3037,
+   "relinked": 3032
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'race-detected': 23, 'already-exists': 62, 'ok': 2711, 'not-found': 201, 'hard-link': 3} {\"race-detected\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3123632/f.txt changed while it was opened)\", \"already-exists\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-f",
+   "attacker: {'swaps': 3089, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.8, 'unlinked': 3089} driver 5.22s"
+  ],
+  "elapsed": 5.22,
+  "raw": [
+   {
+    "counts": {
+     "race-detected": 23,
+     "already-exists": 62,
+     "ok": 2711,
+     "not-found": 201,
+     "hard-link": 3
+    },
+    "msgs": {
+     "race-detected": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3123632/f.txt changed while it was opened)",
+     "already-exists": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fiere7z7/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3089,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.8,
+   "unlinked": 3089
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 48, 'ok': 2625, 'not-found': 295, 'race-detected': 29, 'hard-link': 3} {\"already-exists\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3135461/f.txt changed while it was opened)\", \"hard-link\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-f",
+   "attacker: {'swaps': 3050, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.5, 'unlinked': 3050, 'relinked': 3041} driver 5.68s"
+  ],
+  "elapsed": 5.68,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 48,
+     "ok": 2625,
+     "not-found": 295,
+     "race-detected": 29,
+     "hard-link": 3
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3135461/f.txt changed while it was opened)",
+     "hard-link": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fm5etys7/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3050,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.5,
+   "unlinked": 3050,
+   "relinked": 3041
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 7, 'not-found': 2988, 'hard-link': 2, 'race-detected': 3} {\"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3147168/f.txt changed while it was opened)\"}",
+   "attacker: {'swaps': 3017, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.0, 'unlinked': 3017} driver 4.85s"
+  ],
+  "elapsed": 4.85,
+  "raw": [
+   {
+    "counts": {
+     "ok": 7,
+     "not-found": 2988,
+     "hard-link": 2,
+     "race-detected": 3
+    },
+    "msgs": {
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ijpd751k/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3147168/f.txt changed while it was opened)"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3017,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.0,
+   "unlinked": 3017
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 2990, 'hard-link': 5, 'ok': 4, 'race-detected': 1} {\"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3156214/f.txt changed while it was opened)\"}",
+   "attacker: {'swaps': 3005, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.3, 'unlinked': 3005, 'relinked': 3005} driver 5.04s"
+  ],
+  "elapsed": 5.04,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 2990,
+     "hard-link": 5,
+     "ok": 4,
+     "race-detected": 1
+    },
+    "msgs": {
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6my_ijfd/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3156214/f.txt changed while it was opened)"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3005,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.3,
+   "unlinked": 3005,
+   "relinked": 3005
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 2718, 'already-exists': 58, 'race-detected': 32, 'not-found': 191, 'hard-link': 1} {\"already-exists\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: already exists\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3165246/f.txt changed while it was opened)\", \"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tp",
+   "attacker: {'swaps': 3068, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.3, 'unlinked': 3068} driver 5.2s"
+  ],
+  "elapsed": 5.2,
+  "raw": [
+   {
+    "counts": {
+     "ok": 2718,
+     "already-exists": 58,
+     "race-detected": 32,
+     "not-found": 191,
+     "hard-link": 1
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: already exists",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3165246/f.txt changed while it was opened)",
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9c5tpi34/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3068,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.3,
+   "unlinked": 3068
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 2610, 'already-exists': 57, 'not-found': 306, 'race-detected': 26, 'hard-link': 1} {\"already-exists\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3177064/f.txt changed while it was opened)\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h",
+   "attacker: {'swaps': 3076, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.1, 'unlinked': 3076, 'relinked': 3072} driver 5.81s"
+  ],
+  "elapsed": 5.81,
+  "raw": [
+   {
+    "counts": {
+     "ok": 2610,
+     "already-exists": 57,
+     "not-found": 306,
+     "race-detected": 26,
+     "hard-link": 1
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3177064/f.txt changed while it was opened)",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-n9e7h4i4/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3076,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.1,
+   "unlinked": 3076,
+   "relinked": 3072
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 186, 'already-exists': 81, 'ok': 2704, 'race-detected': 26, 'hard-link': 3} {\"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: not found\", \"already-exists\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: already exists\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3188774/f.txt changed while it was opened)\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97t",
+   "attacker: {'swaps': 5368, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.2, 'unlinked': 5368} driver 8.54s"
+  ],
+  "elapsed": 8.54,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 186,
+     "already-exists": 81,
+     "ok": 2704,
+     "race-detected": 26,
+     "hard-link": 3
+    },
+    "msgs": {
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: not found",
+     "already-exists": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: already exists",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3188774/f.txt changed while it was opened)",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fa97tlpf/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 5368,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.2,
+   "unlinked": 5368
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 60, 'ok': 2667, 'race-detected': 27, 'not-found': 241, 'hard-link': 5} {\"already-exists\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: already exists\", \"race-detected\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3203971/f.txt changed while it was opened)\", \"not-found\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3le",
+   "attacker: {'swaps': 3610, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.6, 'unlinked': 3610, 'relinked': 3606} driver 7.25s"
+  ],
+  "elapsed": 7.25,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 60,
+     "ok": 2667,
+     "race-detected": 27,
+     "not-found": 241,
+     "hard-link": 5
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: already exists",
+     "race-detected": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: the file system changed between check and use (/.vol/16777231/3203971/f.txt changed while it was opened)",
+     "not-found": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3z3lewdb/root/t/sub/f.txt: in-place change of a file with several hard links"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3610,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.6,
+   "unlinked": 3610,
+   "relinked": 3606
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 2943, 'ok': 39, 'race-detected': 18} {\"already-exists\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ergj6le3/root/t/sub/f.txt: already exists\", \"race-detected\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ergj6le3/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)\"}",
+   "attacker: {'swaps': 5846, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.9, 'unlinked': 5846} driver 6.57s"
+  ],
+  "elapsed": 6.57,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 2943,
+     "ok": 39,
+     "race-detected": 18
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ergj6le3/root/t/sub/f.txt: already exists",
+     "race-detected": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ergj6le3/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 5846,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.9,
+   "unlinked": 5846
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 256, 'already-exists': 2740, 'race-detected': 4} {\"already-exists\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-pim2khs4/root/t/sub/f.txt: already exists\", \"race-detected\": \"fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-pim2khs4/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)\"}",
+   "attacker: {'swaps': 3422, 'blocked': 0, 'iterations_checked': 3001, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.1, 'unlinked': 3399, 'relinked': 3235} driver 7.45s"
+  ],
+  "elapsed": 7.45,
+  "raw": [
+   {
+    "counts": {
+     "ok": 256,
+     "already-exists": 2740,
+     "race-detected": 4
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-pim2khs4/root/t/sub/f.txt: already exists",
+     "race-detected": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-pim2khs4/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)"
+    },
+    "iterations": 3000
+   }
+  ],
+  "attacker": {
+   "swaps": 3422,
+   "blocked": 0,
+   "iterations_checked": 3001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.1,
+   "unlinked": 3399,
+   "relinked": 3235
+  }
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/folder-not-writable",
+  "lang": "node",
+  "fails": [
+   "step 0 write /A/f.txt: expected ok, got io-error fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-62bgkshw/A/f.txt: I/O error: EACCES: permission denied, open '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-62bgkshw/A/.f.txt.bak.fsguard-4612173c84ae.tmp'",
+   "step 1 read /A/f.txt.bak: expected content='one', got 'old'",
+   "content of A/f.txt is 'one', expected 'two'",
+   "content of A/f.txt.bak is 'old', expected 'one'"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-62bgkshw/A/f.txt: I/O error: EACCES: permission denied, open '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-62bgkshw/A/.f.txt.bak.fsguard-4612173c84ae.tmp'"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "old"
+    }
+   }
+  ]
+ }
+]

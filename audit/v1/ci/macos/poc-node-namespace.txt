@@ -1,0 +1,20 @@
+safe   delete_file (unlink after the last check): guard returned race-detected: fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-7iC5Q8/root/t/sub/f.txt: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-7iC5Q8/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (unlink of a file inside sub): guard returned race-detected: fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-OqvMSz/root/t: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-OqvMSz/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (rmdir of an emptied subfolder): guard returned race-detected: fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-1gVNQg/root/t: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-1gVNQg/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_dir (rmdir after the last check): guard returned race-detected: fsguard: delete_dir /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-A3Hnrh/root/t/sub/e: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-A3Hnrh/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, destination parent swapped (overwrite): guard returned race-detected: fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-ZVgOc5/root/t/src.txt: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-ZVgOc5/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, source parent swapped: guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   create_dir: guard returned race-detected: fsguard: create_dir /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-02bdmA/root/t/sub/nd: the file system changed between check and use (the new directory disappeared)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (create, non-atomic): guard returned race-detected: fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-J1XukY/root/t/sub/new.txt: a link appeared between check and use
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (atomic, commit rename): guard returned race-detected: fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-n1xduQ/root/t/sub/f.txt: the file system changed between check and use (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-audit-n1xduQ/root/t/sub changed)
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   copy (destination commit rename): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}

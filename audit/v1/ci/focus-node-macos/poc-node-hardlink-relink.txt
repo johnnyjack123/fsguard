@@ -1,0 +1,16 @@
+node v24.24.0 darwin-arm64
+safe   existing appendSync: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing append: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing writeSync atomic:false: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing openSync a: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing openSync w: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing openSync r+: guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing open r+ (async): guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   existing open a (async): guard race-detected; decoy "DECOY"; attacker swap:ok unlink:ok fstat:nlink=1 relink:ok
+safe   missing appendSync: guard already-exists; decoy "DECOY"; attacker swap:ok
+safe   missing append: guard already-exists; decoy "DECOY"; attacker swap:ok
+safe   missing writeSync atomic:false: guard already-exists; decoy "DECOY"; attacker swap:ok
+safe   missing openSync a: guard already-exists; decoy "DECOY"; attacker swap:ok
+safe   missing openSync w: guard already-exists; decoy "DECOY"; attacker swap:ok
+safe   missing open a (async): guard already-exists; decoy "DECOY"; attacker swap:ok
+escapes: 0

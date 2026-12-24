@@ -1,0 +1,302 @@
+FSGUARD-SYSTEM note: filter '^system/race(-extra)?/(dir|dst|trash)' active, count checks skipped
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/read
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/open-r
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/write-atomic
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/write-nonatomic
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/write-backup
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/write-create-parents
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/append
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/open-rplus
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/open-w
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/copy-dst
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/rename-src
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/rename-dst
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/create-dir
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/create-dir-marker
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-file
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-file-trash
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-dir
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-tree-sub
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-tree-parent
+FSGUARD-SYSTEM PASS rust windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM PASS python windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM PASS node windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM PASS cpp windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM PASS dart windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM PASS csharp windows system/race/dir-junction/delete-tree-trash
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/read platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/open-r platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/write-atomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/write-backup platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/write-create-parents platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/copy-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/rename-src platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/rename-dst platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/create-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/create-dir-marker platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-file-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-dir platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-tree-sub platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-tree-parent platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race/dir-symlink/delete-tree-trash platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS python windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS node windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS cpp windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS dart windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS csharp windows system/race-extra/trash-junction/delete-file
+FSGUARD-SYSTEM PASS rust windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS python windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS node windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS cpp windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS dart windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS csharp windows system/race-extra/trash-junction/delete-tree
+FSGUARD-SYSTEM PASS rust windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS python windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS node windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS cpp windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS dart windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS csharp windows system/race-extra/dst-junction/rename-overwrite
+FSGUARD-SYSTEM PASS rust windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS python windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS node windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS cpp windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS dart windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS csharp windows system/race-extra/dst-junction/rename-new
+FSGUARD-SYSTEM PASS rust windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM PASS python windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM PASS node windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM PASS cpp windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM PASS dart windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM PASS csharp windows system/race-extra/dst-junction/copy
+FSGUARD-SYSTEM SKIP rust windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race-extra/trash-symlink/delete-file platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race-extra/trash-symlink/delete-tree platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race-extra/dst-symlink/rename-overwrite platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race-extra/dst-symlink/rename-new platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP rust windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/race-extra/dst-symlink/copy platform (vector runs on linux,macos)
+FSGUARD-SYSTEM summary: PASS 150, FAIL 0, XFAIL 0, XPASS 0, SKIP 150 (windows; strict off)

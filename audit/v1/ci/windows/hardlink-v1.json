@@ -1,0 +1,1364 @@
+[
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 96, 'io-error': 51, 'not-found': 4, 'ok': 124, 'race-detected': 25} {\"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-yd2uckcg\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-yd2uckcg\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)\", \"not-found\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-yd2uckcg\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified. (os error 2)\", \"race-",
+   "attacker: {'swaps': 184, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.6, 'unlinked': 184, 'relinked': 184} driver 1.34s"
+  ],
+  "elapsed": 1.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 96,
+     "io-error": 51,
+     "not-found": 4,
+     "ok": 124,
+     "race-detected": 25
+    },
+    "iterations": 300,
+    "msgs": {
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-yd2uckcg\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-yd2uckcg\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)",
+     "not-found": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-yd2uckcg\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (os error 2)",
+     "race-detected": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-yd2uckcg\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 184,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.6,
+   "unlinked": 184,
+   "relinked": 184
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'ok': 135, 'already-exists': 104, 'not-found': 17, 'hard-link': 42, 'io-error': 2} {\"already-exists\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a4utaef7\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"not-found\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a4utaef7\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a4utaef7\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a4utaef7\\\\root\\\\t\\\\sub\\\\f.txt: I/O error\"}",
+   "attacker: {'swaps': 307, 'blocked': 39, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.7, 'unlinked': 307, 'relinked': 241} driver 1.56s"
+  ],
+  "elapsed": 1.56,
+  "raw": [
+   {
+    "counts": {
+     "ok": 135,
+     "already-exists": 104,
+     "not-found": 17,
+     "hard-link": 42,
+     "io-error": 2
+    },
+    "msgs": {
+     "already-exists": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a4utaef7\\root\\t\\sub\\f.txt: already exists",
+     "not-found": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a4utaef7\\root\\t\\sub\\f.txt: not found",
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a4utaef7\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a4utaef7\\root\\t\\sub\\f.txt: I/O error"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 307,
+   "blocked": 39,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.7,
+   "unlinked": 307,
+   "relinked": 241
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'ok': 195, 'hard-link': 20, 'link-in-path': 11, 'already-exists': 73, 'io-error': 1} {\"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-x1z35buq\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links\", \"link-in-path\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-x1z35buq\\\\root\\\\t\\\\sub\\\\f.txt: the last component is a link\", \"already-exists\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-x1z35buq\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-x1z35buq\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: EPERM",
+   "attacker: {'swaps': 380, 'blocked': 9, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.3, 'unlinked': 380, 'relinked': 206} driver 4.69s"
+  ],
+  "elapsed": 4.69,
+  "raw": [
+   {
+    "counts": {
+     "ok": 195,
+     "hard-link": 20,
+     "link-in-path": 11,
+     "already-exists": 73,
+     "io-error": 1
+    },
+    "msgs": {
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-x1z35buq\\root\\t\\sub\\f.txt: in-place change of a file with several hard links",
+     "link-in-path": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-x1z35buq\\root\\t\\sub\\f.txt: the last component is a link",
+     "already-exists": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-x1z35buq\\root\\t\\sub\\f.txt: already exists",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-x1z35buq\\root\\t\\sub\\f.txt: I/O error: EPERM: operation not permitted, open 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-x1z35buq\\root\\t\\sub\\f.txt'"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 380,
+   "blocked": 9,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.3,
+   "unlinked": 380,
+   "relinked": 206
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 100, 'io-error': 30, 'not-found': 1, 'ok': 162, 'race-detected': 7} {\"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-8n1y7t4_\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-8n1y7t4_\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process.\", \"not-found\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-8n1y7t4_\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified.\", \"race-detected\": \"fsguard: append",
+   "attacker: {'swaps': 142, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.5, 'unlinked': 142, 'relinked': 142} driver 4.2s"
+  ],
+  "elapsed": 4.2,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 100,
+     "io-error": 30,
+     "not-found": 1,
+     "ok": 162,
+     "race-detected": 7
+    },
+    "msgs": {
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8n1y7t4_\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8n1y7t4_\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process.",
+     "not-found": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8n1y7t4_\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified.",
+     "race-detected": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8n1y7t4_\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 142,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.5,
+   "unlinked": 142,
+   "relinked": 142
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 9, 'ok': 66, 'already-exists': 222, 'not-found': 2, 'io-error': 1} {\"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-pwx82_6h\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-pwx82_6h\\\\root\\\\t\\\\sub\\\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)\", \"not-found\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-pwx82_6h\\\\root\\\\t\\\\sub\\\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\",
+   "attacker: {'swaps': 253, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 15.3, 'unlinked': 253, 'relinked': 242} driver 1.38s"
+  ],
+  "elapsed": 1.38,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 9,
+     "ok": 66,
+     "already-exists": 222,
+     "not-found": 2,
+     "io-error": 1
+    },
+    "msgs": {
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pwx82_6h\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pwx82_6h\\root\\t\\sub\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)",
+     "not-found": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pwx82_6h\\root\\t\\sub\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pwx82_6h\\root\\t\\sub\\f.txt: I/O error (NTSTATUS 0xc0000056, Windows error 5)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 253,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 15.3,
+   "unlinked": 253,
+   "relinked": 242
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 65, 'hard-link': 151, 'io-error': 15, 'not-found': 2, 'ok': 67} {\"already-exists\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-e3jup5su\\\\root\\\\t\\\\sub\\\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]\", \"hard-link\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-e3jup5su\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: append C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-e3jup5su\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: Access is denied. (C:\\\\Users\\\\runneradmin\\\\App",
+   "attacker: {'swaps': 406, 'blocked': 64, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 4.6, 'unlinked': 406, 'relinked': 380} driver 3.06s"
+  ],
+  "elapsed": 3.06,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 65,
+     "hard-link": 151,
+     "io-error": 15,
+     "not-found": 2,
+     "ok": 67
+    },
+    "msgs": {
+     "already-exists": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-e3jup5su\\root\\t\\sub\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]",
+     "hard-link": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-e3jup5su\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "io-error": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-e3jup5su\\root\\t\\sub\\f.txt: I/O error: Access is denied. (C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-e3jup5su\\root\\t\\sub\\f.txt) [io-error]",
+     "not-found": "fsguard: append C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-e3jup5su\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (f.txt) [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 406,
+   "blocked": 64,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 4.6,
+   "unlinked": 406,
+   "relinked": 380
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 103, 'io-error': 24, 'not-found': 2, 'ok': 167, 'race-detected': 4} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-jncuopll\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-jncuopll\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-jncuopll\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified. (os error 2)\", \"race-det",
+   "attacker: {'swaps': 135, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.8, 'unlinked': 135, 'relinked': 135} driver 1.47s"
+  ],
+  "elapsed": 1.47,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 103,
+     "io-error": 24,
+     "not-found": 2,
+     "ok": 167,
+     "race-detected": 4
+    },
+    "iterations": 300,
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-jncuopll\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-jncuopll\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-jncuopll\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (os error 2)",
+     "race-detected": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-jncuopll\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 135,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.8,
+   "unlinked": 135,
+   "relinked": 135
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 50, 'already-exists': 6, 'not-found': 160, 'ok': 66, 'io-error': 18} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f3t3z9ga\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f3t3z9ga\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f3t3z9ga\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f3t3z9ga\\\\root\\\\t\\\\sub\\\\f.txt: I/O error\"}",
+   "attacker: {'swaps': 351, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.0, 'unlinked': 351, 'relinked': 293} driver 1.01s"
+  ],
+  "elapsed": 1.01,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 50,
+     "already-exists": 6,
+     "not-found": 160,
+     "ok": 66,
+     "io-error": 18
+    },
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f3t3z9ga\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f3t3z9ga\\root\\t\\sub\\f.txt: already exists",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f3t3z9ga\\root\\t\\sub\\f.txt: not found",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f3t3z9ga\\root\\t\\sub\\f.txt: I/O error"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 351,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.0,
+   "unlinked": 351,
+   "relinked": 293
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 96, 'hard-link': 50, 'ok': 152, 'link-in-path': 2} {\"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-p7s8ldx6\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-p7s8ldx6\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links\", \"link-in-path\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-p7s8ldx6\\\\root\\\\t\\\\sub\\\\f.txt: the last component is a link\"}",
+   "attacker: {'swaps': 358, 'blocked': 8, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.5, 'unlinked': 358, 'relinked': 228} driver 4.58s"
+  ],
+  "elapsed": 4.58,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 96,
+     "hard-link": 50,
+     "ok": 152,
+     "link-in-path": 2
+    },
+    "msgs": {
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-p7s8ldx6\\root\\t\\sub\\f.txt: already exists",
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-p7s8ldx6\\root\\t\\sub\\f.txt: in-place change of a file with several hard links",
+     "link-in-path": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-p7s8ldx6\\root\\t\\sub\\f.txt: the last component is a link"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 358,
+   "blocked": 8,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.5,
+   "unlinked": 358,
+   "relinked": 228
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 74, 'io-error': 29, 'not-found': 3, 'ok': 183, 'race-detected': 11} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-08mmw8x4\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-08mmw8x4\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process.\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-08mmw8x4\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified.\", \"race-detected\": \"fsguard: write C:\\",
+   "attacker: {'swaps': 119, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 33.8, 'unlinked': 119, 'relinked': 119} driver 4.16s"
+  ],
+  "elapsed": 4.16,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 74,
+     "io-error": 29,
+     "not-found": 3,
+     "ok": 183,
+     "race-detected": 11
+    },
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-08mmw8x4\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-08mmw8x4\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process.",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-08mmw8x4\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified.",
+     "race-detected": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-08mmw8x4\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 119,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 33.8,
+   "unlinked": 119,
+   "relinked": 119
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 204, 'already-exists': 30, 'ok': 55, 'not-found': 2, 'io-error': 9} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-vfwo10nn\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-vfwo10nn\\\\root\\\\t\\\\sub\\\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-vfwo10nn\\\\root\\\\t\\\\sub\\\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp",
+   "attacker: {'swaps': 245, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 4.9, 'unlinked': 245, 'relinked': 245} driver 1.7s"
+  ],
+  "elapsed": 1.7,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 204,
+     "already-exists": 30,
+     "ok": 55,
+     "not-found": 2,
+     "io-error": 9
+    },
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-vfwo10nn\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-vfwo10nn\\root\\t\\sub\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-vfwo10nn\\root\\t\\sub\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-vfwo10nn\\root\\t\\sub\\f.txt: I/O error (NTSTATUS 0xc0000043, Windows error 32)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 245,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 4.9,
+   "unlinked": 245,
+   "relinked": 245
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 10, 'hard-link': 200, 'io-error': 39, 'not-found': 7, 'ok': 44} {\"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-piq2wpdm\\\\root\\\\t\\\\sub\\\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]\", \"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-piq2wpdm\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-piq2wpdm\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is ",
+   "attacker: {'swaps': 305, 'blocked': 101, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.5, 'unlinked': 305, 'relinked': 295} driver 1.55s"
+  ],
+  "elapsed": 1.55,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 10,
+     "hard-link": 200,
+     "io-error": 39,
+     "not-found": 7,
+     "ok": 44
+    },
+    "msgs": {
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-piq2wpdm\\root\\t\\sub\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]",
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-piq2wpdm\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-piq2wpdm\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (f.txt) [io-error]",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-piq2wpdm\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (f.txt) [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 305,
+   "blocked": 101,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.5,
+   "unlinked": 305,
+   "relinked": 295
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 292, 'race-detected': 8} {\"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-xlj13rxi\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"race-detected\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-xlj13rxi\\\\root\\\\t\\\\sub\\\\f.txt: the file system changed between check and use: the opened object is not at the checked path\"}",
+   "attacker: {'swaps': 301, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.9, 'unlinked': 301, 'relinked': 301} driver 0.78s"
+  ],
+  "elapsed": 0.78,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 292,
+     "race-detected": 8
+    },
+    "iterations": 300,
+    "msgs": {
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-xlj13rxi\\root\\t\\sub\\f.txt: not found",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-xlj13rxi\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 301,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.9,
+   "unlinked": 301,
+   "relinked": 301
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 281, 'hard-link': 19} {\"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-pkmhcomj\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-pkmhcomj\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 310, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.0, 'unlinked': 310, 'relinked': 310} driver 0.86s"
+  ],
+  "elapsed": 0.86,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 281,
+     "hard-link": 19
+    },
+    "msgs": {
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pkmhcomj\\root\\t\\sub\\f.txt: not found",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-pkmhcomj\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 310,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.0,
+   "unlinked": 310,
+   "relinked": 310
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 18, 'not-found': 279, 'link-in-path': 3} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l7iu_rir\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l7iu_rir\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"link-in-path\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l7iu_rir\\\\root\\\\t\\\\sub\\\\f.txt: the last component is a link\"}",
+   "attacker: {'swaps': 310, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 122.1, 'unlinked': 310, 'relinked': 310} driver 4.41s"
+  ],
+  "elapsed": 4.41,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 18,
+     "not-found": 279,
+     "link-in-path": 3
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l7iu_rir\\root\\t\\sub\\f.txt: in-place change of a file with several hard links",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l7iu_rir\\root\\t\\sub\\f.txt: not found",
+     "link-in-path": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l7iu_rir\\root\\t\\sub\\f.txt: the last component is a link"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 310,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 122.1,
+   "unlinked": 310,
+   "relinked": 310
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 1, 'not-found': 296, 'race-detected': 3} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-rcesw8nq\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-rcesw8nq\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"race-detected\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-rcesw8nq\\\\root\\\\t\\\\sub\\\\f.txt: the file system changed between check and use: the opened object is not at the checked path\"}",
+   "attacker: {'swaps': 301, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.9, 'unlinked': 301, 'relinked': 301} driver 4.08s"
+  ],
+  "elapsed": 4.08,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 1,
+     "not-found": 296,
+     "race-detected": 3
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-rcesw8nq\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-rcesw8nq\\root\\t\\sub\\f.txt: not found",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-rcesw8nq\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 301,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.9,
+   "unlinked": 301,
+   "relinked": 301
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 298, 'hard-link': 2} {\"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-8syvtq61\\\\root\\\\t\\\\sub\\\\f.txt: not found\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-8syvtq61\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 302, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.3, 'unlinked': 302, 'relinked': 302} driver 0.78s"
+  ],
+  "elapsed": 0.78,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 298,
+     "hard-link": 2
+    },
+    "msgs": {
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8syvtq61\\root\\t\\sub\\f.txt: not found",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-8syvtq61\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 302,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.3,
+   "unlinked": 302,
+   "relinked": 302
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 181, 'io-error': 4, 'not-found': 115} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-w82307m5\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-w82307m5\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: Access is denied. (C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-w82307m5\\\\root\\\\t\\\\sub\\\\f.txt) [io-error]\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-w82307m5\\\\root\\\\t\\\\sub\\\\f.txt: not found: not found [not-fo",
+   "attacker: {'swaps': 336, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.2, 'unlinked': 336, 'relinked': 336} driver 1.38s"
+  ],
+  "elapsed": 1.38,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 181,
+     "io-error": 4,
+     "not-found": 115
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-w82307m5\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-w82307m5\\root\\t\\sub\\f.txt: I/O error: Access is denied. (C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-w82307m5\\root\\t\\sub\\f.txt) [io-error]",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-w82307m5\\root\\t\\sub\\f.txt: not found: not found [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 336,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.2,
+   "unlinked": 336,
+   "relinked": 336
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 80, 'io-error': 23, 'not-found': 3, 'ok': 183, 'race-detected': 11} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5fnqw4hi\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5fnqw4hi\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5fnqw4hi\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified. (os error 2)\", \"race-detect",
+   "attacker: {'swaps': 121, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 57.5, 'unlinked': 121, 'relinked': 121} driver 1.38s"
+  ],
+  "elapsed": 1.38,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 80,
+     "io-error": 23,
+     "not-found": 3,
+     "ok": 183,
+     "race-detected": 11
+    },
+    "iterations": 300,
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5fnqw4hi\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5fnqw4hi\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5fnqw4hi\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (os error 2)",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5fnqw4hi\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 121,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 57.5,
+   "unlinked": 121,
+   "relinked": 121
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 25, 'already-exists': 19, 'ok': 252, 'io-error': 4} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-hb9tix__\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-hb9tix__\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-hb9tix__\\\\root\\\\t\\\\sub\\\\f.txt: I/O error\"}",
+   "attacker: {'swaps': 355, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.8, 'unlinked': 355, 'relinked': 107} driver 1.02s"
+  ],
+  "elapsed": 1.02,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 25,
+     "already-exists": 19,
+     "ok": 252,
+     "io-error": 4
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-hb9tix__\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-hb9tix__\\root\\t\\sub\\f.txt: already exists",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-hb9tix__\\root\\t\\sub\\f.txt: I/O error"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 355,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.8,
+   "unlinked": 355,
+   "relinked": 107
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 12, 'already-exists': 60, 'ok': 225, 'link-in-path': 3} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dxz5tyug\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links\", \"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dxz5tyug\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"link-in-path\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dxz5tyug\\\\root\\\\t\\\\sub\\\\f.txt: the last component is a link\"}",
+   "attacker: {'swaps': 390, 'blocked': 8, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.1, 'unlinked': 390, 'relinked': 182} driver 4.44s"
+  ],
+  "elapsed": 4.44,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 12,
+     "already-exists": 60,
+     "ok": 225,
+     "link-in-path": 3
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dxz5tyug\\root\\t\\sub\\f.txt: in-place change of a file with several hard links",
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dxz5tyug\\root\\t\\sub\\f.txt: already exists",
+     "link-in-path": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dxz5tyug\\root\\t\\sub\\f.txt: the last component is a link"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 390,
+   "blocked": 8,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.1,
+   "unlinked": 390,
+   "relinked": 182
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 86, 'io-error': 24, 'not-found': 2, 'ok': 175, 'race-detected': 13} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5359uu13\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5359uu13\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process.\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5359uu13\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified.\", \"race-detected\": \"fsguard: open C:\\\\Use",
+   "attacker: {'swaps': 126, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.1, 'unlinked': 126, 'relinked': 126} driver 4.09s"
+  ],
+  "elapsed": 4.09,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 86,
+     "io-error": 24,
+     "not-found": 2,
+     "ok": 175,
+     "race-detected": 13
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5359uu13\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5359uu13\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process.",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5359uu13\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified.",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5359uu13\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 126,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.1,
+   "unlinked": 126,
+   "relinked": 126
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 48, 'already-exists': 239, 'hard-link': 5, 'not-found': 4, 'io-error': 4} {\"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-wrkyqo1q\\\\root\\\\t\\\\sub\\\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-wrkyqo1q\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-wrkyqo1q\\\\root\\\\t\\\\sub\\\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fs",
+   "attacker: {'swaps': 259, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.6, 'unlinked': 259, 'relinked': 256} driver 1.48s"
+  ],
+  "elapsed": 1.48,
+  "raw": [
+   {
+    "counts": {
+     "ok": 48,
+     "already-exists": 239,
+     "hard-link": 5,
+     "not-found": 4,
+     "io-error": 4
+    },
+    "msgs": {
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-wrkyqo1q\\root\\t\\sub\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-wrkyqo1q\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-wrkyqo1q\\root\\t\\sub\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-wrkyqo1q\\root\\t\\sub\\f.txt: I/O error (NTSTATUS 0xc0000056, Windows error 5)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 259,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.6,
+   "unlinked": 259,
+   "relinked": 256
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 49, 'hard-link': 199, 'io-error': 12, 'not-found': 2, 'ok': 38} {\"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-o_llzxt3\\\\root\\\\t\\\\sub\\\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-o_llzxt3\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-o_llzxt3\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: Access is denied. (C:\\\\Users\\\\runneradmin\\\\AppData\\\\",
+   "attacker: {'swaps': 336, 'blocked': 12, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 4.1, 'unlinked': 336, 'relinked': 321} driver 1.48s"
+  ],
+  "elapsed": 1.48,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 49,
+     "hard-link": 199,
+     "io-error": 12,
+     "not-found": 2,
+     "ok": 38
+    },
+    "msgs": {
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-o_llzxt3\\root\\t\\sub\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-o_llzxt3\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-o_llzxt3\\root\\t\\sub\\f.txt: I/O error: Access is denied. (C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-o_llzxt3\\root\\t\\sub\\f.txt) [io-error]",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-o_llzxt3\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (f.txt) [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 336,
+   "blocked": 12,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 4.1,
+   "unlinked": 336,
+   "relinked": 321
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 79, 'io-error': 20, 'ok': 197, 'race-detected': 4} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-1xs7m_p7\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-1xs7m_p7\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)\", \"race-detected\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-1xs7m_p7\\\\root\\\\t\\\\sub\\\\f.txt: the file system changed between check and use: the opened object is not at th",
+   "attacker: {'swaps': 106, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.1, 'unlinked': 106, 'relinked': 105} driver 1.45s"
+  ],
+  "elapsed": 1.45,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 79,
+     "io-error": 20,
+     "ok": 197,
+     "race-detected": 4
+    },
+    "iterations": 300,
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-1xs7m_p7\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-1xs7m_p7\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (os error 32)",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-1xs7m_p7\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 106,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.1,
+   "unlinked": 106,
+   "relinked": 105
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 263, 'already-exists': 13, 'hard-link': 19, 'io-error': 5} {\"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-9lgahr4t\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-9lgahr4t\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links (2 links)\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-9lgahr4t\\\\root\\\\t\\\\sub\\\\f.txt: I/O error\"}",
+   "attacker: {'swaps': 352, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.8, 'unlinked': 352, 'relinked': 94} driver 1.02s"
+  ],
+  "elapsed": 1.02,
+  "raw": [
+   {
+    "counts": {
+     "ok": 263,
+     "already-exists": 13,
+     "hard-link": 19,
+     "io-error": 5
+    },
+    "msgs": {
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-9lgahr4t\\root\\t\\sub\\f.txt: already exists",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-9lgahr4t\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-9lgahr4t\\root\\t\\sub\\f.txt: I/O error"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 352,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.8,
+   "unlinked": 352,
+   "relinked": 94
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 222, 'hard-link': 14, 'already-exists': 60, 'link-in-path': 3, 'not-found': 1} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-4kh7p5ku\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links\", \"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-4kh7p5ku\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"link-in-path\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-4kh7p5ku\\\\root\\\\t\\\\sub\\\\f.txt: the last component is a link\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-4kh7p5ku\\\\root\\\\t\\\\sub\\\\f.txt: not found\"}",
+   "attacker: {'swaps': 405, 'blocked': 9, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 65.0, 'unlinked': 405, 'relinked': 196} driver 4.42s"
+  ],
+  "elapsed": 4.42,
+  "raw": [
+   {
+    "counts": {
+     "ok": 222,
+     "hard-link": 14,
+     "already-exists": 60,
+     "link-in-path": 3,
+     "not-found": 1
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-4kh7p5ku\\root\\t\\sub\\f.txt: in-place change of a file with several hard links",
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-4kh7p5ku\\root\\t\\sub\\f.txt: already exists",
+     "link-in-path": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-4kh7p5ku\\root\\t\\sub\\f.txt: the last component is a link",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-4kh7p5ku\\root\\t\\sub\\f.txt: not found"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 405,
+   "blocked": 9,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 65.0,
+   "unlinked": 405,
+   "relinked": 196
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 78, 'io-error': 36, 'not-found': 1, 'ok': 176, 'race-detected': 9} {\"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-umxabwzu\\\\root\\\\t\\\\sub\\\\f.txt: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-umxabwzu\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is being used by another process.\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-umxabwzu\\\\root\\\\t\\\\sub\\\\f.txt: not found: The system cannot find the file specified.\", \"race-detected\": \"fsguard: open C:\\\\Use",
+   "attacker: {'swaps': 126, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.8, 'unlinked': 126, 'relinked': 126} driver 4.09s"
+  ],
+  "elapsed": 4.09,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 78,
+     "io-error": 36,
+     "not-found": 1,
+     "ok": 176,
+     "race-detected": 9
+    },
+    "msgs": {
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-umxabwzu\\root\\t\\sub\\f.txt: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-umxabwzu\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process.",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-umxabwzu\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified.",
+     "race-detected": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-umxabwzu\\root\\t\\sub\\f.txt: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 126,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.8,
+   "unlinked": 126,
+   "relinked": 126
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 247, 'io-error': 3, 'ok': 47, 'not-found': 1, 'hard-link': 2} {\"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a0e4nd3p\\\\root\\\\t\\\\sub\\\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a0e4nd3p\\\\root\\\\t\\\\sub\\\\f.txt: I/O error (NTSTATUS 0xc0000056, Windows error 5)\", \"not-found\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-a0e4nd3p\\\\root\\\\t\\\\sub\\\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-syste",
+   "attacker: {'swaps': 259, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.3, 'unlinked': 259, 'relinked': 257} driver 1.41s"
+  ],
+  "elapsed": 1.41,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 247,
+     "io-error": 3,
+     "ok": 47,
+     "not-found": 1,
+     "hard-link": 2
+    },
+    "msgs": {
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a0e4nd3p\\root\\t\\sub\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a0e4nd3p\\root\\t\\sub\\f.txt: I/O error (NTSTATUS 0xc0000056, Windows error 5)",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a0e4nd3p\\root\\t\\sub\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-a0e4nd3p\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 259,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.3,
+   "unlinked": 259,
+   "relinked": 257
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 71, 'hard-link': 159, 'io-error': 13, 'not-found': 2, 'ok': 55} {\"already-exists\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-eiwozfvx\\\\root\\\\t\\\\sub\\\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]\", \"hard-link\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-eiwozfvx\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: open C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-eiwozfvx\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: The process cannot access the file because it is bei",
+   "attacker: {'swaps': 315, 'blocked': 29, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.9, 'unlinked': 315, 'relinked': 304} driver 1.73s"
+  ],
+  "elapsed": 1.73,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 71,
+     "hard-link": 159,
+     "io-error": 13,
+     "not-found": 2,
+     "ok": 55
+    },
+    "msgs": {
+     "already-exists": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-eiwozfvx\\root\\t\\sub\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt) [already-exists]",
+     "hard-link": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-eiwozfvx\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "io-error": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-eiwozfvx\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (f.txt) [io-error]",
+     "not-found": "fsguard: open C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-eiwozfvx\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (f.txt) [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 315,
+   "blocked": 29,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.9,
+   "unlinked": 315,
+   "relinked": 304
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 63, 'io-error': 11, 'ok': 168, 'race-detected': 58} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l2q1r5xj\\\\root\\\\t\\\\sub\\\\f.txt.bak: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l2q1r5xj\\\\root\\\\t\\\\sub\\\\f.txt.bak: I/O error: The process cannot access the file because it is being used by another process. (os error 32)\", \"race-detected\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-l2q1r5xj\\\\root\\\\t\\\\sub\\\\f.txt.bak: the file system changed between check and use: the opened obje",
+   "attacker: {'swaps': 358, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.3, 'unlinked': 358, 'relinked': 242} driver 1.92s"
+  ],
+  "elapsed": 1.92,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 63,
+     "io-error": 11,
+     "ok": 168,
+     "race-detected": 58
+    },
+    "iterations": 300,
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l2q1r5xj\\root\\t\\sub\\f.txt.bak: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l2q1r5xj\\root\\t\\sub\\f.txt.bak: I/O error: The process cannot access the file because it is being used by another process. (os error 32)",
+     "race-detected": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-l2q1r5xj\\root\\t\\sub\\f.txt.bak: the file system changed between check and use: the opened object is not at the checked path"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 358,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.3,
+   "unlinked": 358,
+   "relinked": 242
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 83, 'ok': 203, 'io-error': 11, 'not-found': 3} {\"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5xe8k7ku\\\\root\\\\t\\\\sub\\\\f.txt: already exists\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5xe8k7ku\\\\root\\\\t\\\\sub\\\\f.txt: I/O error\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-5xe8k7ku\\\\root\\\\t\\\\sub\\\\f.txt: not found\"}",
+   "attacker: {'swaps': 412, 'blocked': 9756, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 2.8, 'unlinked': 412, 'relinked': 409} driver 3.19s"
+  ],
+  "elapsed": 3.19,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 83,
+     "ok": 203,
+     "io-error": 11,
+     "not-found": 3
+    },
+    "msgs": {
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5xe8k7ku\\root\\t\\sub\\f.txt: already exists",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5xe8k7ku\\root\\t\\sub\\f.txt: I/O error",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-5xe8k7ku\\root\\t\\sub\\f.txt: not found"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 412,
+   "blocked": 9756,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 2.8,
+   "unlinked": 412,
+   "relinked": 409
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'io-error': 7, 'link-in-path': 92, 'already-exists': 117, 'ok': 84} {\"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-0lukaf0s\\\\root\\\\t\\\\sub\\\\f.txt: I/O error: EPERM: operation not permitted, rename 'C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-0lukaf0s\\\\root\\\\t\\\\sub\\\\.f.txt.bak.fsguard-06ab85c1b351.tmp' -> 'C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-0lukaf0s\\\\root\\\\t\\\\sub\\\\f.txt.bak'\", \"link-in-path\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-0lukaf0s\\\\root\\\\t\\\\sub\\\\f.txt.bak: the last component is a link\", \"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER",
+   "attacker: {'swaps': 785, 'blocked': 9, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.1, 'unlinked': 783, 'relinked': 752} driver 5.86s"
+  ],
+  "elapsed": 5.86,
+  "raw": [
+   {
+    "counts": {
+     "io-error": 7,
+     "link-in-path": 92,
+     "already-exists": 117,
+     "ok": 84
+    },
+    "msgs": {
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-0lukaf0s\\root\\t\\sub\\f.txt: I/O error: EPERM: operation not permitted, rename 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-0lukaf0s\\root\\t\\sub\\.f.txt.bak.fsguard-06ab85c1b351.tmp' -> 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fsguard-system-0lukaf0s\\root\\t\\sub\\f.txt.bak'",
+     "link-in-path": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-0lukaf0s\\root\\t\\sub\\f.txt.bak: the last component is a link",
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-0lukaf0s\\root\\t\\sub\\f.txt: already exists"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 785,
+   "blocked": 9,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.1,
+   "unlinked": 783,
+   "relinked": 752
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 57, 'io-error': 16, 'ok': 143, 'race-detected': 84} {\"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dyug2t93\\\\root\\\\t\\\\sub\\\\f.txt.bak: file has several hard links; in-place modification refused\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dyug2t93\\\\root\\\\t\\\\sub\\\\f.txt.bak: I/O error: The process cannot access the file because it is being used by another process.\", \"race-detected\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-dyug2t93\\\\root\\\\t\\\\sub\\\\f.txt.bak: the file system changed between check and use: the opened object is not at t",
+   "attacker: {'swaps': 329, 'blocked': 0, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 1.2, 'unlinked': 329, 'relinked': 238} driver 4.27s"
+  ],
+  "elapsed": 4.27,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 57,
+     "io-error": 16,
+     "ok": 143,
+     "race-detected": 84
+    },
+    "msgs": {
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dyug2t93\\root\\t\\sub\\f.txt.bak: file has several hard links; in-place modification refused",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dyug2t93\\root\\t\\sub\\f.txt.bak: I/O error: The process cannot access the file because it is being used by another process.",
+     "race-detected": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-dyug2t93\\root\\t\\sub\\f.txt.bak: the file system changed between check and use: the opened object is not at the checked path"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 329,
+   "blocked": 0,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 1.2,
+   "unlinked": 329,
+   "relinked": 238
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 115, 'io-error': 106, 'already-exists': 67, 'not-found': 6, 'hard-link': 6} {\"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f4dxpsu8\\\\root\\\\t\\\\sub\\\\f.txt: I/O error (NTSTATUS 0xc0000043, Windows error 32)\", \"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f4dxpsu8\\\\root\\\\t\\\\sub\\\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)\", \"not-found\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-f4dxpsu8\\\\root\\\\t\\\\sub\\\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)\", \"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-",
+   "attacker: {'swaps': 288, 'blocked': 1705, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 4.1, 'unlinked': 288, 'relinked': 226} driver 2.41s"
+  ],
+  "elapsed": 2.41,
+  "raw": [
+   {
+    "counts": {
+     "ok": 115,
+     "io-error": 106,
+     "already-exists": 67,
+     "not-found": 6,
+     "hard-link": 6
+    },
+    "msgs": {
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f4dxpsu8\\root\\t\\sub\\f.txt: I/O error (NTSTATUS 0xc0000043, Windows error 32)",
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f4dxpsu8\\root\\t\\sub\\f.txt: already exists (NTSTATUS 0xc0000035, Windows error 183)",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f4dxpsu8\\root\\t\\sub\\f.txt: not found (NTSTATUS 0xc0000034, Windows error 2)",
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-f4dxpsu8\\root\\t\\sub\\f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 288,
+   "blocked": 1705,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 4.1,
+   "unlinked": 288,
+   "relinked": 226
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 10, 'hard-link': 56, 'io-error': 10, 'not-found': 17, 'ok': 207} {\"already-exists\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-to1rlnl2\\\\root\\\\t\\\\sub\\\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt.bak) [already-exists]\", \"hard-link\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-to1rlnl2\\\\root\\\\t\\\\sub\\\\f.txt: in-place change of a file with several hard links: backup C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fsguard-system-to1rlnl2\\\\root\\\\t\\\\sub\\\\f.txt.bak: the file has 2 links [hard-link]\", \"io-error\": \"fsguard: write C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\fs",
+   "attacker: {'swaps': 402, 'blocked': 841, 'iterations_checked': 301, 'hits': 0, 'damage': {}, 'ack_ms_max': 3.9, 'unlinked': 402, 'relinked': 387} driver 2.16s"
+  ],
+  "elapsed": 2.16,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 10,
+     "hard-link": 56,
+     "io-error": 10,
+     "not-found": 17,
+     "ok": 207
+    },
+    "msgs": {
+     "already-exists": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-to1rlnl2\\root\\t\\sub\\f.txt: already exists: Cannot create a file when that file already exists. (f.txt.bak) [already-exists]",
+     "hard-link": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-to1rlnl2\\root\\t\\sub\\f.txt: in-place change of a file with several hard links: backup C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-to1rlnl2\\root\\t\\sub\\f.txt.bak: the file has 2 links [hard-link]",
+     "io-error": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-to1rlnl2\\root\\t\\sub\\f.txt: I/O error: The process cannot access the file because it is being used by another process. (f.txt.bak) [io-error]",
+     "not-found": "fsguard: write C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fsguard-system-to1rlnl2\\root\\t\\sub\\f.txt: not found: The system cannot find the file specified. (f.txt.bak) [not-found]"
+    },
+    "iterations": 300
+   }
+  ],
+  "attacker": {
+   "swaps": 402,
+   "blocked": 841,
+   "iterations_checked": 301,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 3.9,
+   "unlinked": 402,
+   "relinked": 387
+  }
+ }
+]

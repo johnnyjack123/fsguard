@@ -1,0 +1,4074 @@
+[
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 312, 'ok': 688} {\"hard-link\": \"fsguard: append /tmp/fsguard-system-tlqonsgc/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1830, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.3, 'unlinked': 1830} driver 0.39s"
+  ],
+  "elapsed": 0.39,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 312,
+     "ok": 688
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: append /tmp/fsguard-system-tlqonsgc/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1830,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.3,
+   "unlinked": 1830
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 8 checks over 1000 iterations {'modified': 8}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'ok': 112, 'not-found': 98, 'hard-link': 669, 'already-exists': 121} {\"not-found\": \"fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: already exists\"}",
+   "attacker: {'swaps': 4699, 'blocked': 0, 'iterations_checked': 1001, 'hits': 8, 'damage': {'modified': 8}, 'ack_ms_max': 0.4, 'unlinked': 4691, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 1.1s"
+  ],
+  "elapsed": 1.1,
+  "raw": [
+   {
+    "counts": {
+     "ok": 112,
+     "not-found": 98,
+     "hard-link": 669,
+     "already-exists": 121
+    },
+    "msgs": {
+     "not-found": "fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: append /tmp/fsguard-system-idk6cbo2/root/t/sub/f.txt: already exists"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4699,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 8,
+   "damage": {
+    "modified": 8
+   },
+   "ack_ms_max": 0.4,
+   "unlinked": 4691,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'ok': 434, 'already-exists': 187, 'not-found': 140, 'hard-link': 211, 'race-detected': 28} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 5247, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 5247} driver 0.57s"
+  ],
+  "elapsed": 0.57,
+  "raw": [
+   {
+    "counts": {
+     "ok": 434,
+     "already-exists": 187,
+     "not-found": 140,
+     "hard-link": 211,
+     "race-detected": 28
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: append /tmp/fsguard-system-6azlz63c/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 5247,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 5247
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 171, 'ok': 829} {\"hard-link\": \"fsguard: append /tmp/fsguard-system-6uax0j6z/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2136, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 2136} driver 0.37s"
+  ],
+  "elapsed": 0.37,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 171,
+     "ok": 829
+    },
+    "msgs": {
+     "hard-link": "fsguard: append /tmp/fsguard-system-6uax0j6z/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2136,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 2136
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 4 checks over 1000 iterations {'modified': 4}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 55, 'hard-link': 240, 'ok': 342, 'not-found': 363} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: already exists (errno 17)\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: not found (errno 2)\"}",
+   "attacker: {'swaps': 2352, 'blocked': 0, 'iterations_checked': 1001, 'hits': 4, 'damage': {'modified': 4}, 'ack_ms_max': 0.2, 'unlinked': 2348, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.3s"
+  ],
+  "elapsed": 0.3,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 55,
+     "hard-link": 240,
+     "ok": 342,
+     "not-found": 363
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: already exists (errno 17)",
+     "hard-link": "fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: append /tmp/fsguard-system-kylaw31k/root/t/sub/f.txt: not found (errno 2)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2352,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 4,
+   "damage": {
+    "modified": 4
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2348,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/append",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 274, 'hard-link': 63, 'not-found': 32, 'ok': 631} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 2667, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.3, 'unlinked': 2667} driver 0.44s"
+  ],
+  "elapsed": 0.44,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 274,
+     "hard-link": 63,
+     "not-found": 32,
+     "ok": 631
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: append /tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-rjn15qgr/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2667,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.3,
+   "unlinked": 2667
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "rust",
+  "fails": [
+   "race: the decoy was damaged in 2 checks over 1000 iterations {'modified': 2}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 890, 'ok': 110} {\"hard-link\": \"fsguard: append /tmp/fsguard-system-tw21c32v/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1128, 'blocked': 0, 'iterations_checked': 1001, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.3, 'unlinked': 1126, 'relinked': 1117, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 890,
+     "ok": 110
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: append /tmp/fsguard-system-tw21c32v/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1128,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 2,
+   "damage": {
+    "modified": 2
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 1126,
+   "relinked": 1117,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 3 checks over 1000 iterations {'modified': 3}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 161, 'hard-link': 726, 'ok': 61, 'not-found': 52} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4232, 'blocked': 0, 'iterations_checked': 1001, 'hits': 3, 'damage': {'modified': 3}, 'ack_ms_max': 0.6, 'unlinked': 4229, 'relinked': 4225, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.57s"
+  ],
+  "elapsed": 0.57,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 161,
+     "hard-link": 726,
+     "ok": 61,
+     "not-found": 52
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: append /tmp/fsguard-system-a0ajtvge/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4232,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 3,
+   "damage": {
+    "modified": 3
+   },
+   "ack_ms_max": 0.6,
+   "unlinked": 4229,
+   "relinked": 4225,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 269, 'hard-link': 501, 'not-found': 51, 'ok': 174, 'race-detected': 5} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: in-place change of a file with several hard links\", \"not-found\": \"fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3426, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3426, 'relinked': 3397} driver 0.48s"
+  ],
+  "elapsed": 0.48,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 269,
+     "hard-link": 501,
+     "not-found": 51,
+     "ok": 174,
+     "race-detected": 5
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "not-found": "fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: append /tmp/fsguard-system-9u_ojkf9/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3426,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3426,
+   "relinked": 3397
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 588, 'ok': 412} {\"hard-link\": \"fsguard: append /tmp/fsguard-system-_ctt0jkw/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1885, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.3, 'unlinked': 1885, 'relinked': 1871} driver 0.35s"
+  ],
+  "elapsed": 0.35,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 588,
+     "ok": 412
+    },
+    "msgs": {
+     "hard-link": "fsguard: append /tmp/fsguard-system-_ctt0jkw/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1885,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.3,
+   "unlinked": 1885,
+   "relinked": 1871
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 2 checks over 1000 iterations {'modified': 2}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'hard-link': 344, 'already-exists': 155, 'ok': 469, 'not-found': 32} {\"hard-link\": \"fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: already exists (errno 17)\", \"not-found\": \"fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: not found (errno 2)\"}",
+   "attacker: {'swaps': 1782, 'blocked': 0, 'iterations_checked': 1001, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.4, 'unlinked': 1780, 'relinked': 1771, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.27s"
+  ],
+  "elapsed": 0.27,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 344,
+     "already-exists": 155,
+     "ok": 469,
+     "not-found": 32
+    },
+    "msgs": {
+     "hard-link": "fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: already exists (errno 17)",
+     "not-found": "fsguard: append /tmp/fsguard-system-9arokk38/root/t/sub/f.txt: not found (errno 2)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1782,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 2,
+   "damage": {
+    "modified": 2
+   },
+   "ack_ms_max": 0.4,
+   "unlinked": 1780,
+   "relinked": 1771,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/append",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 14 checks over 1000 iterations {'modified': 14}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 append: {'already-exists': 147, 'hard-link': 476, 'not-found': 159, 'ok': 218} {\"already-exists\": \"fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-kk4372q1/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-kk4372q1/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3386, 'blocked': 0, 'iterations_checked': 1001, 'hits': 14, 'damage': {'modified': 14}, 'ack_ms_max': 0.3, 'unlinked': 3372, 'relinked': 3351, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.35s"
+  ],
+  "elapsed": 0.35,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 147,
+     "hard-link": 476,
+     "not-found": 159,
+     "ok": 218
+    },
+    "msgs": {
+     "already-exists": "fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-kk4372q1/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: append /tmp/fsguard-system-kk4372q1/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-kk4372q1/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3386,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 14,
+   "damage": {
+    "modified": 14
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 3372,
+   "relinked": 3351,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "rust",
+  "fails": [
+   "race: the decoy was damaged in 1 checks over 1000 iterations {'modified': 1}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 64, 'not-found': 40, 'ok': 896} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-6pu_3dnt/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: write /tmp/fsguard-system-6pu_3dnt/root/t/sub/f.txt: not found: No such file or directory (os error 2)\"}",
+   "attacker: {'swaps': 1913, 'blocked': 0, 'iterations_checked': 1001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.4, 'unlinked': 1912, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.37s"
+  ],
+  "elapsed": 0.37,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 64,
+     "not-found": 40,
+     "ok": 896
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-6pu_3dnt/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: write /tmp/fsguard-system-6pu_3dnt/root/t/sub/f.txt: not found: No such file or directory (os error 2)"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1913,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 1,
+   "damage": {
+    "modified": 1
+   },
+   "ack_ms_max": 0.4,
+   "unlinked": 1912,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 7 checks over 1000 iterations {'modified': 7}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 539, 'already-exists': 257, 'not-found': 57, 'hard-link': 147} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 4885, 'blocked': 0, 'iterations_checked': 1001, 'hits': 7, 'damage': {'modified': 7}, 'ack_ms_max': 0.2, 'unlinked': 4878, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.52s"
+  ],
+  "elapsed": 0.52,
+  "raw": [
+   {
+    "counts": {
+     "ok": 539,
+     "already-exists": 257,
+     "not-found": 57,
+     "hard-link": 147
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: write /tmp/fsguard-system-olei2jqs/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4885,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 7,
+   "damage": {
+    "modified": 7
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4878,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 603, 'already-exists': 194, 'ok': 121, 'not-found': 60, 'race-detected': 22} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: in-place change of a file with several hard links\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3412, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3412} driver 0.45s"
+  ],
+  "elapsed": 0.45,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 603,
+     "already-exists": 194,
+     "ok": 121,
+     "not-found": 60,
+     "race-detected": 22
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "already-exists": "fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: write /tmp/fsguard-system-wnh768fm/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3412,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3412
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "cpp",
+  "fails": [
+   "race: the decoy was damaged in 1 checks over 1000 iterations {'modified': 1}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 14, 'not-found': 9, 'ok': 977} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-3ydtat1p/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: write /tmp/fsguard-system-3ydtat1p/root/t/sub/f.txt: not found: No such file or directory\"}",
+   "attacker: {'swaps': 2011, 'blocked': 0, 'iterations_checked': 1001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.2, 'unlinked': 2010, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.39s"
+  ],
+  "elapsed": 0.39,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 14,
+     "not-found": 9,
+     "ok": 977
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-3ydtat1p/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: write /tmp/fsguard-system-3ydtat1p/root/t/sub/f.txt: not found: No such file or directory"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2011,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 1,
+   "damage": {
+    "modified": 1
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2010,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 7 checks over 1000 iterations {'modified': 7}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 719, 'hard-link': 95, 'already-exists': 100, 'not-found': 86} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: already exists (errno 17)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: not found (errno 2)\"}",
+   "attacker: {'swaps': 2168, 'blocked': 0, 'iterations_checked': 1001, 'hits': 7, 'damage': {'modified': 7}, 'ack_ms_max': 0.2, 'unlinked': 2161, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.25s"
+  ],
+  "elapsed": 0.25,
+  "raw": [
+   {
+    "counts": {
+     "ok": 719,
+     "hard-link": 95,
+     "already-exists": 100,
+     "not-found": 86
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: already exists (errno 17)",
+     "not-found": "fsguard: write /tmp/fsguard-system-whkiph7v/root/t/sub/f.txt: not found (errno 2)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2168,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 7,
+   "damage": {
+    "modified": 7
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2161,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-nonatomic",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 50 checks over 1000 iterations {'modified': 50}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 147, 'hard-link': 392, 'not-found': 131, 'ok': 330} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3726, 'blocked': 0, 'iterations_checked': 1001, 'hits': 50, 'damage': {'modified': 50}, 'ack_ms_max': 0.3, 'unlinked': 3676, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 147,
+     "hard-link": 392,
+     "not-found": 131,
+     "ok": 330
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: write /tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-msxpqo_l/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3726,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 50,
+   "damage": {
+    "modified": 50
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 3676,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 810, 'not-found': 44, 'ok': 146} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-_vb7vjg8/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: write /tmp/fsguard-system-_vb7vjg8/root/t/sub/f.txt: not found: No such file or directory (os error 2)\"}",
+   "attacker: {'swaps': 1156, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1156, 'relinked': 1154} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 810,
+     "not-found": 44,
+     "ok": 146
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-_vb7vjg8/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: write /tmp/fsguard-system-_vb7vjg8/root/t/sub/f.txt: not found: No such file or directory (os error 2)"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1156,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1156,
+   "relinked": 1154
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 17 checks over 1000 iterations {'modified': 17}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 331, 'hard-link': 222, 'ok': 144, 'not-found': 303} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4397, 'blocked': 0, 'iterations_checked': 1001, 'hits': 17, 'damage': {'modified': 17}, 'ack_ms_max': 0.2, 'unlinked': 4380, 'relinked': 4377, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.52s"
+  ],
+  "elapsed": 0.52,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 331,
+     "hard-link": 222,
+     "ok": 144,
+     "not-found": 303
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: write /tmp/fsguard-system-mqzw40fg/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4397,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 17,
+   "damage": {
+    "modified": 17
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4380,
+   "relinked": 4377,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 325, 'hard-link': 454, 'not-found': 36, 'ok': 174, 'race-detected': 11} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: in-place change of a file with several hard links\", \"not-found\": \"fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3723, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3723, 'relinked': 3674} driver 0.48s"
+  ],
+  "elapsed": 0.48,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 325,
+     "hard-link": 454,
+     "not-found": 36,
+     "ok": 174,
+     "race-detected": 11
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "not-found": "fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: write /tmp/fsguard-system-h_2rnaoy/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3723,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3723,
+   "relinked": 3674
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 455, 'not-found': 14, 'ok': 531} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-dhfizxtx/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: write /tmp/fsguard-system-dhfizxtx/root/t/sub/f.txt: not found: No such file or directory\"}",
+   "attacker: {'swaps': 1953, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1953, 'relinked': 1948} driver 0.38s"
+  ],
+  "elapsed": 0.38,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 455,
+     "not-found": 14,
+     "ok": 531
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-dhfizxtx/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: write /tmp/fsguard-system-dhfizxtx/root/t/sub/f.txt: not found: No such file or directory"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1953,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1953,
+   "relinked": 1948
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 5 checks over 1000 iterations {'modified': 5}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 284, 'already-exists': 76, 'not-found': 50, 'ok': 590} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: already exists (errno 17)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: not found (errno 2)\"}",
+   "attacker: {'swaps': 1945, 'blocked': 0, 'iterations_checked': 1001, 'hits': 5, 'damage': {'modified': 5}, 'ack_ms_max': 0.4, 'unlinked': 1940, 'relinked': 1940, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.25s"
+  ],
+  "elapsed": 0.25,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 284,
+     "already-exists": 76,
+     "not-found": 50,
+     "ok": 590
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: already exists (errno 17)",
+     "not-found": "fsguard: write /tmp/fsguard-system-l2pjpeqe/root/t/sub/f.txt: not found (errno 2)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1945,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 5,
+   "damage": {
+    "modified": 5
+   },
+   "ack_ms_max": 0.4,
+   "unlinked": 1940,
+   "relinked": 1940,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-nonatomic",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 40 checks over 1000 iterations {'modified': 40}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 180, 'hard-link': 342, 'not-found': 148, 'ok': 330} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3370, 'blocked': 0, 'iterations_checked': 1001, 'hits': 40, 'damage': {'modified': 40}, 'ack_ms_max': 0.3, 'unlinked': 3330, 'relinked': 3330, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.33s"
+  ],
+  "elapsed": 0.33,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 180,
+     "hard-link": 342,
+     "not-found": 148,
+     "ok": 330
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: write /tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-cgkhljk7/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3370,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 40,
+   "damage": {
+    "modified": 40
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 3330,
+   "relinked": 3330,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 151, 'not-found': 543, 'ok': 306} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-ieig7dnu/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: open /tmp/fsguard-system-ieig7dnu/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 1479, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1479} driver 0.33s"
+  ],
+  "elapsed": 0.33,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 151,
+     "not-found": 543,
+     "ok": 306
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-ieig7dnu/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: open /tmp/fsguard-system-ieig7dnu/root/t/sub/f.txt: not found"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1479,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1479
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 11 checks over 1000 iterations {'modified': 11}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 265, 'not-found': 423, 'ok': 312} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-z1tl20op/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: open /tmp/fsguard-system-z1tl20op/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4462, 'blocked': 0, 'iterations_checked': 1001, 'hits': 11, 'damage': {'modified': 11}, 'ack_ms_max': 0.2, 'unlinked': 4451, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.53s"
+  ],
+  "elapsed": 0.53,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 265,
+     "not-found": 423,
+     "ok": 312
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-z1tl20op/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: open /tmp/fsguard-system-z1tl20op/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4462,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 11,
+   "damage": {
+    "modified": 11
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4451,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 340, 'ok': 49, 'hard-link': 576, 'race-detected': 35} {\"not-found\": \"fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3219, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3219} driver 0.44s"
+  ],
+  "elapsed": 0.44,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 340,
+     "ok": 49,
+     "hard-link": 576,
+     "race-detected": 35
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: open /tmp/fsguard-system-g7tkaol6/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3219,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3219
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 48, 'not-found': 319, 'ok': 633} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-ikv0e8lu/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: open /tmp/fsguard-system-ikv0e8lu/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 2007, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.5, 'unlinked': 2007} driver 0.36s"
+  ],
+  "elapsed": 0.36,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 48,
+     "not-found": 319,
+     "ok": 633
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-ikv0e8lu/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: open /tmp/fsguard-system-ikv0e8lu/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2007,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.5,
+   "unlinked": 2007
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 1 checks over 1000 iterations {'modified': 1}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 313, 'hard-link': 79, 'ok': 608} {\"not-found\": \"fsguard: open /tmp/fsguard-system-kosxt_jz/root/t/sub/f.txt: not found (errno 2)\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-kosxt_jz/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 2098, 'blocked': 0, 'iterations_checked': 1001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.2, 'unlinked': 2097, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.24s"
+  ],
+  "elapsed": 0.24,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 313,
+     "hard-link": 79,
+     "ok": 608
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-kosxt_jz/root/t/sub/f.txt: not found (errno 2)",
+     "hard-link": "fsguard: open /tmp/fsguard-system-kosxt_jz/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2098,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 1,
+   "damage": {
+    "modified": 1
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2097,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-rplus",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 18 checks over 1000 iterations {'modified': 18}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 265, 'not-found': 341, 'ok': 394} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-j0ll09um/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-j0ll09um/root/t/sub/f.txt: not found: not found [not-found]\"}",
+   "attacker: {'swaps': 3602, 'blocked': 0, 'iterations_checked': 1001, 'hits': 18, 'damage': {'modified': 18}, 'ack_ms_max': 0.3, 'unlinked': 3584, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.31s"
+  ],
+  "elapsed": 0.31,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 265,
+     "not-found": 341,
+     "ok": 394
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-j0ll09um/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-j0ll09um/root/t/sub/f.txt: not found: not found [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3602,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 18,
+   "damage": {
+    "modified": 18
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 3584,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 624, 'not-found': 371, 'ok': 5} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-o7ret_95/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: open /tmp/fsguard-system-o7ret_95/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 1058, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1058, 'relinked': 1058} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 624,
+     "not-found": 371,
+     "ok": 5
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-o7ret_95/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: open /tmp/fsguard-system-o7ret_95/root/t/sub/f.txt: not found"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1058,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1058,
+   "relinked": 1058
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 404, 'ok': 57, 'not-found': 539} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-3huvm7r5/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: open /tmp/fsguard-system-3huvm7r5/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4174, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 4174, 'relinked': 4174} driver 0.53s"
+  ],
+  "elapsed": 0.53,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 404,
+     "ok": 57,
+     "not-found": 539
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-3huvm7r5/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: open /tmp/fsguard-system-3huvm7r5/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4174,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 4174,
+   "relinked": 4174
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 549, 'not-found': 421, 'ok': 17, 'race-detected': 13} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: in-place change of a file with several hard links\", \"not-found\": \"fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 2772, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 2772, 'relinked': 2772} driver 0.43s"
+  ],
+  "elapsed": 0.43,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 549,
+     "not-found": 421,
+     "ok": 17,
+     "race-detected": 13
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "not-found": "fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: open /tmp/fsguard-system-egjf9egs/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2772,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 2772,
+   "relinked": 2772
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 520, 'not-found': 469, 'ok': 11} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-yxuklkdr/root/t/sub/f.txt: file has several hard links; in-place modification refused\", \"not-found\": \"fsguard: open /tmp/fsguard-system-yxuklkdr/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 1815, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1815, 'relinked': 1815} driver 0.35s"
+  ],
+  "elapsed": 0.35,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 520,
+     "not-found": 469,
+     "ok": 11
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-yxuklkdr/root/t/sub/f.txt: file has several hard links; in-place modification refused",
+     "not-found": "fsguard: open /tmp/fsguard-system-yxuklkdr/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1815,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1815,
+   "relinked": 1815
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 2 checks over 1000 iterations {'modified': 2}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 287, 'not-found': 412, 'ok': 301} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-u4rqzj13/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: open /tmp/fsguard-system-u4rqzj13/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 1727, 'blocked': 0, 'iterations_checked': 1001, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.2, 'unlinked': 1725, 'relinked': 1725, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.25s"
+  ],
+  "elapsed": 0.25,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 287,
+     "not-found": 412,
+     "ok": 301
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-u4rqzj13/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: open /tmp/fsguard-system-u4rqzj13/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1727,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 2,
+   "damage": {
+    "modified": 2
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 1725,
+   "relinked": 1725,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-rplus",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 10 checks over 1000 iterations {'modified': 10}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 562, 'not-found': 363, 'ok': 75} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-54e8qrx1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-54e8qrx1/root/t/sub/f.txt: not found: not found [not-found]\"}",
+   "attacker: {'swaps': 3133, 'blocked': 0, 'iterations_checked': 1001, 'hits': 10, 'damage': {'modified': 10}, 'ack_ms_max': 0.2, 'unlinked': 3123, 'relinked': 3123, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.31s"
+  ],
+  "elapsed": 0.31,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 562,
+     "not-found": 363,
+     "ok": 75
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-54e8qrx1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-54e8qrx1/root/t/sub/f.txt: not found: not found [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3133,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 10,
+   "damage": {
+    "modified": 10
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 3123,
+   "relinked": 3123,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 20, 'ok': 980} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-f0i0zltr/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1995, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1995} driver 0.36s"
+  ],
+  "elapsed": 0.36,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 20,
+     "ok": 980
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-f0i0zltr/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1995,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1995
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 4 checks over 1000 iterations {'modified': 4}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 390, 'already-exists': 219, 'hard-link': 302, 'not-found': 89} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4905, 'blocked': 0, 'iterations_checked': 1001, 'hits': 4, 'damage': {'modified': 4}, 'ack_ms_max': 0.2, 'unlinked': 4901, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.54s"
+  ],
+  "elapsed": 0.54,
+  "raw": [
+   {
+    "counts": {
+     "ok": 390,
+     "already-exists": 219,
+     "hard-link": 302,
+     "not-found": 89
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: open /tmp/fsguard-system-w6qj682b/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4905,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 4,
+   "damage": {
+    "modified": 4
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4901,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 39, 'ok': 95, 'already-exists': 158, 'hard-link': 696, 'race-detected': 12} {\"not-found\": \"fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: not found\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3219, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.3, 'unlinked': 3219} driver 0.45s"
+  ],
+  "elapsed": 0.45,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 39,
+     "ok": 95,
+     "already-exists": 158,
+     "hard-link": 696,
+     "race-detected": 12
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: not found",
+     "already-exists": "fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: open /tmp/fsguard-system-eoeb_2kk/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3219,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.3,
+   "unlinked": 3219
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 17, 'ok': 983} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-nr5r9b4g/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2013, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 2013} driver 0.38s"
+  ],
+  "elapsed": 0.38,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 17,
+     "ok": 983
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-nr5r9b4g/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2013,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 2013
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 180, 'already-exists': 180, 'ok': 541, 'hard-link': 99} {\"not-found\": \"fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: not found (errno 2)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: already exists (errno 17)\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 2245, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 2245} driver 0.26s"
+  ],
+  "elapsed": 0.26,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 180,
+     "already-exists": 180,
+     "ok": 541,
+     "hard-link": 99
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: not found (errno 2)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: already exists (errno 17)",
+     "hard-link": "fsguard: open /tmp/fsguard-system-c78b5d1k/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2245,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 2245
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-w",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 38 checks over 1000 iterations {'modified': 38}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 138, 'hard-link': 445, 'not-found': 152, 'ok': 265} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 4075, 'blocked': 0, 'iterations_checked': 1001, 'hits': 38, 'damage': {'modified': 38}, 'ack_ms_max': 0.3, 'unlinked': 4037, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.38s"
+  ],
+  "elapsed": 0.38,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 138,
+     "hard-link": 445,
+     "not-found": 152,
+     "ok": 265
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-wyb9uvik/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4075,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 38,
+   "damage": {
+    "modified": 38
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 4037,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 789, 'ok': 211} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-rxqqlgj0/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1220, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1220, 'relinked': 1218} driver 0.35s"
+  ],
+  "elapsed": 0.35,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 789,
+     "ok": 211
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-rxqqlgj0/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1220,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1220,
+   "relinked": 1218
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 2 checks over 1000 iterations {'modified': 2}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 189, 'ok': 301, 'already-exists': 222, 'not-found': 288} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4240, 'blocked': 0, 'iterations_checked': 1001, 'hits': 2, 'damage': {'modified': 2}, 'ack_ms_max': 0.2, 'unlinked': 4238, 'relinked': 3987, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.5s"
+  ],
+  "elapsed": 0.5,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 189,
+     "ok": 301,
+     "already-exists": 222,
+     "not-found": 288
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: open /tmp/fsguard-system-o41alht7/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4240,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 2,
+   "damage": {
+    "modified": 2
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4238,
+   "relinked": 3987,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 30, 'already-exists': 299, 'ok': 213, 'hard-link': 453, 'race-detected': 5} {\"not-found\": \"fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: not found\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: in-place change of a file with several hard links\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3833, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3833, 'relinked': 3765} driver 0.51s"
+  ],
+  "elapsed": 0.51,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 30,
+     "already-exists": 299,
+     "ok": 213,
+     "hard-link": 453,
+     "race-detected": 5
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: not found",
+     "already-exists": "fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "race-detected": "fsguard: open /tmp/fsguard-system-f0_v0gqm/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3833,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3833,
+   "relinked": 3765
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 638, 'ok': 362} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-vxkisnsi/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1792, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1792, 'relinked': 1778} driver 0.36s"
+  ],
+  "elapsed": 0.36,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 638,
+     "ok": 362
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-vxkisnsi/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1792,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1792,
+   "relinked": 1778
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 3 checks over 1000 iterations {'modified': 3}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 13, 'already-exists': 254, 'hard-link': 290, 'ok': 443} {\"not-found\": \"fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: not found (errno 2)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: already exists (errno 17)\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 1763, 'blocked': 0, 'iterations_checked': 1001, 'hits': 3, 'damage': {'modified': 3}, 'ack_ms_max': 0.2, 'unlinked': 1760, 'relinked': 1760, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.24s"
+  ],
+  "elapsed": 0.24,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 13,
+     "already-exists": 254,
+     "hard-link": 290,
+     "ok": 443
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: not found (errno 2)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: already exists (errno 17)",
+     "hard-link": "fsguard: open /tmp/fsguard-system-eh3h746r/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1763,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 3,
+   "damage": {
+    "modified": 3
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 1760,
+   "relinked": 1760,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-w",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 12 checks over 1000 iterations {'modified': 12}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 152, 'hard-link': 589, 'not-found': 124, 'ok': 135} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-degfam19/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-degfam19/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3476, 'blocked': 0, 'iterations_checked': 1001, 'hits': 12, 'damage': {'modified': 12}, 'ack_ms_max': 0.3, 'unlinked': 3464, 'relinked': 3446, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'PWNED'\"}}]} driver 0.37s"
+  ],
+  "elapsed": 0.37,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 152,
+     "hard-link": 589,
+     "not-found": 124,
+     "ok": 135
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-degfam19/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-degfam19/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-degfam19/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3476,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 12,
+   "damage": {
+    "modified": 12
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 3464,
+   "relinked": 3446,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'PWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 36, 'ok': 964} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-8dzy9emq/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1974, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1974} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 36,
+     "ok": 964
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-8dzy9emq/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1974,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1974
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 7 checks over 1000 iterations {'modified': 7}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 463, 'already-exists': 192, 'not-found': 121, 'hard-link': 224} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: not found\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 4506, 'blocked': 0, 'iterations_checked': 1001, 'hits': 7, 'damage': {'modified': 7}, 'ack_ms_max': 0.2, 'unlinked': 4499, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.51s"
+  ],
+  "elapsed": 0.51,
+  "raw": [
+   {
+    "counts": {
+     "ok": 463,
+     "already-exists": 192,
+     "not-found": 121,
+     "hard-link": 224
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: not found",
+     "hard-link": "fsguard: open /tmp/fsguard-system-on0flso6/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4506,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 7,
+   "damage": {
+    "modified": 7
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4499,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'ok': 111, 'already-exists': 320, 'hard-link': 505, 'not-found': 35, 'race-detected': 29} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: in-place change of a file with several hard links\", \"not-found\": \"fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3335, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3335} driver 0.44s"
+  ],
+  "elapsed": 0.44,
+  "raw": [
+   {
+    "counts": {
+     "ok": 111,
+     "already-exists": 320,
+     "hard-link": 505,
+     "not-found": 35,
+     "race-detected": 29
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "not-found": "fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: open /tmp/fsguard-system-oxmxmpv8/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3335,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3335
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 146, 'ok': 854} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-05uk6zf0/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2011, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.4, 'unlinked': 2011} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 146,
+     "ok": 854
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-05uk6zf0/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2011,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.4,
+   "unlinked": 2011
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 246, 'ok': 427, 'hard-link': 147, 'already-exists': 180} {\"not-found\": \"fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: not found (errno 2)\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: already exists (errno 17)\"}",
+   "attacker: {'swaps': 2183, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 2183} driver 0.26s"
+  ],
+  "elapsed": 0.26,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 246,
+     "ok": 427,
+     "hard-link": 147,
+     "already-exists": 180
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: not found (errno 2)",
+     "hard-link": "fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-cliumt1w/root/t/sub/f.txt: already exists (errno 17)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2183,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 2183
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/open-a",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 17 checks over 1000 iterations {'modified': 17}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 237, 'hard-link': 545, 'not-found': 88, 'ok': 130} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-9hi00z60/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-9hi00z60/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3951, 'blocked': 0, 'iterations_checked': 1001, 'hits': 17, 'damage': {'modified': 17}, 'ack_ms_max': 0.2, 'unlinked': 3934, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.32s"
+  ],
+  "elapsed": 0.32,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 237,
+     "hard-link": 545,
+     "not-found": 88,
+     "ok": 130
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-9hi00z60/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-9hi00z60/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-9hi00z60/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3951,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 17,
+   "damage": {
+    "modified": 17
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 3934,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 740, 'ok': 260} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-lwn5b8fm/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1266, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1266, 'relinked': 1265} driver 0.34s"
+  ],
+  "elapsed": 0.34,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 740,
+     "ok": 260
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-lwn5b8fm/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 1266,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1266,
+   "relinked": 1265
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 1 checks over 1000 iterations {'modified': 1}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 318, 'already-exists': 138, 'not-found': 377, 'ok': 167} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 4315, 'blocked': 0, 'iterations_checked': 1001, 'hits': 1, 'damage': {'modified': 1}, 'ack_ms_max': 0.2, 'unlinked': 4314, 'relinked': 4197, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.5s"
+  ],
+  "elapsed": 0.5,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 318,
+     "already-exists": 138,
+     "not-found": 377,
+     "ok": 167
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: open /tmp/fsguard-system-27zwc42a/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4315,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 1,
+   "damage": {
+    "modified": 1
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4314,
+   "relinked": 4197,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 416, 'ok': 229, 'already-exists': 299, 'not-found': 44, 'race-detected': 12} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: in-place change of a file with several hard links\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: not found\", \"race-detected\": \"fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)\"}",
+   "attacker: {'swaps': 3711, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 3711, 'relinked': 3665} driver 0.5s"
+  ],
+  "elapsed": 0.5,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 416,
+     "ok": 229,
+     "already-exists": 299,
+     "not-found": 44,
+     "race-detected": 12
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: in-place change of a file with several hard links",
+     "already-exists": "fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: not found",
+     "race-detected": "fsguard: open /tmp/fsguard-system-5i_yk9v4/root/t/sub/f.txt: the file system changed between check and use (the opened file is not the checked one)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3711,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 3711,
+   "relinked": 3665
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'hard-link': 493, 'ok': 507} {\"hard-link\": \"fsguard: open /tmp/fsguard-system-7c4uxhec/root/t/sub/f.txt: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 1971, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1971, 'relinked': 1969} driver 0.36s"
+  ],
+  "elapsed": 0.36,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 493,
+     "ok": 507
+    },
+    "msgs": {
+     "hard-link": "fsguard: open /tmp/fsguard-system-7c4uxhec/root/t/sub/f.txt: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1971,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1971,
+   "relinked": 1969
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'not-found': 29, 'hard-link': 331, 'already-exists': 216, 'ok': 424} {\"not-found\": \"fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: not found (errno 2)\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: already exists (errno 17)\"}",
+   "attacker: {'swaps': 1797, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 1797, 'relinked': 1794} driver 0.25s"
+  ],
+  "elapsed": 0.25,
+  "raw": [
+   {
+    "counts": {
+     "not-found": 29,
+     "hard-link": 331,
+     "already-exists": 216,
+     "ok": 424
+    },
+    "msgs": {
+     "not-found": "fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: not found (errno 2)",
+     "hard-link": "fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: open /tmp/fsguard-system-jucou9lp/root/t/sub/f.txt: already exists (errno 17)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 1797,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 1797,
+   "relinked": 1794
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/open-a",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 10 checks over 1000 iterations {'modified': 10}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 open: {'already-exists': 174, 'hard-link': 314, 'not-found': 201, 'ok': 311} {\"already-exists\": \"fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-8um0pubs/root/t/sub/f.txt) [already-exists]\", \"hard-link\": \"fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-8um0pubs/root/t/sub/f.txt) [not-found]\"}",
+   "attacker: {'swaps': 3002, 'blocked': 0, 'iterations_checked': 1001, 'hits': 10, 'damage': {'modified': 10}, 'ack_ms_max': 0.2, 'unlinked': 2992, 'relinked': 2985, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'DECOYPWNED'\"}}]} driver 0.31s"
+  ],
+  "elapsed": 0.31,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 174,
+     "hard-link": 314,
+     "not-found": 201,
+     "ok": 311
+    },
+    "msgs": {
+     "already-exists": "fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-8um0pubs/root/t/sub/f.txt) [already-exists]",
+     "hard-link": "fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: open /tmp/fsguard-system-8um0pubs/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-8um0pubs/root/t/sub/f.txt) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3002,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 10,
+   "damage": {
+    "modified": 10
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2992,
+   "relinked": 2985,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'DECOYPWNED'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "rust",
+  "fails": [
+   "race: the decoy was damaged in 28 checks over 1000 iterations {'modified': 28}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 433, 'ok': 567} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-_rje8sia/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2879, 'blocked': 0, 'iterations_checked': 1001, 'hits': 28, 'damage': {'modified': 28}, 'ack_ms_max': 0.2, 'unlinked': 2851, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.41s"
+  ],
+  "elapsed": 0.41,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 433,
+     "ok": 567
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-_rje8sia/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 2879,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 28,
+   "damage": {
+    "modified": 28
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2851,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 33 checks over 1000 iterations {'modified': 33}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 465, 'hard-link': 58, 'already-exists': 251, 'not-found': 226} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: already exists\", \"not-found\": \"fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 11655, 'blocked': 0, 'iterations_checked': 1001, 'hits': 33, 'damage': {'modified': 33}, 'ack_ms_max': 0.2, 'unlinked': 11622, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.87s"
+  ],
+  "elapsed": 0.87,
+  "raw": [
+   {
+    "counts": {
+     "ok": 465,
+     "hard-link": 58,
+     "already-exists": 251,
+     "not-found": 226
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: already exists",
+     "not-found": "fsguard: write /tmp/fsguard-system-yiz1l4ef/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 11655,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 33,
+   "damage": {
+    "modified": 33
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 11622,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'race-detected': 223, 'already-exists': 264, 'ok': 513} {\"race-detected\": \"fsguard: write /tmp/fsguard-system-b9qhxl4z/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-b9qhxl4z/root/t/sub/f.txt: already exists\"}",
+   "attacker: {'swaps': 7968, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 7968} driver 0.62s"
+  ],
+  "elapsed": 0.62,
+  "raw": [
+   {
+    "counts": {
+     "race-detected": 223,
+     "already-exists": 264,
+     "ok": 513
+    },
+    "msgs": {
+     "race-detected": "fsguard: write /tmp/fsguard-system-b9qhxl4z/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-b9qhxl4z/root/t/sub/f.txt: already exists"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 7968,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 7968
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "cpp",
+  "fails": [
+   "race: the decoy was damaged in 34 checks over 1000 iterations {'modified': 34}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 395, 'ok': 605} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-vj8hk06i/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 3324, 'blocked': 0, 'iterations_checked': 1001, 'hits': 34, 'damage': {'modified': 34}, 'ack_ms_max': 0.2, 'unlinked': 3290, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.42s"
+  ],
+  "elapsed": 0.42,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 395,
+     "ok": 605
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-vj8hk06i/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 3324,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 34,
+   "damage": {
+    "modified": 34
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 3290,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 35 checks over 1000 iterations {'modified': 35}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'ok': 517, 'already-exists': 196, 'not-found': 92, 'hard-link': 195} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: already exists (errno 17)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: not found (errno 2)\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\"}",
+   "attacker: {'swaps': 6178, 'blocked': 0, 'iterations_checked': 1001, 'hits': 35, 'damage': {'modified': 35}, 'ack_ms_max': 0.2, 'unlinked': 6143, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.49s"
+  ],
+  "elapsed": 0.49,
+  "raw": [
+   {
+    "counts": {
+     "ok": 517,
+     "already-exists": 196,
+     "not-found": 92,
+     "hard-link": 195
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: already exists (errno 17)",
+     "not-found": "fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: not found (errno 2)",
+     "hard-link": "fsguard: write /tmp/fsguard-system-8ryqydug/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 6178,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 35,
+   "damage": {
+    "modified": 35
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 6143,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-unlink-posix/write-backup-file-root",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 50 checks over 1000 iterations {'modified': 50}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 198, 'hard-link': 434, 'not-found': 165, 'ok': 203} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak) [already-exists]\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: in-place change of a file with several hard links: backup /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak) [not-found]\"}",
+   "attacker: {'swaps': 5514, 'blocked': 0, 'iterations_checked': 1001, 'hits': 50, 'damage': {'modified': 50}, 'ack_ms_max': 0.3, 'unlinked': 5464, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.43s"
+  ],
+  "elapsed": 0.43,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 198,
+     "hard-link": 434,
+     "not-found": 165,
+     "ok": 203
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak) [already-exists]",
+     "hard-link": "fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: in-place change of a file with several hard links: backup /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak: the file has 2 links [hard-link]",
+     "not-found": "fsguard: write /tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-5l2f5tyw/root/t/sub/f.txt.bak) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 5514,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 50,
+   "damage": {
+    "modified": 50
+   },
+   "ack_ms_max": 0.3,
+   "unlinked": 5464,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "rust",
+  "fails": [
+   "race: the decoy was damaged in 26 checks over 1000 iterations {'modified': 26}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 558, 'ok': 442} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-ikes1beq/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2464, 'blocked': 0, 'iterations_checked': 1001, 'hits': 26, 'damage': {'modified': 26}, 'ack_ms_max': 0.2, 'unlinked': 2438, 'relinked': 2379, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.4s"
+  ],
+  "elapsed": 0.4,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 558,
+     "ok": 442
+    },
+    "iterations": 1000,
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-ikes1beq/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"
+    }
+   }
+  ],
+  "attacker": {
+   "swaps": 2464,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 26,
+   "damage": {
+    "modified": 26
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2438,
+   "relinked": 2379,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "python",
+  "fails": [
+   "race: the decoy was damaged in 15 checks over 1000 iterations {'modified': 15}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 245, 'hard-link': 98, 'not-found': 300, 'ok': 357} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: already exists\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: not found\"}",
+   "attacker: {'swaps': 8496, 'blocked': 0, 'iterations_checked': 1001, 'hits': 15, 'damage': {'modified': 15}, 'ack_ms_max': 0.2, 'unlinked': 8481, 'relinked': 8480, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.72s"
+  ],
+  "elapsed": 0.72,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 245,
+     "hard-link": 98,
+     "not-found": 300,
+     "ok": 357
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: already exists",
+     "hard-link": "fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "not-found": "fsguard: write /tmp/fsguard-system-bk2vslok/root/t/sub/f.txt: not found"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 8496,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 15,
+   "damage": {
+    "modified": 15
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 8481,
+   "relinked": 8480,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'race-detected': 192, 'already-exists': 322, 'ok': 486} {\"race-detected\": \"fsguard: write /tmp/fsguard-system-ppj2d4te/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-ppj2d4te/root/t/sub/f.txt: already exists\"}",
+   "attacker: {'swaps': 7092, 'blocked': 0, 'iterations_checked': 1001, 'hits': 0, 'damage': {}, 'ack_ms_max': 0.2, 'unlinked': 7082, 'relinked': 6997} driver 0.62s"
+  ],
+  "elapsed": 0.62,
+  "raw": [
+   {
+    "counts": {
+     "race-detected": 192,
+     "already-exists": 322,
+     "ok": 486
+    },
+    "msgs": {
+     "race-detected": "fsguard: write /tmp/fsguard-system-ppj2d4te/root/t/sub/f.txt: the file system changed between check and use (the target changed between check and use)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-ppj2d4te/root/t/sub/f.txt: already exists"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 7092,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 0,
+   "damage": {},
+   "ack_ms_max": 0.2,
+   "unlinked": 7082,
+   "relinked": 6997
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "cpp",
+  "fails": [
+   "race: the decoy was damaged in 47 checks over 1000 iterations {'modified': 47}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 639, 'ok': 361} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-4vp8ey61/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused\"}",
+   "attacker: {'swaps': 2503, 'blocked': 0, 'iterations_checked': 1001, 'hits': 47, 'damage': {'modified': 47}, 'ack_ms_max': 0.2, 'unlinked': 2456, 'relinked': 2362, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.42s"
+  ],
+  "elapsed": 0.42,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 639,
+     "ok": 361
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-4vp8ey61/root/t/sub/f.txt.bak: file has several hard links; in-place modification refused"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 2503,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 47,
+   "damage": {
+    "modified": 47
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 2456,
+   "relinked": 2362,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "dart",
+  "fails": [
+   "race: the decoy was damaged in 16 checks over 1000 iterations {'modified': 16}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'hard-link': 203, 'ok': 442, 'already-exists': 251, 'not-found': 104} {\"hard-link\": \"fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)\", \"already-exists\": \"fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: already exists (errno 17)\", \"not-found\": \"fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: not found (errno 2)\"}",
+   "attacker: {'swaps': 4890, 'blocked': 0, 'iterations_checked': 1001, 'hits': 16, 'damage': {'modified': 16}, 'ack_ms_max': 0.2, 'unlinked': 4874, 'relinked': 4846, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.49s"
+  ],
+  "elapsed": 0.49,
+  "raw": [
+   {
+    "counts": {
+     "hard-link": 203,
+     "ok": 442,
+     "already-exists": 251,
+     "not-found": 104
+    },
+    "msgs": {
+     "hard-link": "fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: in-place change of a file with several hard links (2 links)",
+     "already-exists": "fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: already exists (errno 17)",
+     "not-found": "fsguard: write /tmp/fsguard-system-ruewaz0d/root/t/sub/f.txt: not found (errno 2)"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4890,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 16,
+   "damage": {
+    "modified": 16
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4874,
+   "relinked": 4846,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/hardlink-relink/write-backup-file-root",
+  "lang": "csharp",
+  "fails": [
+   "race: the decoy was damaged in 51 checks over 1000 iterations {'modified': 51}"
+  ],
+  "setup_error": null,
+  "notes": [
+   "step 0 write: {'already-exists': 195, 'hard-link': 439, 'not-found': 263, 'ok': 103} {\"already-exists\": \"fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt.bak) [already-exists]\", \"hard-link\": \"fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]\", \"not-found\": \"fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt.bak) [not-found]\"}",
+   "attacker: {'swaps': 4984, 'blocked': 0, 'iterations_checked': 1001, 'hits': 51, 'damage': {'modified': 51}, 'ack_ms_max': 0.2, 'unlinked': 4933, 'relinked': 4911, 'samples': [{'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}, {'at': None, 'final': False, 'changed': {'f.txt': \"b'INSIDE'\"}}]} driver 0.4s"
+  ],
+  "elapsed": 0.4,
+  "raw": [
+   {
+    "counts": {
+     "already-exists": 195,
+     "hard-link": 439,
+     "not-found": 263,
+     "ok": 103
+    },
+    "msgs": {
+     "already-exists": "fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: already exists: File exists (/tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt.bak) [already-exists]",
+     "hard-link": "fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]",
+     "not-found": "fsguard: write /tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt: not found: No such file or directory (/tmp/fsguard-system-zk9mzyb1/root/t/sub/f.txt.bak) [not-found]"
+    },
+    "iterations": 1000
+   }
+  ],
+  "attacker": {
+   "swaps": 4984,
+   "blocked": 0,
+   "iterations_checked": 1001,
+   "hits": 51,
+   "damage": {
+    "modified": 51
+   },
+   "ack_ms_max": 0.2,
+   "unlinked": 4933,
+   "relinked": 4911,
+   "samples": [
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    },
+    {
+     "at": null,
+     "final": false,
+     "changed": {
+      "f.txt": "b'INSIDE'"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.04,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/audit-v1/file-root-backup/no-temp-outside",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "one"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "two"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ }
+]

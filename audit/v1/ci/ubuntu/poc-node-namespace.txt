@@ -1,0 +1,20 @@
+safe   delete_file (unlink after the last check): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (unlink of a file inside sub): guard returned not-a-directory: fsguard: delete_tree /tmp/fsguard-audit-ti7yhq/root/t: not a directory
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_tree of t (rmdir of an emptied subfolder): guard returned not-a-directory: fsguard: delete_tree /tmp/fsguard-audit-6B4M1s/root/t: not a directory
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   delete_dir (rmdir after the last check): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, destination parent swapped (overwrite): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   rename, source parent swapped: guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   create_dir: guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (create, non-atomic): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   write (atomic, commit rename): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}
+safe   copy (destination commit rename): guard returned ok
+        decoy before {"e":"<dir>","f.txt":"DECOY"} after {"e":"<dir>","f.txt":"DECOY"}

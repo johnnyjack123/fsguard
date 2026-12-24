@@ -1,0 +1,368 @@
+FSGUARD-SYSTEM note: filter '.' active, count checks skipped
+FSGUARD-SYSTEM SKIP rust linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/deny-new casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/deny-new
+FSGUARD-SYSTEM SKIP rust linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/deny-existing casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/deny-existing
+FSGUARD-SYSTEM SKIP rust linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/root-and-sibling casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/root-and-sibling
+FSGUARD-SYSTEM SKIP rust linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/nested-root-protection casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/nested-root-protection
+FSGUARD-SYSTEM SKIP rust linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/nested-root-write casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/nested-root-write
+FSGUARD-SYSTEM SKIP rust linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/nested-root-itself casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/nested-root-itself
+FSGUARD-SYSTEM SKIP rust linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/protected-root-delete casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/protected-root-delete
+FSGUARD-SYSTEM SKIP rust linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/nfd-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/nfd-deny
+FSGUARD-SYSTEM SKIP rust linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/nfd-existing-deny casefold vector for ext4, not vfat
+FSGUARD-SYSTEM PASS rust linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM PASS python linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM PASS node linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM PASS cpp linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM PASS dart linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM PASS csharp linux system/casefold-vfat/nfd-existing-deny
+FSGUARD-SYSTEM SKIP rust linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP python linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP node linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP cpp linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP dart linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP csharp linux system/casefold/deny-stored-name casefold vector for ext4, not vfat
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-open-w not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-write-atomic-replaces not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/chardev-read not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/chardev-open-r not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/chardev-write-nonatomic not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/chardev-append not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/chardev-copy-src not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/link-to-proc-self-root not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/link-to-proc-self-fd not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/temp-modes not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/atomic-write-keeps-mode not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/hardlink-outside not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-linux/bind-mount-in-tree not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-metadata not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-exists not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-explain not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-delete-file not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-rename not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP rust linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP python linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP node linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP cpp linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP dart linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM SKIP csharp linux system/old-posix/fifo-decision-list-dir not a casefold vector (--casefold vfat run)
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS python linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS node linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/deny-new
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS python linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS node linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/deny-existing
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS python linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS node linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/root-and-sibling
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM PASS python linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM PASS node linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/nested-root-protection
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS python linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS node linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/nested-root-write
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS python linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS node linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/nested-root-itself
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS python linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS node linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/protected-root-delete
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS python linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS node linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/nfd-deny
+FSGUARD-SYSTEM PASS rust linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM PASS python linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM PASS node linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM PASS cpp linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM PASS dart linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM PASS csharp linux system/old-casefold/nfd-existing-deny
+FSGUARD-SYSTEM summary: PASS 108, FAIL 0, XFAIL 0, XPASS 0, SKIP 258 (linux, casefold vfat; strict off)

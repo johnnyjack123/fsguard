@@ -1,0 +1,74 @@
+FSGUARD-SYSTEM note: filter '.' active, count checks skipped
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/append platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/append
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/write-nonatomic platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/write-nonatomic
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/open-rplus platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/open-rplus
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/open-w platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/open-w
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/open-a platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/open-a
+FSGUARD-SYSTEM SKIP rust windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP python windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP node windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP cpp windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP dart windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM SKIP csharp windows system/audit-v1/hardlink-unlink-posix/write-backup-file-root platform (vector runs on linux,macos)
+FSGUARD-SYSTEM PASS rust windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS python windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS node windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS cpp windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS dart windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM PASS csharp windows system/audit-v1/hardlink-relink/write-backup-file-root
+FSGUARD-SYSTEM summary: PASS 36, FAIL 0, XFAIL 0, XPASS 0, SKIP 36 (windows; strict off)

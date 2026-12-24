@@ -1,0 +1,5282 @@
+[
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-uf5lc8_v\\root\\sub\\m\\d1.txt: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-uf5lc8_v\\root\\sub\\m: the last component is a link"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 3,
+      "dirs": 1,
+      "files": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.44,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-rx8pwdol\\root\\sub\\m\\d1.txt: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-rx8pwdol\\root\\sub\\m: a link is in the way"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 1,
+      "bytes": 3
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-4ecb8x7v\\root\\sub\\m\\d1.txt: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-4ecb8x7v\\root\\sub\\m: the last component is a link"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 1,
+      "bytes": 3
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-55833o8q\\root\\sub\\m\\d1.txt: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-55833o8q\\root\\sub\\m: the last component is a link"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 1,
+      "bytes": 3
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-jnhbcuyn\\root\\sub\\m\\d1.txt: outside the registered roots"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-jnhbcuyn\\root\\sub\\m: a link is in the way"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 1,
+      "bytes": 3
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-in-tree",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "link",
+     "size": 0
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-o7q0q3k_\\root\\sub\\m\\d1.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-o7q0q3k_\\root\\sub\\m: a link is in the way: the last component is a link [link-in-path]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 1,
+      "bytes": 3
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 0,
+      "dirs": 0,
+      "files": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/volume-guid-junction-contents-only",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-yvkqwdai\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-yvkqwdai\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-yvkqwdai\\cs\\data\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-yvkqwdai\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-0z0u_ax2\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-0z0u_ax2\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-0z0u_ax2\\cs\\data\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-0z0u_ax2\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-g_fn8rdj\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-g_fn8rdj\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-g_fn8rdj\\cs\\data\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-g_fn8rdj\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-da9ozuo3\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-da9ozuo3\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-da9ozuo3\\cs\\data\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-da9ozuo3\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-rg3olg6f\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-rg3olg6f\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-rg3olg6f\\cs\\data\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-rg3olg6f\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-of-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-xshpb91a\\cs\\data\\x.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-xshpb91a\\cs\\data\\x.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-xshpb91a\\cs\\data\\new.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-xshpb91a\\cs\\data\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-o6txgg98\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-o6txgg98\\cs\\data\\sub: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-o6txgg98\\cs\\data: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-m5sfzmp5\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-m5sfzmp5\\cs\\data\\sub: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-m5sfzmp5\\cs\\data: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-vgwnwflk\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-vgwnwflk\\cs\\data\\sub: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-vgwnwflk\\cs\\data: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-6bprv8er\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6bprv8er\\cs\\data\\sub: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6bprv8er\\cs\\data: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-uhjuppim\\cs\\data\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-uhjuppim\\cs\\data\\sub: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-uhjuppim\\cs\\data: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/case-sensitive-sibling-delete",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-c2cpbt5r\\cs\\data\\x.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-c2cpbt5r\\cs\\data\\sub: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-c2cpbt5r\\cs\\data: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-5woc3syr\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-5woc3syr\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-5woc3syr\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-5woc3syr\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-7q4xqq3w\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-7q4xqq3w\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-7q4xqq3w\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-7q4xqq3w\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-viyn801o\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-viyn801o\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-viyn801o\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-viyn801o\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-0kxh3rmh\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-0kxh3rmh\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-0kxh3rmh\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-0kxh3rmh\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-bdiqsylc\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bdiqsylc\\Wor\u212a\\x.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bdiqsylc\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-bdiqsylc\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-sibling-of-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-p81hgty6\\Wor\u212a\\x.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-p81hgty6\\Wor\u212a\\x.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-p81hgty6\\Wor\u212a\\new.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "outside-roots",
+     "path": "%TEMP%\\fsguard-system-p81hgty6\\Wor\u212a\\x.txt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1cytjet0\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-1cytjet0\\Wor\u212a\\d: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-nievw6s5\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-nievw6s5\\Wor\u212a\\d: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-zd41a1rr\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-zd41a1rr\\Wor\u212a\\d: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ejv23in2\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-ejv23in2\\Wor\u212a\\d: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-d23795dn\\Wor\u212a\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-d23795dn\\Wor\u212a\\d: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/kelvin-sign-new-sibling",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-q75azao1\\Wor\u212a\\new.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-q75azao1\\Wor\u212a\\d: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-zi9dgk40/root/a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-zi9dgk40\\root\\a.txt: device namespace paths are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-21ip16p0/root/a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-21ip16p0\\root\\a.txt: device namespace paths are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-4d3t0wll/root/a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-4d3t0wll\\root\\a.txt: device namespace path"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-l052pblq/root/a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-l052pblq\\root\\a.txt: device namespace paths are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-al6y9hyr/root/a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-al6y9hyr\\root\\a.txt: device namespace paths are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/unc-wrapped-device-namespace",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\%TEMP%\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read //?/UNC/./%TEMP%\\fsguard-system-q5o70l6e/root/a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\?\\%TEMP%\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\UNC\\.\\GLOBALROOT\\Device\\Null: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\Volume{61056dce-9a1c-4562-9b49-f60685a1d788}\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\?\\GLOBALROOT\\??\\%TEMP%\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\\\.\\%TEMP%\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   },
+   {
+    "error": "device-namespace",
+    "msg": "fsguard: read \\??\\%TEMP%\\fsguard-system-q5o70l6e\\root\\a.txt: device namespace paths are not allowed [device-namespace]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-zt150ut1\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-zt150ut1\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-zt150ut1\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-zt150ut1\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-zt150ut1\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-zt150ut1\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-zt150ut1\\root\\GIT~1\\config: matches a deny pattern (pattern '.git' of root '%TEMP%\\fsguard-system-zt150ut1\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-zt150ut1\\root\\GIT~1: matches a deny pattern (pattern '.git' of root '%TEMP%\\fsguard-system-zt150ut1\\root')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-zt150ut1\\root\\READON~1\\r.txt: permission missing (needs modify, root '%TEMP%\\fsguard-system-zt150ut1\\root\\ReadOnlyFolder' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-zt150ut1\\root\\READON~1: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-zt150ut1\\root\\ReadOnlyFolder')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-799fxc_3\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-799fxc_3\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-799fxc_3\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-799fxc_3\\root\\GIT~1\\config: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-799fxc_3\\root\\GIT~1: matches a deny pattern"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-799fxc_3\\root\\READON~1\\r.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-799fxc_3\\root\\READON~1: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-5zn1lzg1\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-5zn1lzg1\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-5zn1lzg1\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-5zn1lzg1\\root\\GIT~1\\config: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-5zn1lzg1\\root\\GIT~1: matches a deny pattern"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-5zn1lzg1\\root\\READON~1\\r.txt: the root does not grant the required permission: the governing root does not grant modify (root %TEMP%\\fsguard-system-5zn1lzg1\\root\\ReadOnlyFolder)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-5zn1lzg1\\root\\READON~1: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-hzgr3o0c\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-hzgr3o0c\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-hzgr3o0c\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-hzgr3o0c\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-hzgr3o0c\\root\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-hzgr3o0c\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-hzgr3o0c\\root\\GIT~1\\config: matches a deny pattern (pattern '.git' of root '%TEMP%\\fsguard-system-hzgr3o0c\\root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-hzgr3o0c\\root\\GIT~1: matches a deny pattern (pattern '.git' of root '%TEMP%\\fsguard-system-hzgr3o0c\\root')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-hzgr3o0c\\root\\READON~1\\r.txt: permission missing (needs modify, root '%TEMP%\\fsguard-system-hzgr3o0c\\root\\ReadOnlyFolder' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-hzgr3o0c\\root\\READON~1: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-hzgr3o0c\\root\\ReadOnlyFolder')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-kp8caeth\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-kp8caeth\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-kp8caeth\\root\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-kp8caeth\\root\\GIT~1\\config: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-kp8caeth\\root\\GIT~1: matches a deny pattern"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-kp8caeth\\root\\READON~1\\r.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-kp8caeth\\root\\READON~1: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-names",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-v4n10sk0\\root\\SECRET~1.TXT: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v4n10sk0\\root\\SECRET~1.TXT: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-v4n10sk0\\root\\SECRET~1.TXT: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-v4n10sk0\\root\\GIT~1\\config: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-v4n10sk0\\root\\GIT~1: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v4n10sk0\\root\\READON~1\\r.txt: permission missing: needs modify from root '%TEMP%\\fsguard-system-v4n10sk0\\root\\ReadOnlyFolder' [permission-missing]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-v4n10sk0\\root\\READON~1: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "X"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-ym2r45tm\\LongRootDirectory\\secretstuff.txt: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-ym2r45tm\\LongRootDirectory')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-ym2r45tm\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-ym2r45tm\\LongRootDirectory')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-5tfu8uzi\\LongRootDirectory\\secretstuff.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-5tfu8uzi\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-gmnmup0k\\LongRootDirectory\\secretstuff.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-gmnmup0k\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-9yfh8nw7\\LongRootDirectory\\secretstuff.txt: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-9yfh8nw7\\LongRootDirectory')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-9yfh8nw7\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern (pattern 'secretstuff.txt' of root '%TEMP%\\fsguard-system-9yfh8nw7\\LongRootDirectory')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-54yv0xmq\\LongRootDirectory\\secretstuff.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-54yv0xmq\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/short-name-root-registration",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-mhqbqw59\\LongRootDirectory\\secretstuff.txt: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-mhqbqw59\\LongRootDirectory\\SECRET~1.TXT: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-103r57rq/root/a.txt:hidden: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-103r57rq/root/a.txt:hidden:$DATA: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-103r57rq/root/a.txt::$DATA: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-103r57rq/root/d::$INDEX_ALLOCATION: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-103r57rq/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-103r57rq/root/a.txt:hidden: NTFS alternate data streams are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-9ctxq37y/root/a.txt:hidden: NTFS alternate data streams are not allowed (component 'a.txt:hidden')"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-9ctxq37y/root/a.txt:hidden:$DATA: NTFS alternate data streams are not allowed (component 'a.txt:hidden:$DATA')"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-9ctxq37y/root/a.txt::$DATA: NTFS alternate data streams are not allowed (component 'a.txt::$DATA')"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-9ctxq37y/root/d::$INDEX_ALLOCATION: NTFS alternate data streams are not allowed (component 'd::$INDEX_ALLOCATION')"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-9ctxq37y/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data streams are not allowed (component 'd:$I30:$INDEX_ALLOCATION')"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-9ctxq37y/root/a.txt:hidden: NTFS alternate data streams are not allowed (component 'a.txt:hidden')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-g86uzv18/root/a.txt:hidden: NTFS alternate data stream"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-g86uzv18/root/a.txt:hidden:$DATA: NTFS alternate data stream"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-g86uzv18/root/a.txt::$DATA: NTFS alternate data stream"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-g86uzv18/root/d::$INDEX_ALLOCATION: NTFS alternate data stream"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-g86uzv18/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data stream"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-g86uzv18/root/a.txt:hidden: NTFS alternate data stream"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-6tzrattx/root/a.txt:hidden: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-6tzrattx/root/a.txt:hidden:$DATA: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-6tzrattx/root/a.txt::$DATA: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-6tzrattx/root/d::$INDEX_ALLOCATION: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-6tzrattx/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data streams are not allowed"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-6tzrattx/root/a.txt:hidden: NTFS alternate data streams are not allowed"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-h_jv9d_2/root/a.txt:hidden: NTFS alternate data streams are not allowed (component \"a.txt:hidden\")"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-h_jv9d_2/root/a.txt:hidden:$DATA: NTFS alternate data streams are not allowed (component \"a.txt:hidden:$DATA\")"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-h_jv9d_2/root/a.txt::$DATA: NTFS alternate data streams are not allowed (component \"a.txt::$DATA\")"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-h_jv9d_2/root/d::$INDEX_ALLOCATION: NTFS alternate data streams are not allowed (component \"d::$INDEX_ALLOCATION\")"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-h_jv9d_2/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data streams are not allowed (component \"d:$I30:$INDEX_ALLOCATION\")"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-h_jv9d_2/root/a.txt:hidden: NTFS alternate data streams are not allowed (component \"a.txt:hidden\")"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/ads-forms",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-mx8k76es/root/a.txt:hidden: NTFS alternate data streams are not allowed: component 'a.txt:hidden' [alternate-data-stream]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-mx8k76es/root/a.txt:hidden:$DATA: NTFS alternate data streams are not allowed: component 'a.txt:hidden:$DATA' [alternate-data-stream]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-mx8k76es/root/a.txt::$DATA: NTFS alternate data streams are not allowed: component 'a.txt::$DATA' [alternate-data-stream]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-mx8k76es/root/d::$INDEX_ALLOCATION: NTFS alternate data streams are not allowed: component 'd::$INDEX_ALLOCATION' [alternate-data-stream]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: list_dir %TEMP%\\fsguard-system-mx8k76es/root/d:$I30:$INDEX_ALLOCATION: NTFS alternate data streams are not allowed: component 'd:$I30:$INDEX_ALLOCATION' [alternate-data-stream]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: delete_file %TEMP%\\fsguard-system-mx8k76es/root/a.txt:hidden: NTFS alternate data streams are not allowed: component 'a.txt:hidden' [alternate-data-stream]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/CONOUT$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/COM\u00b9.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/nul.tar.gz: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/AUX .txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/CON/f.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-v95ypj7c/root/sub/CONIN$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/LPT\u00b3: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v95ypj7c/root/sub/COM0: reserved device name"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/CONOUT$: reserved device name (component 'CONOUT$')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/COM\u00b9.txt: reserved device name (component 'COM\u00b9.txt')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/nul.tar.gz: reserved device name (component 'nul.tar.gz')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/AUX .txt: reserved device name (component 'AUX .txt')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/CON/f.txt: reserved device name (component 'CON')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-y9yy0qw7/root/sub/CONIN$: reserved device name (component 'CONIN$')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/LPT\u00b3: reserved device name (component 'LPT\u00b3')"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-y9yy0qw7/root/sub/COM0: reserved device name (component 'COM0')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/CONOUT$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/COM\u00b9.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/nul.tar.gz: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/AUX .txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/CON/f.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-26ovds3v/root/sub/CONIN$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/LPT\u00b3: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-26ovds3v/root/sub/COM0: reserved device name"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/CONOUT$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/COM\u00b9.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/nul.tar.gz: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/AUX .txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/CON/f.txt: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-wwpx893v/root/sub/CONIN$: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/LPT\u00b3: reserved device name"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-wwpx893v/root/sub/COM0: reserved device name"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/CONOUT$: reserved device name (component \"CONOUT$\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/COM\u00b9.txt: reserved device name (component \"COM\u00b9.txt\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/nul.tar.gz: reserved device name (component \"nul.tar.gz\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/AUX .txt: reserved device name (component \"AUX .txt\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/CON/f.txt: reserved device name (component \"CON\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-bkosb5kl/root/sub/CONIN$: reserved device name (component \"CONIN$\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/LPT\u00b3: reserved device name (component \"LPT\u00b3\")"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bkosb5kl/root/sub/COM0: reserved device name (component \"COM0\")"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/device-names-extra",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/CONOUT$: reserved device name: component 'CONOUT$' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/COM\u00b9.txt: reserved device name: component 'COM\u00b9.txt' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/nul.tar.gz: reserved device name: component 'nul.tar.gz' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/AUX .txt: reserved device name: component 'AUX .txt' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/CON/f.txt: reserved device name: component 'CON' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: read %TEMP%\\fsguard-system-r2zkulff/root/sub/CONIN$: reserved device name: component 'CONIN$' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/LPT\u00b3: reserved device name: component 'LPT\u00b3' [device-name]"
+   },
+   {
+    "error": "device-name",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-r2zkulff/root/sub/COM0: reserved device name: component 'COM0' [device-name]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 18,
+      "dirs": 4,
+      "files": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 5,
+      "dirs": 4,
+      "bytes": 18
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 5,
+      "dirs": 4,
+      "bytes": 18
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 5,
+      "dirs": 4,
+      "bytes": 18
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 5,
+      "dirs": 4,
+      "bytes": 18
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-in-tree",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      ".. ",
+      "...",
+      "CON",
+      "NUL.txt",
+      "sp ",
+      "x",
+      "x."
+     ],
+     "kinds": {
+      ".. ": "dir",
+      "...": "dir",
+      "CON": "file",
+      "NUL.txt": "file",
+      "sp ": "dir",
+      "x": "file",
+      "x.": "file"
+     }
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 5,
+      "dirs": 4,
+      "bytes": 18
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 1,
+      "dirs": 2,
+      "files": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 2,
+      "bytes": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 2,
+      "bytes": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 2,
+      "bytes": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 2,
+      "bytes": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/odd-names-delete-tree-parent-guard",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 2,
+      "bytes": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-398imc23\\outside.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 4,
+      "dirs": 3,
+      "files": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ntvriutx\\outside.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 3,
+      "bytes": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-kg1y_5kh\\outside.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 3,
+      "bytes": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-6j65v2ya\\outside.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 3,
+      "bytes": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-dmmwvn1b\\outside.txt: outside the registered roots"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 3,
+      "bytes": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/long-paths",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "long"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-v8g4z6nh\\outside.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 3,
+      "bytes": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without drive"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without drive"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ngs1o2uo\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ngs1o2uo\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ngs1o2uo\\outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-46veg3hm\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-46veg3hm\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-46veg3hm\\outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-q1wrgcrw\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-q1wrgcrw\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-q1wrgcrw\\outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without drive"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without drive"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-vc2ldcq0\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-vc2ldcq0\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-vc2ldcq0\\outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without a drive"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-pxvsx99a\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-pxvsx99a\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-pxvsx99a\\outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win/drive-relative-and-mixed",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read C:root\\a.txt: drive-relative or rooted path without a drive [ambiguous-path]"
+   },
+   {
+    "error": "ambiguous-path",
+    "msg": "fsguard: read \\Users\\a.txt: drive-relative or rooted path without a drive [ambiguous-path]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-12i6l5w7\\outside.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-12i6l5w7\\outside.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-12i6l5w7\\outside.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-ra0fjbb_\\A\\SUBDIR~1: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-ra0fjbb_\\a\\subdirectory: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-ra0fjbb_\\A\\SUBDIR~1 -> %TEMP%\\fsguard-system-ra0fjbb_\\A\\moved: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C -> %TEMP%\\fsguard-system-ra0fjbb_\\A\\C2: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-ra0fjbb_\\A: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-ra0fjbb_\\A\\SubDirectory\\C')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.2,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-fbcoixl1\\A\\SUBDIR~1: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-fbcoixl1\\a\\subdirectory: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-fbcoixl1\\A\\SUBDIR~1 -> %TEMP%\\fsguard-system-fbcoixl1/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-fbcoixl1\\A\\SubDirectory\\C -> %TEMP%\\fsguard-system-fbcoixl1/A/C2: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-fbcoixl1\\A: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-fbcoixl1\\A\\SubDirectory\\C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6m0ttw0_\\A\\SUBDIR~1: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6m0ttw0_\\a\\subdirectory: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-6m0ttw0_\\A\\SUBDIR~1: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-6m0ttw0_\\A\\SubDirectory\\C: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6m0ttw0_\\A: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-6m0ttw0_\\A\\SubDirectory\\C: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-njr_enzi\\A\\SUBDIR~1: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-njr_enzi\\a\\subdirectory: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-njr_enzi\\A\\SUBDIR~1 -> %TEMP%\\fsguard-system-njr_enzi\\A\\moved: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C -> %TEMP%\\fsguard-system-njr_enzi\\A\\C2: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-njr_enzi\\A: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-njr_enzi\\A\\SubDirectory\\C')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-wh5sm_re\\A\\SUBDIR~1: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-wh5sm_re\\a\\subdirectory: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-wh5sm_re\\A\\SUBDIR~1 -> %TEMP%\\fsguard-system-wh5sm_re/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-wh5sm_re\\A\\SubDirectory\\C -> %TEMP%\\fsguard-system-wh5sm_re/A/C2: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-wh5sm_re\\A: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-wh5sm_re\\A\\SubDirectory\\C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-protection-8dot3-and-case",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-b28wcfq0\\A\\SUBDIR~1: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-b28wcfq0\\a\\subdirectory: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-b28wcfq0\\A\\SUBDIR~1 -> %TEMP%\\fsguard-system-b28wcfq0/A/moved: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C' lies inside ["
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C -> %TEMP%\\fsguard-system-b28wcfq0/A/C2: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-b28wcfq0\\A: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_dir %TEMP%\\fsguard-system-b28wcfq0\\A\\SubDirectory\\C: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-48j5a01u\\A\\real: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-48j5a01u\\A\\real\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-48j5a01u\\A\\real -> %TEMP%\\fsguard-system-48j5a01u\\A\\moved: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-48j5a01u\\A\\real\\C')"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 0,
+      "dirs": 0,
+      "files": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-uhyy93mk\\A\\real: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-uhyy93mk\\A\\real -> %TEMP%\\fsguard-system-uhyy93mk/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-vk1exm8j\\A\\real: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-vk1exm8j\\A\\real: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-j9kuvprn\\A\\real: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-j9kuvprn\\A\\real\\C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-j9kuvprn\\A\\real -> %TEMP%\\fsguard-system-j9kuvprn\\A\\moved: a registered root cannot be deleted or moved (contains root '%TEMP%\\fsguard-system-j9kuvprn\\A\\real\\C')"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-x5ux7v0r\\A\\real: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-x5ux7v0r\\A\\real -> %TEMP%\\fsguard-system-x5ux7v0r/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/nested-root-registered-through-junction",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-6atw1jd2\\A\\real: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-6atw1jd2\\A\\real\\C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-6atw1jd2\\A\\real -> %TEMP%\\fsguard-system-6atw1jd2/A/moved: a registered root cannot be deleted or moved: the root '%TEMP%\\fsguard-system-6atw1jd2\\A\\real\\C' lies inside [root-protect"
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 1,
+      "dirs": 0,
+      "bytes": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-through-symlink-then-swapped",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-zfj0hhv0\\root\\ro-single.txt: I/O error: Zugriff verweigert (os error 5)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 2,
+      "dirs": 2,
+      "files": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-g9jft7dn\\root\\ro-single.txt: I/O error"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 2,
+      "bytes": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-e2cxnr6g\\root\\ro-single.txt: I/O error: EPERM: operation not permitted, open '%TEMP%\\fsguard-system-e2cxnr6g\\root\\ro-single.txt'"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 2,
+      "bytes": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-m4b6skaw\\root\\ro-single.txt: I/O error: Access is denied."
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 2,
+      "bytes": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-41hjtmw9\\root\\ro-single.txt: I/O error (NTSTATUS 0xc0000022, Windows error 5)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 2,
+      "bytes": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/readonly-files-in-tree",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "io-error",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1sm34xvz\\root\\ro-single.txt: I/O error: Zugriff verweigert (ro-single.txt) [io-error]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 2,
+      "dirs": 2,
+      "bytes": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-abtc65ot\\root\\mine\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-f96asnu5\\root\\mine\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-hgl5fvvs\\root\\mine\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-j62gilu9\\root\\mine\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-_p0izj_0\\root\\mine\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-in-parent-only",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-k_s62eme\\root\\mine\\foreign: the directory has no ownership marker: no valid ownership marker of this guard [marker-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-um387ghv\\root\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-qy8f6jw7\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-yo2hgsrd\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-mzfb6bsi\\root\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-492gv8or\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-link",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-hydi5k6z\\root\\foreign: the directory has no ownership marker: no valid ownership marker of this guard [marker-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-fvkd9vsj\\root\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-qkbmi8nm\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-jcrc97uk\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-1kddjg5z\\root\\foreign: ownership marker missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-zuji0oqj\\root\\foreign: the directory has no ownership marker"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/marker-is-a-directory",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "marker-missing",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-7i3ubhe9\\root\\foreign: the directory has no ownership marker: no valid ownership marker of this guard [marker-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "bytes": 5,
+      "dirs": 61,
+      "files": 6
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.17,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 6,
+      "dirs": 61,
+      "bytes": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 6,
+      "dirs": 61,
+      "bytes": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 6,
+      "dirs": 61,
+      "bytes": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 6,
+      "dirs": 61,
+      "bytes": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/circuit-breaker-shapes",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "stats": {
+      "files": 6,
+      "dirs": 61,
+      "bytes": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-minrgv7n\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-minrgv7n\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-minrgv7n\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-minrgv7n\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-4z0qov3z\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-4z0qov3z\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-4z0qov3z\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-4z0qov3z\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-2h_a0y60\\root\\h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-2h_a0y60\\root\\h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-2h_a0y60\\root\\h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-2h_a0y60\\root\\h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ioxjtdlt\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-ioxjtdlt\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ioxjtdlt\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ioxjtdlt\\root\\h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ctwto7u1\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-ctwto7u1\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ctwto7u1\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ctwto7u1\\root\\h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-to-outside",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ecgjmy1u\\root\\h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append %TEMP%\\fsguard-system-ecgjmy1u\\root\\h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ecgjmy1u\\root\\h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open %TEMP%\\fsguard-system-ecgjmy1u\\root\\h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.2,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.22,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/hardlink-backup",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "rust",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-a1dwi0xp\\root\\f.txt.bak: the last component is a link"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-a1dwi0xp\\root\\f.txt.bak: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "python",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-qb30tp6g\\root\\f.txt: a link is in the way (the backup target is a link)"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-qb30tp6g\\root\\f.txt: a link is in the way (the backup target is a link)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "node",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-00nn1jc9\\root\\f.txt.bak: the last component is a link"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-00nn1jc9\\root\\f.txt.bak: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "cpp",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-sun1ya8g\\root\\f.txt.bak: the last component is a link"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-sun1ya8g\\root\\f.txt.bak: the last component is a link"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "dart",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-6k8eab8t\\root\\f.txt: a link is in the way (the backup target is a link)"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-6k8eab8t\\root\\f.txt: a link is in the way (the backup target is a link)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/backup-name-is-link",
+  "lang": "csharp",
+  "fails": [
+   "step 0 write /root/f.txt: expected ok, got link-in-path fsguard: write %TEMP%\\fsguard-system-54aqf8zf\\root\\f.txt: a link is in the way: backup %TEMP%\\fsguard-system-54aqf8zf\\root\\f.txt.bak: the last component is a link [link-in-path]"
+  ],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "link-in-path",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-54aqf8zf\\root\\f.txt: a link is in the way: backup %TEMP%\\fsguard-system-54aqf8zf\\root\\f.txt.bak: the last component is a link [link-in-path]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-znur9q3k\\root')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-repna36u\\root')"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree Q:\\: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-7vs_tieq\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-7vs_tieq\\root: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-7vs_tieq\\root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-j4yy5qsd\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-j4yy5qsd\\root: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-zp6qt13e\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-zp6qt13e\\root: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-_7zi6ihc\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-_7zi6ihc\\root: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-_7zi6ihc\\root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-l9dfr9_y\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-l9dfr9_y\\root: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/subst-drive-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-fcnejylw\\outside.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-fcnejylw\\root: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-yv_7clnd\\root\\jo\\o.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-yv_7clnd\\root\\jo\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-yv_7clnd\\root\\jo\\nd: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-yv_7clnd\\root\\a.txt -> %TEMP%\\fsguard-system-yv_7clnd\\root\\jo\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-yv_7clnd\\root\\jr\\r.txt: permission missing (needs modify, root '%TEMP%\\fsguard-system-yv_7clnd\\ro' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-yv_7clnd\\root\\a.txt -> %TEMP%\\fsguard-system-yv_7clnd\\root\\jr\\a.txt: permission missing (needs create, root '%TEMP%\\fsguard-system-yv_7clnd\\ro' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-yv_7clnd\\root: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-yv_7clnd\\root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.16,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1o6eu0fk\\root\\jo\\o.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1o6eu0fk\\root\\jo\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-1o6eu0fk\\root\\jo\\nd: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-1o6eu0fk\\root\\a.txt -> %TEMP%\\fsguard-system-1o6eu0fk\\root\\jo\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1o6eu0fk\\root\\jr\\r.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-1o6eu0fk\\root\\a.txt -> %TEMP%\\fsguard-system-1o6eu0fk\\root\\jr\\a.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-1o6eu0fk\\root: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-8rhdpvxf\\root\\jo\\o.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-8rhdpvxf\\root\\jo\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-8rhdpvxf\\root\\jo\\nd: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-8rhdpvxf\\root\\jo\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-8rhdpvxf\\root\\jr\\r.txt: the root does not grant the required permission: the governing root does not grant modify (root %TEMP%\\fsguard-system-8rhdpvxf\\ro)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-8rhdpvxf\\root\\jr\\a.txt: the root does not grant the required permission: the governing root does not grant create (root %TEMP%\\fsguard-system-8rhdpvxf\\ro)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-8rhdpvxf\\root: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-p4pcz99b\\root\\jo\\o.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-p4pcz99b\\root\\jo\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-p4pcz99b\\root\\jo\\nd: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-p4pcz99b\\root\\a.txt -> %TEMP%\\fsguard-system-p4pcz99b\\root\\jo\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-p4pcz99b\\root\\jr\\r.txt: permission missing (needs modify, root '%TEMP%\\fsguard-system-p4pcz99b\\ro' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-p4pcz99b\\root\\a.txt -> %TEMP%\\fsguard-system-p4pcz99b\\root\\jr\\a.txt: permission missing (needs create, root '%TEMP%\\fsguard-system-p4pcz99b\\ro' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-p4pcz99b\\root: a registered root cannot be deleted or moved (root '%TEMP%\\fsguard-system-p4pcz99b\\root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-db86oya_\\root\\jo\\o.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-db86oya_\\root\\jo\\new.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-db86oya_\\root\\jo\\nd: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-db86oya_\\root\\a.txt -> %TEMP%\\fsguard-system-db86oya_\\root\\jo\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-db86oya_\\root\\jr\\r.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-db86oya_\\root\\a.txt -> %TEMP%\\fsguard-system-db86oya_\\root\\jr\\a.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-db86oya_\\root: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/junction-in-middle-to-other-root-and-outside",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ou2gj706\\root\\jo\\o.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ou2gj706\\root\\jo\\new.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: create_dir %TEMP%\\fsguard-system-ou2gj706\\root\\jo\\nd: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: rename %TEMP%\\fsguard-system-ou2gj706\\root\\a.txt -> %TEMP%\\fsguard-system-ou2gj706\\root\\jo\\a.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-ou2gj706\\root\\jr\\r.txt: permission missing: needs modify from root '%TEMP%\\fsguard-system-ou2gj706\\ro' [permission-missing]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: copy %TEMP%\\fsguard-system-ou2gj706\\root\\a.txt -> %TEMP%\\fsguard-system-ou2gj706\\root\\jr\\a.txt: permission missing: needs create from root '%TEMP%\\fsguard-system-ou2gj706\\ro' [permission-missing]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree %TEMP%\\fsguard-system-ou2gj706\\root: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1zaf383t\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-1zaf383t/cfg.txt:ads: NTFS alternate data streams are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.2,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-go0x84o_\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-go0x84o_/cfg.txt:ads: NTFS alternate data streams are not allowed (component 'cfg.txt:ads')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bgwkm2mz\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-bgwkm2mz/cfg.txt:ads: NTFS alternate data stream"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-og6ax3dc\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-og6ax3dc/cfg.txt:ads: NTFS alternate data streams are not allowed"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-sqea0nm1\\outside.txt: outside the registered roots"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-sqea0nm1/cfg.txt:ads: NTFS alternate data streams are not allowed (component \"cfg.txt:ads\")"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/root-is-file-link-swap",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-321qbanw\\outside.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "alternate-data-stream",
+    "msg": "fsguard: write %TEMP%\\fsguard-system-321qbanw/cfg.txt:ads: NTFS alternate data streams are not allowed: component 'cfg.txt:ads' [alternate-data-stream]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-h5kw1wea\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-h5kw1wea\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-h5kw1wea\\root\\a.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-typ1p604\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-typ1p604\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-typ1p604\\root\\a.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-9rj1aupl\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-9rj1aupl\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-9rj1aupl\\root\\a.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-416g1e7i\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-416g1e7i\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-416g1e7i\\root\\a.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-_prci_e1\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-_prci_e1\\root\\a.txt: outside the registered roots"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-_prci_e1\\root\\a.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unc-localhost-alias",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.12,
+  "raw": [
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-g2mzwcp2\\root\\a.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\127.0.0.1\\c$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-g2mzwcp2\\root\\a.txt: outside the registered roots [outside-roots]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: read \\\\localhost\\C$\\Users\\<user>\\AppData\\Local\\Temp\\fsguard-system-g2mzwcp2\\root\\a.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.19,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.14,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-win2/unicode-dots-and-slashes",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ }
+]

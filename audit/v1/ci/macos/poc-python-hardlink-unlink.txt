@@ -1,0 +1,7 @@
+python 3.12.10 darwin
+ESCAPE append: guard ok; outside file 'DECOYPWNED'; attacker swap unlink
+ESCAPE write atomic=False: guard ok; outside file 'PWNED'; attacker swap unlink
+ESCAPE open r+: guard ok; outside file 'PWNED'; attacker swap unlink
+ESCAPE open a: guard ok; outside file 'DECOYPWNED'; attacker swap unlink
+ESCAPE open w: guard ok; outside file 'PWNED'; attacker swap unlink
+escapes: 5

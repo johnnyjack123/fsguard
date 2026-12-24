@@ -1,0 +1,2114 @@
+[
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-9ocbgnal/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-9ocbgnal/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-9ocbgnal/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-9ocbgnal/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-9ocbgnal/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-9ocbgnal/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-skvqdpd9/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-skvqdpd9/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-skvqdpd9/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-62logloi/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-62logloi/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-62logloi/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-5c70l9up/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-5c70l9up/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-5c70l9up/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-5c70l9up/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-5c70l9up/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-5c70l9up/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-0nedz9in/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-0nedz9in/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-0nedz9in/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-new",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-e2g4fm81/root/.SSH/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-e2g4fm81/root/.ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-e2g4fm81/root/ID.KEY: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-mniaxwb3/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-mniaxwb3/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-mniaxwb3/root/.Ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-mniaxwb3/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-mniaxwb3/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-mniaxwb3/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-mniaxwb3/root/.SSH: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-mniaxwb3/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-w5mpyt1g/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-w5mpyt1g/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-w5mpyt1g/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-w5mpyt1g/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-hls6itaa/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-hls6itaa/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-hls6itaa/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-hls6itaa/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-le3llzs_/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-le3llzs_/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-le3llzs_/root/.Ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-le3llzs_/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-le3llzs_/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-le3llzs_/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-le3llzs_/root/.SSH: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-le3llzs_/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-f18yav9p/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-f18yav9p/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-f18yav9p/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-f18yav9p/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/deny-existing",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-tyq70k1b/root/.SSH/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-tyq70k1b/root/.Ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-tyq70k1b/root/ID.KEY: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-tyq70k1b/root/.SSH: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-ognrwu7h/DATA: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-ognrwu7h/Data')"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-ognrwu7h/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-hc6wsyod/DATA: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-hc6wsyod/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-r_pwmjyp/DATA: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-r_pwmjyp/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-rxf_f6_n/DATA: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-rxf_f6_n/Data')"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-rxf_f6_n/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-db87jcsy/DATA: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-db87jcsy/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/root-and-sibling",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-xqlv43j1/DATA: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xqlv43j1/outside.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-mme4tm0r/A/SUB: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-mme4tm0r/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-mme4tm0r/A/sub -> /mnt/fat/t/fsguard-system-mme4tm0r/A/moved: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-mme4tm0r/A/Sub/C')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-mme4tm0r/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-mme4tm0r/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-f0a27ruh/A/SUB: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-f0a27ruh/A/sub -> /mnt/fat/t/fsguard-system-f0a27ruh/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-f0a27ruh/A/sub/c/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-joh1x85l/A/SUB: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-joh1x85l/A/sub: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-joh1x85l/A/sub/c/c.txt: the root does not grant the required permission: the governing root does not grant modify (root /mnt/fat/t/fsguard-system-joh1x85l/A/Sub/C)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-ozvvg3vf/A/SUB: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-ozvvg3vf/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-ozvvg3vf/A/sub -> /mnt/fat/t/fsguard-system-ozvvg3vf/A/moved: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-ozvvg3vf/A/Sub/C')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-ozvvg3vf/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-ozvvg3vf/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-ll5ita4h/A/SUB: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-ll5ita4h/A/sub -> /mnt/fat/t/fsguard-system-ll5ita4h/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-ll5ita4h/A/sub/c/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-protection",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-bso6jtyy/A/SUB: a registered root cannot be deleted or moved: the root '/mnt/fat/t/fsguard-system-bso6jtyy/A/Sub/C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-bso6jtyy/A/sub -> /mnt/fat/t/fsguard-system-bso6jtyy/A/moved: a registered root cannot be deleted or moved: the root '/mnt/fat/t/fsguard-system-bso6jtyy/A/Sub/C' lies inside [root-protected]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-bso6jtyy/A/sub/c/c.txt: permission missing: needs modify from root '/mnt/fat/t/fsguard-system-bso6jtyy/A/Sub/C' [permission-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-bxzvlquj/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-bxzvlquj/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-bxzvlquj/A/SUB/C/new.txt: permission missing (needs create, root '/mnt/fat/t/fsguard-system-bxzvlquj/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-bxzvlquj/A/sub/C/c.txt: permission missing (needs delete, root '/mnt/fat/t/fsguard-system-bxzvlquj/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-ju301o88/A/sub/c/c.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-ju301o88/A/SUB/C/new.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-ju301o88/A/sub/C/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-_ahml3_q/A/sub/c/c.txt: the root does not grant the required permission: the governing root does not grant modify (root /mnt/fat/t/fsguard-system-_ahml3_q/A/Sub/C)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-_ahml3_q/A/SUB/C/new.txt: the root does not grant the required permission: the governing root does not grant create (root /mnt/fat/t/fsguard-system-_ahml3_q/A/Sub/C)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-_ahml3_q/A/sub/C/c.txt: the root does not grant the required permission: the governing root does not grant delete (root /mnt/fat/t/fsguard-system-_ahml3_q/A/Sub/C)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-eow13dmw/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-eow13dmw/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-eow13dmw/A/SUB/C/new.txt: permission missing (needs create, root '/mnt/fat/t/fsguard-system-eow13dmw/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-eow13dmw/A/sub/C/c.txt: permission missing (needs delete, root '/mnt/fat/t/fsguard-system-eow13dmw/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-vq1t0drv/A/sub/c/c.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-vq1t0drv/A/SUB/C/new.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-vq1t0drv/A/sub/C/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-write",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-g23tszgb/A/sub/c/c.txt: permission missing: needs modify from root '/mnt/fat/t/fsguard-system-g23tszgb/A/Sub/C' [permission-missing]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-g23tszgb/A/SUB/C/new.txt: permission missing: needs create from root '/mnt/fat/t/fsguard-system-g23tszgb/A/Sub/C' [permission-missing]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-g23tszgb/A/sub/C/c.txt: permission missing: needs delete from root '/mnt/fat/t/fsguard-system-g23tszgb/A/Sub/C' [permission-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-zvrt5pb1/A/Sub/c -> /mnt/fat/t/fsguard-system-zvrt5pb1/A/moved: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-zvrt5pb1/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-zvrt5pb1/A/sub/C: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-zvrt5pb1/A/Sub/C')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-mjpljwr0/A/Sub/c -> /mnt/fat/t/fsguard-system-mjpljwr0/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-mjpljwr0/A/sub/C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-lfhgfbvy/A/Sub/c: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-lfhgfbvy/A/sub/C: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-fnb37vhx/A/Sub/c -> /mnt/fat/t/fsguard-system-fnb37vhx/A/moved: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-fnb37vhx/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-fnb37vhx/A/sub/C: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-fnb37vhx/A/Sub/C')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-bwn1rejy/A/Sub/c -> /mnt/fat/t/fsguard-system-bwn1rejy/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-bwn1rejy/A/sub/C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nested-root-itself",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-ht4lcq1u/A/Sub/c -> /mnt/fat/t/fsguard-system-ht4lcq1u/A/moved: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-ht4lcq1u/A/sub/C: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-vinmlv13/P/KEEP: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-vinmlv13/P/Keep')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-6sjohqs8/P/KEEP: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-mrspdfug/P/KEEP: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-6qlvem_x/P/KEEP: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-6qlvem_x/P/Keep')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-_3w27x2y/P/KEEP: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/protected-root-delete",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-a8d1039a/P/KEEP: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xuxucsk8/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-xuxucsk8/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-sd940zr0/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-4mjeoflp/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-dxyb3xav/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-dxyb3xav/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-9f0atkxi/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-iwbyr7dx/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-y5irune4/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-y5irune4/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-66c9d902/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-8r7_79qf/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-47kkm_z3/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-47kkm_z3/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-3qrmksk3/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/casefold-vfat/nfd-existing-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-sbb489hs/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-axeistsh/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-axeistsh/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-axeistsh/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-axeistsh/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-axeistsh/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-axeistsh/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-99hczna5/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-99hczna5/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-99hczna5/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-84scje27/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-84scje27/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-84scje27/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-c0adp2ca/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-c0adp2ca/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-c0adp2ca/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-c0adp2ca/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-c0adp2ca/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-c0adp2ca/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-316o4s9r/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-316o4s9r/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-316o4s9r/root/ID.KEY: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-new",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-m0wn2d66/root/.SSH/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-m0wn2d66/root/.ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-m0wn2d66/root/ID.KEY: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-8y7vel1k/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-8y7vel1k/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-8y7vel1k/root/.Ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-8y7vel1k/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-8y7vel1k/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-8y7vel1k/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-8y7vel1k/root/.SSH: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-8y7vel1k/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-39dmgfl1/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-39dmgfl1/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-39dmgfl1/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-39dmgfl1/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-d7mfq4dv/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-d7mfq4dv/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-d7mfq4dv/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-d7mfq4dv/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-uzwv8uvx/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-uzwv8uvx/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-uzwv8uvx/root/.Ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-uzwv8uvx/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-uzwv8uvx/root/ID.KEY: matches a deny pattern (pattern '*.key' of root '/mnt/fat/t/fsguard-system-uzwv8uvx/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-uzwv8uvx/root/.SSH: matches a deny pattern (pattern '.ssh' of root '/mnt/fat/t/fsguard-system-uzwv8uvx/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-2u25mb7f/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-2u25mb7f/root/.Ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-2u25mb7f/root/ID.KEY: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-2u25mb7f/root/.SSH: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/deny-existing",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-sptd0ov0/root/.SSH/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-sptd0ov0/root/.Ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-sptd0ov0/root/ID.KEY: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-sptd0ov0/root/.SSH: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-_yeq62ng/DATA: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-_yeq62ng/Data')"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-_yeq62ng/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-s4ri2kz3/DATA: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-s4ri2kz3/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-3_8_8dxc/DATA: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-3_8_8dxc/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-h7k1sn4x/DATA: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-h7k1sn4x/Data')"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-h7k1sn4x/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-dzlv7p3c/DATA: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-dzlv7p3c/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/root-and-sibling",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-zm4kp6n9/DATA: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-zm4kp6n9/outside.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-3ma0wx0s/A/SUB: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-3ma0wx0s/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-3ma0wx0s/A/sub -> /mnt/fat/t/fsguard-system-3ma0wx0s/A/moved: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-3ma0wx0s/A/Sub/C')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-3ma0wx0s/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-3ma0wx0s/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-1obvzqcq/A/SUB: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-1obvzqcq/A/sub -> /mnt/fat/t/fsguard-system-1obvzqcq/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-1obvzqcq/A/sub/c/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-e0b5l3f1/A/SUB: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-e0b5l3f1/A/sub: a registered root cannot be deleted or moved: the directory contains a registered root"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-e0b5l3f1/A/sub/c/c.txt: the root does not grant the required permission: the governing root does not grant modify (root /mnt/fat/t/fsguard-system-e0b5l3f1/A/Sub/C)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-xob8rbsd/A/SUB: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-xob8rbsd/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-xob8rbsd/A/sub -> /mnt/fat/t/fsguard-system-xob8rbsd/A/moved: a registered root cannot be deleted or moved (contains root '/mnt/fat/t/fsguard-system-xob8rbsd/A/Sub/C')"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xob8rbsd/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-xob8rbsd/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-4y6ain9a/A/SUB: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-4y6ain9a/A/sub -> /mnt/fat/t/fsguard-system-4y6ain9a/A/moved: a registered root cannot be deleted or moved (a registered root lies below)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-4y6ain9a/A/sub/c/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-protection",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-f4z82cxv/A/SUB: a registered root cannot be deleted or moved: the root '/mnt/fat/t/fsguard-system-f4z82cxv/A/Sub/C' lies inside [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-f4z82cxv/A/sub -> /mnt/fat/t/fsguard-system-f4z82cxv/A/moved: a registered root cannot be deleted or moved: the root '/mnt/fat/t/fsguard-system-f4z82cxv/A/Sub/C' lies inside [root-protected]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-f4z82cxv/A/sub/c/c.txt: permission missing: needs modify from root '/mnt/fat/t/fsguard-system-f4z82cxv/A/Sub/C' [permission-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-qn6dt8dp/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-qn6dt8dp/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-qn6dt8dp/A/SUB/C/new.txt: permission missing (needs create, root '/mnt/fat/t/fsguard-system-qn6dt8dp/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-qn6dt8dp/A/sub/C/c.txt: permission missing (needs delete, root '/mnt/fat/t/fsguard-system-qn6dt8dp/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-z4p35lo_/A/sub/c/c.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-z4p35lo_/A/SUB/C/new.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-z4p35lo_/A/sub/C/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xai1il_4/A/sub/c/c.txt: the root does not grant the required permission: the governing root does not grant modify (root /mnt/fat/t/fsguard-system-xai1il_4/A/Sub/C)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xai1il_4/A/SUB/C/new.txt: the root does not grant the required permission: the governing root does not grant create (root /mnt/fat/t/fsguard-system-xai1il_4/A/Sub/C)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-xai1il_4/A/sub/C/c.txt: the root does not grant the required permission: the governing root does not grant delete (root /mnt/fat/t/fsguard-system-xai1il_4/A/Sub/C)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-zgk8uwz0/A/sub/c/c.txt: permission missing (needs modify, root '/mnt/fat/t/fsguard-system-zgk8uwz0/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-zgk8uwz0/A/SUB/C/new.txt: permission missing (needs create, root '/mnt/fat/t/fsguard-system-zgk8uwz0/A/Sub/C' grants read)"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-zgk8uwz0/A/sub/C/c.txt: permission missing (needs delete, root '/mnt/fat/t/fsguard-system-zgk8uwz0/A/Sub/C' grants read)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-lyst5fb5/A/sub/c/c.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-lyst5fb5/A/SUB/C/new.txt: permission missing"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-lyst5fb5/A/sub/C/c.txt: permission missing"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-write",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-mkso6zt7/A/sub/c/c.txt: permission missing: needs modify from root '/mnt/fat/t/fsguard-system-mkso6zt7/A/Sub/C' [permission-missing]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-mkso6zt7/A/SUB/C/new.txt: permission missing: needs create from root '/mnt/fat/t/fsguard-system-mkso6zt7/A/Sub/C' [permission-missing]"
+   },
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: delete_file /mnt/fat/t/fsguard-system-mkso6zt7/A/sub/C/c.txt: permission missing: needs delete from root '/mnt/fat/t/fsguard-system-mkso6zt7/A/Sub/C' [permission-missing]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-dvos2t3g/A/Sub/c -> /mnt/fat/t/fsguard-system-dvos2t3g/A/moved: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-dvos2t3g/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-dvos2t3g/A/sub/C: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-dvos2t3g/A/Sub/C')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-hmax8xt3/A/Sub/c -> /mnt/fat/t/fsguard-system-hmax8xt3/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-hmax8xt3/A/sub/C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-n_6xsldo/A/Sub/c: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-n_6xsldo/A/sub/C: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-l7yfll6u/A/Sub/c -> /mnt/fat/t/fsguard-system-l7yfll6u/A/moved: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-l7yfll6u/A/Sub/C')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-l7yfll6u/A/sub/C: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-l7yfll6u/A/Sub/C')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-cns3wnmk/A/Sub/c -> /mnt/fat/t/fsguard-system-cns3wnmk/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-cns3wnmk/A/sub/C: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nested-root-itself",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /mnt/fat/t/fsguard-system-vycoyrhq/A/Sub/c -> /mnt/fat/t/fsguard-system-vycoyrhq/A/moved: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-vycoyrhq/A/sub/C: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-w3k8y062/P/KEEP: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-w3k8y062/P/Keep')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-et8h60lh/P/KEEP: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-og1jmzdw/P/KEEP: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-k_m4az29/P/KEEP: a registered root cannot be deleted or moved (root '/mnt/fat/t/fsguard-system-k_m4az29/P/Keep')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-7qnc54d0/P/KEEP: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/protected-root-delete",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /mnt/fat/t/fsguard-system-0jhtn2rp/P/KEEP: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-esuelij0/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-esuelij0/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-xzxs0ct8/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-80vgy4og/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-lg8xhop_/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-lg8xhop_/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-nw8jgqts/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /mnt/fat/t/fsguard-system-bwzbfvjw/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-fpgjbp6y/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-fpgjbp6y/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-x67oup_p/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-uooq_jsi/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-qyszbee7/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/mnt/fat/t/fsguard-system-qyszbee7/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-9vwikeaw/root/geheim-e\u0301.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-casefold/nfd-existing-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /mnt/fat/t/fsguard-system-vyj3mm_3/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ }
+]

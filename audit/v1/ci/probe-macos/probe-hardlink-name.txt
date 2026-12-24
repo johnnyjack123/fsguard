@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/runner/work/fsguard/fsguard/audit/v1/probes/posix_hardlink_name_check.py", line 124, in <module>
+    main()
+  File "/Users/runner/work/fsguard/fsguard/audit/v1/probes/posix_hardlink_name_check.py", line 99, in main
+    hn = handle_name(fd)
+         ^^^^^^^^^^^^^^^
+  File "/Users/runner/work/fsguard/fsguard/audit/v1/probes/posix_hardlink_name_check.py", line 49, in handle_name
+    buf = fcntl.fcntl(fd, F_GETPATH, b"\0" * 1024)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory

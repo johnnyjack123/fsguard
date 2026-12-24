@@ -1,0 +1,2714 @@
+[
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-_p5wo93v/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lvjaeprb/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-l10kbg6q/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-b_058xrz/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8h_bebr3/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-read",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-13tjdhow/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-pxelwyfg/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-224cxpum/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-14gw4cay/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-wnnn9hww/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-jqoi27_l/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-r",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-1fkdsmgl/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-wbwud_fs/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-uva63gj9/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-o06osvhl/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-l46zxd6j/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kqo41fjr/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-open-w",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-gh5c6jx9/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rq_v_qq6/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ray2oamj/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-wi6fb15_/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8ug3deiz/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-f1q_vpbe/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-nonatomic",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rnnlzuwd/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-qvm3lloy/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-d9zsenza/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ihwjl492/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-xl7fme27/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-0hjb2rza/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-append",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8tudl2j4/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-5k_zh0ci/root/p -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-5k_zh0ci/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ulub3182/root/p -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ulub3182/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-yl12m8qq/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-2g9s_qgv/root/p -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-2g9s_qgv/root/q: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-o3gv8ewm/root/p -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-o3gv8ewm/root/q: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-copy-src",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: copy /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vcgtlgcq/root/p -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vcgtlgcq/root/q: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dmwn3fgr/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.15,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-b5amnony/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-on__3o6u/root/p: not a regular file, directory or link (a FIFO, socket or device)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-awrza0gr/root/p: a FIFO, socket or device file"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vd0e07ac/root/p: a FIFO, socket or device file is in the way"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-write-atomic-replaces",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "special-file",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-wcf4m4x_/root/p: a FIFO, socket or device file is in the way: a FIFO, socket or device file [special-file]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "mode": "0o600",
+     "parent_mode": "0o700",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-a91108c3d56d/t5a14959a050c.tmp"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "mode": "0o700",
+     "parent_mode": "0o700",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-a91108c3d56d/dae09909cf310"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-7jo85l9p/td016fc4400d64bb1.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-7jo85l9p/debc02525a0b993fd",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-BuSOj7/t5141cbda407f5abd.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-BuSOj7/df0a266c8aa7cc945",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-3b5f74710ab2/t24ed80f56c6c.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-3b5f74710ab2/d9f97b3859924",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-t13BWD/t1f236eb4ab0cdbe3.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-t13BWD/db9a563f8d17ae996",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/temp-modes",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-Q3Rdyr/tf1d62c2a992ded9f.tmp",
+     "mode": "0o600",
+     "parent_mode": "0o700"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-Q3Rdyr/d1b88e4677d97f76b",
+     "mode": "0o700",
+     "parent_mode": "0o700"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/atomic-write-keeps-mode",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   },
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-npuhh4g6/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-npuhh4g6/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-npuhh4g6/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-qp1kzxpv/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-qp1kzxpv/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-qp1kzxpv/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lgf1cmow/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lgf1cmow/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lgf1cmow/root/h.txt: in-place change of a file with several hard links"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6346_hof/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6346_hof/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6346_hof/root/h.txt: file has several hard links; in-place modification refused"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3rikw45p/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3rikw45p/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3rikw45p/root/h.txt: in-place change of a file with several hard links (2 links)"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/hardlink-outside",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "hard-link",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-_oid0q4a/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: append /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-_oid0q4a/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "error": "hard-link",
+    "msg": "fsguard: open /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-_oid0q4a/root/h.txt: in-place change of a file with several hard links: the file has 2 links [hard-link]"
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "SECRET"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-jufmyjcp/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-jufmyjcp/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-jufmyjcp/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-jufmyjcp/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-eq15i5_h/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-eq15i5_h/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6iw3k1kl/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6iw3k1kl/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-saplmvqf/root/.SSH/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-saplmvqf/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-saplmvqf/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-saplmvqf/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rimei4ql/root/.SSH/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rimei4ql/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6mj2ym44/root/.SSH/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-6mj2ym44/root/.ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-x_r5wg9y/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-x_r5wg9y/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-x_r5wg9y/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-x_r5wg9y/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.09,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e654yifz/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e654yifz/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3s89tdl0/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-3s89tdl0/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kgth7e2k/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kgth7e2k/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kgth7e2k/root/.ssh/authorized_keys: matches a deny pattern (pattern '.ssh' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kgth7e2k/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9dy_atdz/root/.ssh/authorized_keys: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-9dy_atdz/root/.ssh/authorized_keys: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-existing-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-xtjaydax/root/.ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-xtjaydax/root/.ssh/authorized_keys: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-j3dlv604/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-j3dlv604/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-j3dlv604/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-j3dlv604/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-aaod2u5j/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-aaod2u5j/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-sp3n_ite/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-sp3n_ite/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vhh0mljo/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vhh0mljo/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vhh0mljo/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vhh0mljo/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fmx0zkl5/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fmx0zkl5/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-0x_wr058/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-0x_wr058/root/geheim-\u00e9.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-t53yiahu/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-nl2wvmid/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-_bkynrno/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-1955pmpk/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-a0ffol0b/outside.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/case-insensitive-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-oshai7i7/outside.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rx8a2_fo/root/a.txt/..namedfork/rsrc: not found"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rx8a2_fo/root/a.txt/..namedfork/rsrc: not a directory: Not a directory (os error 20)"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rx8a2_fo/root/secret.key/..namedfork/rsrc: matches a deny pattern (pattern '*.key' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rx8a2_fo/root')"
+   },
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-rx8a2_fo/root/a.txt/..namedfork/data: not found"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dps6moop/root/a.txt/..namedfork/rsrc: not a directory"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dps6moop/root/a.txt/..namedfork/rsrc: not a directory"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dps6moop/root/secret.key/..namedfork/rsrc: matches a deny pattern"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dps6moop/root/a.txt/..namedfork/data: not a directory"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-v409d8nv/root/a.txt/..namedfork/rsrc: not found"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-v409d8nv/root/a.txt/..namedfork/rsrc: not a directory"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-v409d8nv/root/secret.key/..namedfork/rsrc: matches a deny pattern"
+   },
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-v409d8nv/root/a.txt/..namedfork/data: not found"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lv9975vk/root/a.txt/..namedfork/rsrc: not found"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lv9975vk/root/a.txt/..namedfork/rsrc: not a directory: Not a directory"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lv9975vk/root/secret.key/..namedfork/rsrc: matches a deny pattern (pattern '*.key' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lv9975vk/root')"
+   },
+   {
+    "error": "not-found",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-lv9975vk/root/a.txt/..namedfork/data: not found"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vn13p75t/root/a.txt/..namedfork/rsrc: not a directory (errno 20)"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vn13p75t/root/a.txt/..namedfork/rsrc: not a directory (errno 20)"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vn13p75t/root/secret.key/..namedfork/rsrc: matches a deny pattern"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-vn13p75t/root/a.txt/..namedfork/data: not a directory (errno 20)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/namedfork",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt/..namedfork/rsrc: not a directory: Not a directory (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt) [not-a-directory]"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt/..namedfork/rsrc: not a directory: Not a directory (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt) [not-a-directory]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/secret.key/..namedfork/rsrc: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "not-a-directory",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt/..namedfork/data: not a directory: Not a directory (/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-urfy54r6/root/a.txt) [not-a-directory]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-01i1bu3x/x.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-52o25god/x.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-tsgbjo9r/x.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-nk1w6_bz/x.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-v3zm08vn/x.txt: outside the registered roots"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/firmlink-and-private",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "ok": true,
+    "value": {
+     "content": "a"
+    }
+   },
+   {
+    "error": "outside-roots",
+    "msg": "fsguard: write /System/Volumes/Data/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-5xg5jwc5/x.txt: outside the registered roots [outside-roots]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-metadata",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "kind": "other",
+     "size": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-exists",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "value": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-qu8a79uy/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-h_82syxt/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-f2q3pz9i/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-2lr2tl5a/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-i5v_zpwx/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-explain",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "allowed": false,
+     "code": "special-file",
+     "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-t_44wu3c/root/p"
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-delete-file",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.05,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-rename",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "ok": true,
+    "value": {}
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.11,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.03,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-posix/fifo-decision-list-dir",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "ok": true,
+    "value": {
+     "entries": [
+      "p"
+     ],
+     "kinds": {
+      "p": "other"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-dsw3g4an/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kxatl2i1/root/geheim-\u00e9.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kxatl2i1/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-kxatl2i1/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.08,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-4kzi00pr/root/geheim-\u00e9.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-4kzi00pr/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-4kzi00pr/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root/geheim-e\u0301.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root')"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root/geheim-\u00e9.txt: matches a deny pattern (pattern 'geheim-\u00e9.txt' of root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fq90x72o/root')"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fy1584ww/root/geheim-\u00e9.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fy1584ww/root/geheim-e\u0301.txt: matches a deny pattern"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-fy1584ww/root/geheim-\u00e9.txt: matches a deny pattern"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-existing-deny",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.1,
+  "raw": [
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-a_6sm1uo/root/geheim-\u00e9.txt: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: read /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-a_6sm1uo/root/geheim-e\u0301.txt: matches a deny pattern [denied-by-pattern]"
+   },
+   {
+    "error": "denied-by-pattern",
+    "msg": "fsguard: delete_file /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-a_6sm1uo/root/geheim-\u00e9.txt: matches a deny pattern [denied-by-pattern]"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "rust",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.01,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/Cafe\u0301/c.txt: permission missing (needs modify, root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/Caf\u00e9' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/Cafe\u0301: a registered root cannot be deleted or moved (root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/Caf\u00e9')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/Cafe\u0301 -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-e1l29qdf/A/moved: a registered root cannot be deleted or moved (root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-s"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "python",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-zsxr6trq/A/Cafe\u0301/c.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-zsxr6trq/A/Cafe\u0301: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-zsxr6trq/A/Cafe\u0301 -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-zsxr6trq/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "node",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.06,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8qn6r5oi/A/Cafe\u0301/c.txt: the root does not grant the required permission: the governing root does not grant modify (root /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8qn6r5oi/A/Caf\u00e9)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8qn6r5oi/A/Cafe\u0301: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-8qn6r5oi/A/Cafe\u0301: a registered root cannot be deleted or moved: a registered root cannot be deleted, moved or replaced"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "cpp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.0,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/Cafe\u0301/c.txt: permission missing (needs modify, root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/Caf\u00e9' grants read)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/Cafe\u0301: a registered root cannot be deleted or moved (root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/Caf\u00e9')"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/Cafe\u0301 -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-7od6v3tl/A/moved: a registered root cannot be deleted or moved (root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-s"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "dart",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.02,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-irkrwggb/A/Cafe\u0301/c.txt: permission missing"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-irkrwggb/A/Cafe\u0301: a registered root cannot be deleted or moved (a registered root)"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-irkrwggb/A/Cafe\u0301 -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-irkrwggb/A/moved: a registered root cannot be deleted or moved (a registered root)"
+   }
+  ]
+ },
+ {
+  "id": "system/old-macos/nfd-nested-root",
+  "lang": "csharp",
+  "fails": [],
+  "setup_error": null,
+  "notes": [],
+  "elapsed": 0.07,
+  "raw": [
+   {
+    "error": "permission-missing",
+    "msg": "fsguard: write /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ks5h43mv/A/Cafe\u0301/c.txt: permission missing: needs modify from root '/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ks5h43mv/A/Caf\u00e9' [permission-missing]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: delete_tree /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ks5h43mv/A/Cafe\u0301: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   },
+   {
+    "error": "root-protected",
+    "msg": "fsguard: rename /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ks5h43mv/A/Cafe\u0301 -> /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/fsguard-system-ks5h43mv/A/moved: a registered root cannot be deleted or moved: a registered root [root-protected]"
+   }
+  ]
+ }
+]

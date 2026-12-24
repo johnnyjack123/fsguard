@@ -1,0 +1,10 @@
+Darwin sjc22-bt144-51dfec3e-0620-447b-a003-5c2ea1b14c40-F6B70ECCEA4B.local 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE arm64
+0022
+uid=501(runner) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),264(_webdeveloper),701(com.apple.sharepoint.group.1),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)
+/dev/disk2s5   320Gi   204Gi    95Gi    69%    1.9M  999M    0%   /System/Volumes/Data
+rustc 1.100.1 (20ddd0171 2026-11-25)
+v24.24.0
+Python 3.12.10
+Dart SDK version: 3.14.5 (stable) (Tue Dec 22 00:00:35 2026 -0800) on "macos_arm64"
+11.0.101
+cmake version 4.5.1

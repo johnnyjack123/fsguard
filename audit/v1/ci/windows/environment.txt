@@ -1,0 +1,10 @@
+MINGW64_NT-10.0-26100 runnervm8z2it 3.6.12-d25c02bd.x86_64 2026-11-13 15:51 UTC x86_64 Msys
+0022
+uid=197108(runneradmin) gid=197121 groups=197121
+C:              150G  126G   25G  84% /c
+rustc 1.100.1 (20ddd0171 2026-11-25)
+v24.24.0
+Python 3.12.10
+Dart SDK version: 3.14.5 (stable) (Tue Dec 22 00:00:35 2026 -0800) on "windows_x64"
+11.0.101
+cmake version 4.5.0

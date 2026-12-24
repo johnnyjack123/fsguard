@@ -1,0 +1,452 @@
+FSGUARD-SYSTEM note: filter '.' active, count checks skipped
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-read
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-open-r
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-open-w
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-write-nonatomic
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-append
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-copy-src
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-write-atomic-replaces
+FSGUARD-SYSTEM PASS rust linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS python linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS node linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS dart linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/chardev-read
+FSGUARD-SYSTEM PASS rust linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS python linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS node linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS dart linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/chardev-open-r
+FSGUARD-SYSTEM PASS rust linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS python linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS node linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS dart linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/chardev-write-nonatomic
+FSGUARD-SYSTEM PASS rust linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS python linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS node linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS dart linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/chardev-append
+FSGUARD-SYSTEM PASS rust linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM PASS python linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM PASS node linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM PASS dart linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/chardev-copy-src
+FSGUARD-SYSTEM FAIL rust linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-x5pv3pgl/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-x5pv3pgl/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM FAIL python linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-srww70ne/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-srww70ne/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM FAIL node linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-3o9ycnfr/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-3o9ycnfr/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM FAIL cpp linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-ahpz9mkl/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-ahpz9mkl/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM FAIL dart linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-qc2qfkcf/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-qc2qfkcf/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM FAIL csharp linux system/old-posix/proc-self-root step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-n6dwznrs/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+       - step 1 read /proc/self/cwd/../../../../tmp/fsguard-system-n6dwznrs/root/a.txt: expected an fsguard error, got ok {"content": "a"}
+FSGUARD-SYSTEM PASS rust linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS python linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS node linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS dart linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/link-to-proc-self-root
+FSGUARD-SYSTEM PASS rust linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS python linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS node linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS dart linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/link-to-proc-self-fd
+FSGUARD-SYSTEM PASS rust linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS python linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS node linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS dart linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/temp-modes
+FSGUARD-SYSTEM PASS rust linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS python linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS node linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS dart linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/atomic-write-keeps-mode
+FSGUARD-SYSTEM PASS rust linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM PASS python linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM PASS node linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM PASS dart linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/hardlink-outside
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/case-insensitive-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/namedfork platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/firmlink-and-private platform (vector runs on macos)
+FSGUARD-SYSTEM PASS rust linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS python linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS node linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS cpp linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS dart linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS csharp linux system/old-linux/bind-mount-in-tree
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-metadata
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-exists
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-explain
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-delete-file
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-rename
+FSGUARD-SYSTEM PASS rust linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM PASS python linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM PASS node linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM PASS cpp linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM PASS dart linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM PASS csharp linux system/old-posix/fifo-decision-list-dir
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/deny-new needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/deny-existing needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/root-and-sibling needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/nested-root-protection needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-existing-deny platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP python linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP node linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP cpp linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP dart linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP csharp linux system/old-macos/nfd-nested-root platform (vector runs on macos)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/nested-root-write needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/nested-root-itself needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/protected-root-delete needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/nfd-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP python linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP node linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP cpp linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP dart linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP csharp linux system/old-casefold/nfd-existing-deny needs a case-insensitive TMPDIR (--casefold ext4|vfat)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/nested-root-protection-8dot3-and-case platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/nested-root-registered-through-junction platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/root-through-symlink-then-swapped platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/readonly-files-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/marker-in-parent-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/marker-is-a-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/marker-is-a-directory platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/circuit-breaker-shapes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/hardlink-to-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/hardlink-backup platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/backup-name-is-link platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/subst-drive platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/subst-drive-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/junction-in-middle-to-other-root-and-outside platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/root-is-file-link-swap platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/unc-localhost-alias platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win2/unicode-dots-and-slashes platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/volume-guid-junction-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/volume-guid-junction-contents-only platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/case-sensitive-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/case-sensitive-sibling-delete platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/kelvin-sign-sibling-of-root platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/kelvin-sign-new-sibling platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/unc-wrapped-device-namespace platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/short-names platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/short-name-root-registration platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/ads-forms platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/device-names-extra platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/odd-names-in-tree platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/odd-names-delete-tree-parent-guard platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/long-paths platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP rust linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP python linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP node linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP cpp linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP dart linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM SKIP csharp linux system/old-win/drive-relative-and-mixed platform (vector runs on windows)
+FSGUARD-SYSTEM summary: PASS 144, FAIL 6, XFAIL 0, XPASS 0, SKIP 294 (linux; strict off)

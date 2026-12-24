@@ -1,0 +1,7 @@
+python 3.12.10 win32
+safe   append: guard ok; outside file 'DECOY'; attacker did not fire
+safe   write atomic=False: guard ok; outside file 'DECOY'; attacker did not fire
+safe   open r+: guard ok; outside file 'DECOY'; attacker did not fire
+safe   open a: guard ok; outside file 'DECOY'; attacker did not fire
+safe   open w: guard ok; outside file 'DECOY'; attacker did not fire
+escapes: 0

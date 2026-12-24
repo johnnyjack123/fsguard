@@ -1,0 +1,8 @@
+FSGUARD-SYSTEM note: filter 'file-root-backup' active, count checks skipped
+FSGUARD-SYSTEM PASS node linux system/audit-v1/file-root-backup/no-temp-outside
+FSGUARD-SYSTEM FAIL node linux system/audit-v1/file-root-backup/folder-not-writable step 0 write /A/f.txt: expected ok, got io-error fsguard: write /tmp/fsguard-system-ijx2uiid/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-fcb138017736.tmp'
+       - step 0 write /A/f.txt: expected ok, got io-error fsguard: write /tmp/fsguard-system-ijx2uiid/A/f.txt: I/O error: EACCES: permission denied, open '/proc/self/fd/22/.f.txt.bak.fsguard-fcb138017736.tmp'
+       - step 1 read /A/f.txt.bak: expected content='one', got 'old'
+       - content of A/f.txt is 'one', expected 'two'
+       - content of A/f.txt.bak is 'old', expected 'one'
+FSGUARD-SYSTEM summary: PASS 1, FAIL 1, XFAIL 0, XPASS 0, SKIP 0 (linux; strict off)

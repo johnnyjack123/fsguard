@@ -1,0 +1,6 @@
+linux 7.0.0-1020-azure
+accepted the outside file: {'lstat_calls': 265064, 'lstat_outside_nlink1': 51997, 'opens': 289518, 'nlink': 151573, 'nlink_lstat': 27090, 'nlink_name': 127, 'nlink_barrier_name': 0}
+handle name when the count read 1: {'deleted': 151446, 'root': 127}
+linux 7.0.0-1020-azure
+accepted the outside file: {'lstat_calls': 1490165, 'lstat_outside_nlink1': 65925, 'opens': 1524871, 'nlink': 713554, 'nlink_lstat': 217006, 'nlink_name': 81, 'nlink_barrier_name': 0}
+handle name when the count read 1: {'deleted': 713473, 'root': 81}
