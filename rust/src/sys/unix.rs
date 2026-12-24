@@ -424,6 +424,8 @@ fn read_names(fd: &OwnedFd) -> io::Result<Vec<(OsString, u64)>> {
         unsafe { libc::close(dup) };
         return Err(e);
     }
+    // The duplicate shares its read position with `fd`: an earlier listing left it at the end.
+    unsafe { libc::rewinddir(dirp) };
     let mut names = Vec::new();
     loop {
         let ent = unsafe { libc::readdir(dirp) };

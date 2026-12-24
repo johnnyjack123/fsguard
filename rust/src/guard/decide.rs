@@ -134,6 +134,19 @@ pub(super) fn loc_of(t: &Target) -> Loc {
     }
 }
 
+/// The context of `explain` and `check`: a delete with a trash directory moves the entry there
+/// by default (10.5), which needs `read` as well.
+fn query_ctx(pol: &Policy, op: Op) -> Ctx {
+    Ctx {
+        overwrite: matches!(op, Op::Write),
+        atomic: true,
+        add_bytes: Some(0),
+        to_trash: pol.opts.trash_dir.is_some()
+            && matches!(op, Op::DeleteFile | Op::DeleteDir | Op::DeleteTree),
+        ..Ctx::default()
+    }
+}
+
 pub(super) fn requirement(op: Op, role: Role, exists: bool, ctx: &Ctx) -> Perms {
     match role {
         Role::Backup => return if exists { Perms::MODIFY } else { Perms::CREATE },
@@ -609,12 +622,7 @@ impl Guard {
     pub fn explain(&self, op: Op, path: impl AsRef<Path>, target: Option<&Path>) -> Decision {
         let pol = self.policy();
         let raw = path.as_ref();
-        let ctx = Ctx {
-            overwrite: matches!(op, Op::Write),
-            atomic: true,
-            add_bytes: Some(0),
-            ..Ctx::default()
-        };
+        let ctx = query_ctx(&pol, op);
         let first_role = if target.is_some() {
             Role::Source
         } else {
@@ -702,12 +710,7 @@ impl Guard {
         target: Option<&Path>,
     ) -> Result<PathBuf, Error> {
         let pol = self.policy();
-        let ctx = Ctx {
-            overwrite: matches!(op, Op::Write),
-            atomic: true,
-            add_bytes: Some(0),
-            ..Ctx::default()
-        };
+        let ctx = query_ctx(&pol, op);
         // Like explain, check is not an operation and does not call the audit hook.
         let role = if target.is_some() {
             Role::Source

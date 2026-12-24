@@ -131,6 +131,25 @@ fn valid_marker(dir: &sys::Dir, name: &OsStr, expected: &[u8]) -> bool {
         && buf == expected
 }
 
+/// Whether the directory `c` (opened as `dir`) is a mount point: `delete_tree` never descends
+/// into one, also not when it is the top of the tree (spec 6.4). A root itself is trusted.
+fn mount_point(c: &Checked, info: &sys::Info, dir: &sys::Dir) -> io::Result<bool> {
+    if c.loc.rel.is_empty() {
+        return Ok(false);
+    }
+    if info.mount_root {
+        return Ok(true);
+    }
+    let parent = Loc {
+        base: c.loc.base.clone(),
+        rel: c.loc.rel[..c.loc.rel.len() - 1].to_vec(),
+        base_id: c.loc.base_id,
+    };
+    let pdev = sys::lstat(&parent)?.map_or(0, |p| p.dev);
+    let dev = dir.dev()?;
+    Ok(pdev != 0 && dev != 0 && pdev != dev)
+}
+
 /// Phase 1 and phase 2 of `delete_tree` (spec 6.4).
 struct Walk<'a> {
     pol: &'a Policy,
@@ -892,8 +911,13 @@ impl Guard {
                         }
                         stats
                     }
-                    Some(_) => {
+                    Some(i) => {
                         let dir = sys::open_dir(&c.loc).map_err(|e| c.io(op, e))?;
+                        if mount_point(&c, i, &dir).map_err(|e| c.io(op, e))? {
+                            return Err(c
+                                .fail(Code::CrossDevice, op)
+                                .with_detail("the tree is a mount point"));
+                        }
                         if require_marker {
                             let has =
                                 dir.entries()
