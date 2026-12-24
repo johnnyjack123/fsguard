@@ -173,13 +173,15 @@ Notes specific to .NET:
 | Linux | **race-free**: libc `openat` walk from the root's descriptor (checked against the root's device and inode) with `O_NOFOLLOW \| O_DIRECTORY \| O_NONBLOCK`, then `openat`, `mkdirat`, `unlinkat`, `renameat`/`renameat2(RENAME_NOREPLACE)` relative to the verified parent; `statx` for metadata and mount points (`DeleteTree` never crosses into a bind mount); case-insensitive folders (casefold, vfat, SMB) are matched by file identity; `/proc` refused unless registered |
 | macOS | **race-free**: the same walk, `renameatx_np(RENAME_EXCL)`, canonical paths via `fcntl(F_GETPATH)` (firmlinks such as `/Users` → `/System/Volumes/Data/Users`), stored-name case and normalization via `getattrlist` |
 
-In-place writes on Windows (`Append`, `Open` in a writing mode, `Write` with `Atomic = false` or
-on a file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so
-nobody can remove the opened hard link before its link count is read; a `FileStream` from `Open`
-in a writing mode keeps its file from being deleted or renamed, by this guard or any other
-program, until it is disposed. Linux and macOS cannot keep the name in place: a process that
-hard-links a file into a root and unlinks it right after the open can still redirect an in-place
-write (specification section 8, "Hard links on POSIX").
+In-place writes on Windows (`Append`, `Open` in a writing mode, `Write` with `Atomic = false` or on
+a file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so
+nobody can remove the opened hard link before its link count is read; a `FileStream` from `Open` in
+a writing mode keeps its file from being deleted or renamed, by this guard or any other program,
+until it is disposed. Linux and macOS cannot keep the name in place, so there the opened handle must
+be the entry the decision saw, and after the link count the opened name is checked again: on Linux
+under the directory's lock through `/proc/self/fd`, which closes the window, on macOS with
+`fcntl(F_GETPATH)`, which leaves a narrow documented window (specification section 8, "Hard links on
+POSIX").
 
 All system calls go through `LibraryImport` P/Invoke; nothing in the guard calls `System.IO.File`
 or `Directory` on a checked path. `Exists` answers from the resolution itself and has nothing to

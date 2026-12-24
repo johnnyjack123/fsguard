@@ -61,18 +61,23 @@ fsguard does **not** protect against:
 - **malicious code in the same process.** Anything can call the operating system directly; the
   guard is a seat belt, not a sandbox. The optional [kernel sandbox](#kernel-sandbox) narrows
   this on Linux.
-- other programs changing files, except that handle-based checks detect many races;
+- other programs changing files. The guard narrows what a concurrent process can do (see
+  [Platform guarantees](#platform-guarantees)) but locks no folder against other programs; on
+  Windows, Python, Dart and C# cannot keep a folder from being moved away during an operation;
 - bind mounts and other mounts inside a root: reads and writes follow them like ordinary folders
   (they are not links); only `delete_tree` stops at them (`cross-device`). Windows volume mount
   points count as links;
-- with Node.js, a concurrent process that swaps folders inside a root at the moment a namespace
-  operation runs (see [Platform guarantees](#platform-guarantees));
+- with Node.js on macOS (and on Linux without `/proc`), a concurrent process that swaps folders
+  inside a root at the moment a namespace operation runs (see
+  [Platform guarantees](#platform-guarantees));
 - reading through a hard link to a file outside the roots (in-place writes through hard links
   are refused, atomic writes replace the link);
-- on Linux and macOS, an in-place write (`append`, `open` for writing, `write` with
-  `atomic: false`) to a file that another process hard-links into a root from outside and unlinks
-  again right after the open; atomic writes are not affected (specification section 8, "Hard links
-  on POSIX");
+- on macOS (and on Linux without `/proc`), a narrow window for an in-place write (`append`,
+  `open` for writing, `write` with `atomic: false`, and every write, copy or backup onto a file
+  root) to a file that another process hard-links into a root from outside and unlinks again
+  during the operation; it needs write access inside the root, the same file system and two won
+  races. Atomic writes into a directory root are not affected (specification section 8, "Hard
+  links on POSIX");
 - paths you hand to a third-party library that opens files itself. Call `check()` first; the
   gap between check and use is then yours.
 
@@ -334,7 +339,8 @@ name accepted on Linux is also safe on Windows.
 
 ## Platform guarantees
 
-The level at which each implementation closes the gap between checking a path and using it:
+The level at which each implementation closes the gap between checking a path and using it
+(specification section 8; the language READMEs give the details):
 
 - **race-free**: opened relative to a handle of the root, one component at a time, never following
   links (`openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`, or an `openat` walk with
@@ -343,38 +349,70 @@ The level at which each implementation closes the gap between checking a path an
   (`GetFinalPathNameByHandleW` and the reparse tag on Windows, device and inode on POSIX) and the
   operation acts through the handle. Deletes and renames on Windows go through the handle
   (`FileDispositionInfoEx`, `FileRenameInfoEx`).
-- **checked**: the decision is made on the resolved path; the operation then uses that path text.
+- **checked**: the decision is made on the resolved path; the parent folder's identity is checked
+  right before and after the system call, which then uses the path text.
 
 | implementation | Linux | macOS | Windows |
 |---|---|---|---|
-| Rust | race-free (`openat2`, fallback `openat` walk) | race-free (`openat` walk, `renameatx_np`) | verified; creations and renames also hold the parent directory open without delete sharing, so it cannot be swapped meanwhile |
-| C++ | race-free (`openat2`, fallback `openat` walk) | race-free (`O_NOFOLLOW_ANY`, `renameatx_np`) | verified; a rename whose destination directory was swapped after the check is detected afterwards (`race-detected`), not undone |
-| Python | race-free (`openat` walk with `O_NOFOLLOW` through `os.open(dir_fd=…)`); `exists` and the hard-link count are checked | race-free (same, `F_GETPATH` for the stored spelling) | race-free walk with `NtCreateFile` relative to the parent handle, never following reparse points, then verified with `GetFinalPathNameByHandleW`; `metadata` and `exists` are checked (`ctypes`, no dependencies) |
-| Node.js | verified content operations, checked namespace operations | same | same |
-| Dart | race-free (`openat` walk through `dart:ffi`, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `F_GETPATH`) | `NtCreateFile` walk relative to the parent handle, never following reparse points, verified with `GetFinalPathNameByHandleW`; deletes and renames through `NtSetInformationFile` on the handles |
-| C# | race-free (libc `openat` walk via P/Invoke, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `getattrlist`) | verified: `NtCreateFile` walk relative to the verified parent handle, deletes and renames through the handles; directory handles allow delete sharing (as in Python and Dart) |
+| Rust | race-free (`openat2`, fallback `openat` walk) | race-free (`openat` walk, `renameatx_np`) | verified; creations and renames hold the parent folder open without delete sharing |
+| C++ | race-free (`openat2`, fallback `openat` walk) | race-free (`openat` walk, `renameatx_np`) | verified; creations, renames and trash moves hold the parent folder open without delete sharing |
+| Python | race-free (`openat` walk through `os.open(dir_fd=…)`); `exists` is checked | race-free (same, `F_GETPATH` for the stored spelling) | verified (`NtCreateFile` walk relative to the parent handle, no dependencies); folder handles allow delete sharing; `exists` is checked |
+| Node.js | with `/proc`: race-free; without: verified content, checked namespace operations | content race-free (macOS 11+, `O_NOFOLLOW_ANY`), namespace operations checked, narrowed by `/.vol` | content verified, namespace operations pinned (checked where no pin can be created) |
+| Dart | race-free (`openat` walk through `dart:ffi`, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `F_GETPATH`) | verified (`NtCreateFile` walk relative to the parent handle, deletes and renames through `NtSetInformationFile`); folder handles allow delete sharing |
+| C# | race-free (libc `openat` walk via P/Invoke, `renameat2`, `statx`) | race-free (same, `renameatx_np`, `getattrlist`) | verified (`NtCreateFile` walk relative to the parent handle, deletes and renames through the handles); folder handles allow delete sharing |
 
 Every implementation pins a registered root by its file identity: a root that another process
 replaces matches nothing afterwards. The guard refuses to delete or rename a root or any folder
 that contains one; protecting them against other programs is up to the system's permissions.
-Type and link count are checked on the opened file, so a FIFO never blocks and a file cannot be
-swapped for a hard link between the check and the write. On Windows, in-place writes open the file
-without delete sharing, so its name cannot be removed or renamed until the write ends; a stream
-from `open` in a writing mode does the same until it is closed.
+Type and link count are checked on the opened file, so a FIFO never blocks. An in-place
+modification opens only the entry the decision saw (same identity, or created exclusively), so a
+file cannot be swapped for a hard link between the check and the write. On Linux and macOS a
+process could still put a hard link in and remove it again right after the open; there the opened
+name is checked once more after the link count: on Linux under the folder's lock through
+`/proc/self/fd`, which closes the window, on macOS with `fcntl(F_GETPATH)`, which leaves a narrow
+window (specification section 8, "Hard links on POSIX").
 
-Node.js has no `openat`, `O_PATH` or handle-based deletes. Its content operations (read, in-place
-writes, `open`) open with `O_NOFOLLOW` (POSIX), compare device and inode of the opened handle with
-the checked entry and report a swap as `race-detected` before a byte is read or written.
-Namespace operations (create directory, rename, delete, the final rename of atomic writes, copies
-and backups) re-verify the parent folder's identity right before and after the system call and
-remove what they created when they detect a race, but a process that swaps a folder for a link at
-the right moment can still redirect them: the 0.1.0 audit hit up to 38 % of attempts with a
-dedicated attacker on Linux. If untrusted processes can write inside your roots, use Rust, C++,
-Python, Dart or C#.
+On Windows, in-place modifications (`append`, `open` in a writing mode, `write` with
+`atomic: false`, and writes, copies and backups onto a file root) open the file without delete
+sharing, so its name cannot be removed or renamed until the write ends; a stream from `open` in a
+writing mode does the same until it is closed. Node.js can only open such files without any
+sharing: other programs cannot even read them meanwhile (`EBUSY`), and while another program has
+the file open, even for reading, Node.js cannot write it in place (it retries briefly, then
+`io-error`); use atomic writes for files that others read (see the
+[Node.js README](node/README.md#guarantees)).
+
+"Folder handles allow delete sharing" (Python, Dart and C# on Windows) is a documented limit:
+another process can move a folder away after it was verified. The operation still acts through
+the verified handles, and entries it created are verified and removed again on a mismatch, but it
+is not prevented; Rust and C++ hold the parent folder of creations and renames so that NTFS
+refuses the move.
+
+Node.js has no `openat`, `O_PATH` or handle-based deletes. "Checked" namespace operations (create
+directory, rename, delete, the final rename of atomic writes, copies and backups) re-verify the
+parent folder right before and after the system call and remove what they created when they
+detect a race; "narrowed by `/.vol`" (macOS) shrinks the window but stays checked. A process that
+swaps a folder for a link at the right moment can still redirect them: the 0.1.0 audit hit up to
+38 % of attempts with a dedicated attacker on Linux, before 1.0 added the `/proc` walk and the
+pins. On Windows, pin files keep every folder involved in place while the system call runs
+("pinned"); where no pin can be created the operation is checked. If untrusted processes can
+write inside your roots, use Node.js on Linux with `/proc` or on Windows, and another
+implementation on macOS.
 
 The policy decisions themselves (roots, permissions, deny patterns, Windows path rules,
 `delete_tree` never following links, circuit breaker, markers) are identical everywhere; the
 conformance suite runs on every platform in CI.
+
+### File systems
+
+fsguard identifies roots and entries by their file identity (device and inode on POSIX, volume
+serial and file id on Windows) and compares names the way the file system does (D1, specification
+4.4). On NTFS, APFS, ext4, btrfs and other local file systems the identity is stable. On FAT and
+exFAT, Windows derives the file id from the directory entry, so it changes when an entry is moved
+or renamed: a root moved that way matches nothing afterwards, and operations fail closed
+(`outside-roots` or `race-detected`). Network file systems (SMB, NFS) may report unstable or reused
+identities and may cache names; the guard then fails closed in the same way, but its race
+guarantees hold only as far as the server keeps its identities. Keep roots that need the
+guarantees above on a local file system.
 
 ## Extras
 

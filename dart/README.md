@@ -120,13 +120,19 @@ instead; `report.toJsonString()` gives the JSON form shared by every language.
 | macOS, iOS | race-free: the same walk; `renameatx_np` with `RENAME_EXCL` |
 | Windows | verified: every component is opened relative to its parent handle (`NtCreateFile` with `FILE_OPEN_REPARSE_POINT`), each handle is checked with `GetFinalPathNameByHandleW` and its reparse tag, and deletes and renames act through the handles (`FileDispositionInformationEx`, `FileRenameInformationEx` relative to the verified destination directory) |
 
-In-place writes on Windows (`append`, `open` in a writing mode, `write` with `atomic: false` or on
-a file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so
-nobody can remove the opened hard link before its link count is read; a `GuardFile` from `open` in
-a writing mode keeps its file from being deleted or renamed until it is closed. Linux and macOS
-cannot keep the name in place: a process that hard-links a file into a root and unlinks it right
-after the open can still redirect an in-place write (specification section 8, "Hard links on
-POSIX").
+In-place writes on Windows (`append`, `open` in a writing mode, `write` with `atomic: false` or on a
+file root, backups and copies into a file root) open the file without `FILE_SHARE_DELETE`, so nobody
+can remove the opened hard link before its link count is read; a `GuardFile` from `open` in a
+writing mode keeps its file from being deleted or renamed until it is closed. Linux and macOS cannot
+keep the name in place, so there the opened handle must be the entry the decision saw, and after the
+link count the opened name is checked again: on Linux under the directory's lock through
+`/proc/self/fd`, which closes the window, on macOS with `fcntl(F_GETPATH)`, which leaves a narrow
+documented window (specification section 8, "Hard links on POSIX").
+
+On Windows, directory handles allow delete sharing: another process can move a directory away
+after it was verified. The operation still acts through the verified handles, and entries it
+created are verified and removed again on a mismatch, but the move is not prevented (spec 8; Rust
+and C++ hold the parent directory of creations and renames without delete sharing).
 
 Every file operation goes through `dart:ffi` to the C library or to `kernel32`/`ntdll`;
 `dart:io` serves only for the platform, the current directory, creating roots with
