@@ -7,7 +7,7 @@ All notable changes to fsguard are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - unreleased
+## [1.0.0] - 2026-12-24
 
 Version 1.0 of the specification and of all six implementations. It closes every finding of two
 independent security audits of 0.1.0 (a file-system audit, F-01 to F-11, and a logic audit, L01 to
