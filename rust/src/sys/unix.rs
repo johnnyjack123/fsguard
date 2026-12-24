@@ -600,9 +600,17 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> 
     if r == 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ENOENT) {
         return Err(race("the directory of the opened file could not be locked"));
     }
-    let Ok(parent) = std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd())) else {
-        // Without /proc the check is skipped, a documented limit (spec 8).
-        return Ok(());
+    let parent = match std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd())) {
+        Ok(parent) => parent,
+        // Only a missing /proc skips the check, a documented limit (spec 8). Any other failure
+        // fails closed: a process that renames the directory's ancestors can push its path past
+        // PATH_MAX, and the read then fails with ENAMETOOLONG.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => {
+            return Err(race(
+                "the path of the opened file's directory could not be read",
+            ))
+        }
     };
     let mut dir_path = parent.into_os_string().into_vec();
     if dir_path != b"/" {
@@ -626,10 +634,11 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> 
     }
 }
 
-/// See the Linux variant. `F_GETPATH` sees a name moved to another directory but keeps reporting
-/// the last path of an open file after its name was removed, so the opened name is also looked
-/// up again and must still lead to the file. The last component of `F_GETPATH` is not compared,
-/// because APFS may report it in another case or normalization.
+/// See the Linux variant. Which name `F_GETPATH` reports for a file whose opened name was removed
+/// is not documented (APFS: `ENOENT` while another name exists, another of its names, or the old
+/// path once it has none), so the opened name is also looked up again and must name the file with
+/// a link count of 1. The last component of `F_GETPATH` is not compared, because APFS may report
+/// it in another case or normalization.
 #[cfg(target_os = "macos")]
 fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> {
     fn get_path(fd: RawFd) -> Option<Vec<u8>> {
@@ -652,7 +661,7 @@ fn still_at_name(dir: &OwnedFd, file: &OwnedFd, name: &OsStr) -> io::Result<()> 
     }
     let named = fstatat(dir, name).map_err(|_| gone())?;
     let opened = fstat(file.as_raw_fd()).map_err(|_| gone())?;
-    if named.id == Some((opened.dev, u128::from(opened.ino))) {
+    if named.nlink == 1 && named.id == Some((opened.dev, u128::from(opened.ino))) {
         Ok(())
     } else {
         Err(gone())
@@ -896,4 +905,80 @@ pub(crate) fn landlock(
     _restrict_reads: bool,
 ) -> Result<u32, String> {
     Err("no kernel file-system sandbox is available on this platform".into())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    // Ancestors renamed after the open can push the directory's path past PATH_MAX, so that
+    // reading it through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8). The
+    // check must fail closed then, not treat the failure like a missing /proc.
+    #[test]
+    fn name_check_fails_closed_when_the_directory_path_is_too_long() {
+        let base =
+            std::env::temp_dir().join(format!("fsguard-long-{}", crate::guard::random_hex(8)));
+        let levels = 17;
+        let mut deep = base.clone();
+        for i in 0..levels {
+            deep.push(format!("c{i}"));
+        }
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("f.txt"), "x").unwrap();
+        let dir = OwnedFd::from(std::fs::File::open(&deep).unwrap());
+        let file = OwnedFd::from(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(deep.join("f.txt"))
+                .unwrap(),
+        );
+        still_at_name(&dir, &file, OsStr::new("f.txt")).unwrap();
+
+        // Bottom up, so every path renamed is still short; 17 components of 255 bytes.
+        let short =
+            |i: usize| -> PathBuf { (0..=i).fold(base.clone(), |p, j| p.join(format!("c{j}"))) };
+        let long = |i: usize| format!("{i:02}{}", "l".repeat(253));
+        for i in (0..levels).rev() {
+            let from = short(i);
+            std::fs::rename(&from, from.with_file_name(long(i))).unwrap();
+        }
+        let e = still_at_name(&dir, &file, OsStr::new("f.txt")).unwrap_err();
+        // Top down, so every path renamed back is short again.
+        let mut at = base.clone();
+        for i in 0..levels {
+            std::fs::rename(at.join(long(i)), at.join(format!("c{i}"))).unwrap();
+            at.push(format!("c{i}"));
+        }
+        drop((dir, file));
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(crate::sys::is_race(&e), "{e}");
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    // F_GETPATH reports the opened path while the file has another name, so only the link count
+    // of the second lookup shows that the opened file also lives outside (spec 8).
+    #[test]
+    fn name_check_refuses_a_file_with_another_name() {
+        let base =
+            std::env::temp_dir().join(format!("fsguard-links-{}", crate::guard::random_hex(8)));
+        std::fs::create_dir_all(base.join("in")).unwrap();
+        std::fs::write(base.join("in/f.txt"), "x").unwrap();
+        let dir = OwnedFd::from(std::fs::File::open(base.join("in")).unwrap());
+        let file = OwnedFd::from(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(base.join("in/f.txt"))
+                .unwrap(),
+        );
+        still_at_name(&dir, &file, OsStr::new("f.txt")).unwrap();
+        std::fs::hard_link(base.join("in/f.txt"), base.join("outside.txt")).unwrap();
+        let e = still_at_name(&dir, &file, OsStr::new("f.txt")).unwrap_err();
+        drop((dir, file));
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(crate::sys::is_race(&e), "{e}");
+    }
 }

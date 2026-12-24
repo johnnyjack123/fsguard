@@ -62,6 +62,22 @@ fn open_in_place(
     }
 }
 
+/// A copy or backup that creates its file root gives it the source's permission bits, like every
+/// file a copy writes (spec 6.3, 10.3); set before the first byte, so the file is never more
+/// readable than its source.
+fn chmod_created(f: &File, mode: u32) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(std::fs::Permissions::from_mode(mode & 0o777))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (f, mode);
+        Ok(())
+    }
+}
+
 impl Checked {
     fn fail(&self, code: Code, op: Op) -> Error {
         Error::new(code, op, &self.t.r.n).with_resolved(&self.t.r.c)
@@ -601,7 +617,9 @@ impl Guard {
                     return Err(b.fail(Code::HardLink, op));
                 }
                 // A new file is empty; truncating it would need Landlock's TRUNCATE right.
-                if !created {
+                if created {
+                    chmod_created(&out, sinfo.mode).map_err(|e| b.io(op, e))?;
+                } else {
                     out.set_len(0).map_err(|e| b.io(op, e))?;
                 }
                 io::copy(&mut src, &mut out).map_err(|e| b.io(op, e))?;
@@ -774,7 +792,9 @@ impl Guard {
             if !created && info.nlink > 1 {
                 return Err(pair_fail(op, &a, &b, Code::HardLink));
             }
-            if !created {
+            if created {
+                chmod_created(&out, sinfo.mode).map_err(|e| pair_io(op, &a, &b, e))?;
+            } else {
                 out.set_len(0).map_err(|e| pair_io(op, &a, &b, e))?;
             }
             io::copy(&mut f, &mut out).map_err(|e| pair_io(op, &a, &b, e))?;
