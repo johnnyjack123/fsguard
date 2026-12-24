@@ -25,7 +25,8 @@ available).
 | `build.py` | builds the Rust, Node.js, C++, Dart and C# drivers into `build/` |
 | `attackers.py` | the race attackers and the mount-point helper for Windows |
 | `gen_race_vectors.py` | generates `vectors/race.json` (`--check` compares, `--bulk OUT` writes the 1000-file races) |
-| `proc_failure_probe.py` | Linux, needs strace: an in-place `append` whose read of the parent's `/proc/self/fd` path fails with `ENAMETOOLONG` must give `race-detected` and leave the file unchanged (spec 8, D42); one step of the Linux job |
+| `proc_failure_probe.py` | Linux, needs strace: an in-place `append` whose read of the parent's `/proc/self/fd` path (checked against the plain run) fails with `ENAMETOOLONG`, or with `ENOENT` while `/proc/self/fd` exists, must give `race-detected` and leave the file unchanged; only with every stat of `/proc/self/fd` failing too may Rust, Python, C++, Dart and C# skip the check (spec 8, D42, D48); one step of the Linux job |
+| `create_mode_probe.py` | Linux, needs strace: a `copy` and a backup onto file roots removed after registration must create them with mode 0600 before they get the source's bits (spec 6.2, 6.3, 10.3, D49); one step of the Linux job |
 | `drivers/<language>/` | one driver per implementation, built against the checkout |
 | `vectors/windows.json` | Windows vectors (`system/win/…`) |
 | `vectors/posix.json` | Linux and macOS vectors (`system/posix/…`, `system/linux/…`) |

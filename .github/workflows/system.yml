@@ -101,6 +101,15 @@ jobs:
           fi
           python conformance/system/proc_failure_probe.py 2>&1 | tee "$RUNNER_TEMP/proc-probe.log"
           tail -n 1 "$RUNNER_TEMP/proc-probe.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: a created file root starts private (Linux)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          set -euo pipefail
+          if ! command -v strace >/dev/null; then
+            sudo apt-get install -y -q strace >/dev/null || { sudo apt-get update -q >/dev/null && sudo apt-get install -y -q strace >/dev/null; }
+          fi
+          python conformance/system/create_mode_probe.py 2>&1 | tee "$RUNNER_TEMP/create-probe.log"
+          tail -n 1 "$RUNNER_TEMP/create-probe.log" >> "$GITHUB_STEP_SUMMARY"
       - name: run casefold vectors on ext4 with casefold (Linux)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         run: |
