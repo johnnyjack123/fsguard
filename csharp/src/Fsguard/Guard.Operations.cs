@@ -206,16 +206,23 @@ public sealed partial class Guard
 
     /// <summary>
     /// Writes in place (spec 6.2): opened as <see cref="OpenInPlace"/> describes, and only then
-    /// truncated and written.
+    /// truncated and written. An existing file keeps its mode; a copy or backup that creates its
+    /// file root passes the source's <paramref name="mode"/> (spec 6.3, 10.3), set before the
+    /// first byte so the file is never more readable than its source.
     /// </summary>
-    private static void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, EntryStat? seen, bool fsync)
+    private void WriteInPlace(IDirHandle d, string name, Action<Stream> writer, EntryStat? seen, bool fsync, uint? mode = null)
     {
-        using var fs = Stream(OpenInPlace(d, name, FileFlags.Write, seen), FileAccess.Write);
+        var handle = OpenInPlace(d, name, FileFlags.Write, seen);
+        using var fs = Stream(handle, FileAccess.Write);
         // A file created just now is empty; truncating it anyway would need Landlock's truncate
         // right, which a create-only root does not grant.
         if (seen is not null)
         {
             fs.SetLength(0);
+        }
+        else if (mode is { } m)
+        {
+            backend.SetMode(handle, m & 0x1FF);
         }
         writer(fs);
         fs.Flush(flushToDisk: fsync);
@@ -487,8 +494,9 @@ public sealed partial class Guard
             }
             if (backup.Root.IsFile)
             {
-                // A file root is modified in place and keeps its identity and its own mode (spec 10.3).
-                WriteInPlace(bd, bname, s => src.CopyTo(s), backup.St, fsync);
+                // A file root is modified in place and keeps its identity and its own mode; one
+                // created here gets the source's (spec 10.3).
+                WriteInPlace(bd, bname, s => src.CopyTo(s), backup.St, fsync, srcSt.Mode);
             }
             else
             {
@@ -685,7 +693,7 @@ public sealed partial class Guard
                     }
                     if (t.Root.IsFile)
                     {
-                        WriteInPlace(dd, dname, w => src.CopyTo(w), t.St, true);
+                        WriteInPlace(dd, dname, w => src.CopyTo(w), t.St, true, srcSt.Mode);
                     }
                     else
                     {

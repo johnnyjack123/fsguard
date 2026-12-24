@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Fsguard.Platform;
 
 namespace Fsguard.Tests;
 
@@ -277,5 +278,56 @@ public sealed partial class ApiTests
         using var guard = Guard.FromPolicy($$"""{ "version": 1, "marker_id": "svc", "roots": [{ "name": "all", "path": {{root}}, "perms": "read-only", "allow_filesystem_root": true }] }""");
         Assert.Equal("svc", guard.MarkerId);
         Assert.Equal("all", guard.Describe().Roots.Single().Name);
+    }
+
+    /// <summary>
+    /// Ancestors renamed after the open can push the directory's path past PATH_MAX, so that
+    /// reading it through /proc fails with ENAMETOOLONG although /proc is mounted (spec 8): the
+    /// name check must fail closed then, not treat the failure like a missing /proc.
+    /// </summary>
+    [Fact]
+    public void Name_check_fails_closed_when_the_directory_path_is_too_long()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Skip("the directory's path is read through /proc on Linux only");
+            return;
+        }
+        const int levels = 17;
+        string Short(int i)
+        {
+            var p = box.Root;
+            for (var j = 0; j <= i; j++)
+            {
+                p = Path.Join(p, $"c{j}");
+            }
+            return p;
+        }
+        static string Long(int i) => $"{i:00}" + new string('l', 253);
+        Directory.CreateDirectory(Short(levels - 1));
+        File.WriteAllText(Path.Join(Short(levels - 1), "f.txt"), "x");
+        using var dir = PosixBackend.Instance.OpenTrustedDir(Short(levels - 1));
+        using var file = dir.OpenFile("f.txt", FileFlags.Write, 0, out _);
+        Assert.True(dir.StillNamed("f.txt", file));
+        // Bottom up, so every path renamed is still short; top down back for the same reason.
+        for (var i = levels - 1; i >= 0; i--)
+        {
+            Directory.Move(Short(i), Path.Join(Path.GetDirectoryName(Short(i)), Long(i)));
+        }
+        bool named;
+        try
+        {
+            named = dir.StillNamed("f.txt", file);
+        }
+        finally
+        {
+            var at = box.Root;
+            for (var i = 0; i < levels; i++)
+            {
+                Directory.Move(Path.Join(at, Long(i)), Path.Join(at, $"c{i}"));
+                at = Path.Join(at, $"c{i}");
+            }
+        }
+        Assert.False(named);
     }
 }

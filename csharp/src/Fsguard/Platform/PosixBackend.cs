@@ -765,7 +765,8 @@ internal sealed unsafe class PosixBackend : IBackend
 
     /// <summary>
     /// Linux: whether <paramref name="filefd"/> still has the name <paramref name="name"/> in
-    /// <paramref name="dirfd"/>. True without <c>/proc</c>, where the check cannot be made.
+    /// <paramref name="dirfd"/>. True without <c>/proc</c> (reading it fails with <c>ENOENT</c>),
+    /// where the check cannot be made; false for any other failure.
     /// </summary>
     private static bool NamedOnLinux(int dirfd, int filefd, string name)
     {
@@ -780,13 +781,15 @@ internal sealed unsafe class PosixBackend : IBackend
                 return false;
             }
         }
-        if (ReadLink($"/proc/self/fd/{dirfd}") is not { } dir)
+        if (ReadLink($"/proc/self/fd/{dirfd}", out var dirError) is not { } dir)
         {
-            return true;
+            // Only a missing /proc skips the check. Any other failure fails closed: renaming the
+            // directory's ancestors can push its path past PATH_MAX (ENAMETOOLONG).
+            return dirError == C.ENoEnt;
         }
 
         // A renamed name reads its new path, a removed one "<path> (deleted)".
-        if (ReadLink($"/proc/self/fd/{filefd}") is not { } file)
+        if (ReadLink($"/proc/self/fd/{filefd}", out _) is not { } file)
         {
             return false;
         }
@@ -813,10 +816,11 @@ internal sealed unsafe class PosixBackend : IBackend
 
     /// <summary>
     /// macOS: whether <paramref name="filefd"/> still has the name <paramref name="name"/> in
-    /// <paramref name="dirfd"/>. <c>F_GETPATH</c> sees a name moved to another directory but keeps
-    /// reporting the last path of an open file after its name was removed, so the name is also
-    /// looked up again. The last component of <c>F_GETPATH</c> is not compared, as APFS may report
-    /// another spelling of it.
+    /// <paramref name="dirfd"/>. Which name <c>F_GETPATH</c> reports once the opened name was
+    /// removed is not documented (APFS: <c>ENOENT</c> while another name exists, another of the
+    /// file's names, or the old path once it has none), so the name is also looked up again and
+    /// must be the file's only name. The last component of <c>F_GETPATH</c> is not compared, as
+    /// APFS may report another spelling of it.
     /// </summary>
     private static bool NamedOnMac(int dirfd, int filefd, string name)
     {
@@ -831,12 +835,15 @@ internal sealed unsafe class PosixBackend : IBackend
         }
         var parent = new ReadOnlySpan<byte>(file, 0, slash == 0 ? 1 : slash);
         return parent.SequenceEqual(new ReadOnlySpan<byte>(dir))
-            && StatAt(dirfd, name, follow: false) is { } named
+            && StatAt(dirfd, name, follow: false) is { Nlink: 1 } named
             && named.SameObject(StatFd(filefd));
     }
 
-    /// <summary>The target of a link as raw bytes; null if it cannot be read in full.</summary>
-    private static byte[]? ReadLink(string path)
+    /// <summary>
+    /// The target of a link as raw bytes; null if it cannot be read in full, with the error in
+    /// <paramref name="errno"/> (0 for a target that does not fit).
+    /// </summary>
+    private static byte[]? ReadLink(string path, out int errno)
     {
         var z = Libc.Z(path);
         var buffer = new byte[4096];
@@ -846,6 +853,7 @@ internal sealed unsafe class PosixBackend : IBackend
         {
             n = Libc.readlink(p, b, (nuint)buffer.Length);
         }
+        errno = n < 0 ? Libc.Errno : 0;
         return n < 0 || n >= buffer.Length ? null : new ReadOnlySpan<byte>(buffer, 0, (int)n).ToArray();
     }
 
